@@ -54,8 +54,13 @@ class _MomentScreenState extends State<MomentScreen> {
 
   Future<void> _loadPosts() async {
     try {
-      final rows = await _service.loadPosts();
-      final followingIds = await _service.loadFollowingIds();
+      // Fetch independent feed data concurrently to reduce first-load delay.
+      final results = await Future.wait([
+        _service.loadPosts(),
+        _service.loadFollowingIds(),
+      ]);
+      final rows = results[0] as List<Map<String, dynamic>>;
+      final followingIds = results[1] as Set<String>;
       if (!mounted) return;
       setState(() {
         _following..clear()..addAll(followingIds);
