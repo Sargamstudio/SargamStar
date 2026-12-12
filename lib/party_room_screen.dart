@@ -258,6 +258,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   bool _isMultiMode = true;
   bool _roomMinimized = false;
   final Map<String, String> _memberRoles = <String, String>{};
+  // Local UI mirror; the database ban is authoritative across devices and app restarts.
+  final Map<String, DateTime> kickedUsersBanExpiry = <String, DateTime>{};
   final Set<String> _mutedUserIds = <String>{};
   bool _myMuted = false;
   String get _myRole {
@@ -1025,6 +1027,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _manageMemberAction(String userId, String name, String action) async {
     try {
       await _partyService.manageRoomMember(widget.room.dbId, userId, action);
+      if (action == 'kick') {
+        final profile = await _partyService.loadPublicProfile(userId);
+        final sid = (profile['sid'] as String?) ?? '';
+        final key = sid.length == 16 && int.tryParse(sid) != null ? sid : userId;
+        kickedUsersBanExpiry[key] = DateTime.now().add(const Duration(minutes: 10));
+      }
       if (!mounted) return;
       final rows = await _partyService.loadRoomMembers(widget.room.dbId);
       if (mounted) setState(() => _applyMemberRows(rows));
