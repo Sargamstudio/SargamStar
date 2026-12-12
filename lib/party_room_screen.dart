@@ -296,6 +296,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     'host' => 'Owner', 'co_owner' => 'Co-owner', 'admin' => 'Admin',
     'lead_singer' => 'Lead Singer', 'singer' => 'Member', _ => role,
   };
+  List<Map<String, dynamic>> _includeCurrentUserPresence(List<Map<String, dynamic>> rows) {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null || uid.isEmpty || rows.any((row) => row['user_id'] == uid)) return rows;
+    return <Map<String, dynamic>>[...rows, {
+      'user_id': uid,
+      'member_role': uid == widget.room.hostUserId ? 'host' : 'singer',
+      'is_muted': false,
+      'joined_at': DateTime.now().toUtc().toIso8601String(),
+    }];
+  }
+
   void _applyMemberRows(List<Map<String, dynamic>> rows) {
     _memberRoles..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, _roleLabel(r['member_role'] as String? ?? 'singer'))));
     _mutedUserIds
@@ -371,8 +382,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final initialMembers = await _partyService.loadRoomMembers(widget.room.dbId);
       final initialRoomSettings = await _partyService.loadRoomSettings(widget.room.dbId);
       if (mounted) setState(() {
-        activeUsers..clear()..addAll(initialMembers.map((row) => Map<String, dynamic>.from(row)));
-        _applyMemberRows(initialMembers);
+        activeUsers..clear()..addAll(_includeCurrentUserPresence(initialMembers).map((row) => Map<String, dynamic>.from(row)));
+        _applyMemberRows(_includeCurrentUserPresence(initialMembers));
         _applySeatRows(initialSeats);
         _messages.clear();
         _messages.addAll(initial.map((r) => _ChatLine(
@@ -410,8 +421,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           return;
         }
         setState(() {
-          activeUsers..clear()..addAll(rows.map((row) => Map<String, dynamic>.from(row)));
-          _applyMemberRows(rows);
+          activeUsers..clear()..addAll(_includeCurrentUserPresence(rows).map((row) => Map<String, dynamic>.from(row)));
+          _applyMemberRows(_includeCurrentUserPresence(rows));
         });
       }, onError: (Object error) { if (mounted) _info('Online count update failed: ' + error.toString()); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
