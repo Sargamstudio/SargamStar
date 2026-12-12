@@ -24,6 +24,17 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android .
 
+      - name: Set Android minimum SDK for native audio DSP
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          if p.exists():
+              s = p.read_text()
+              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
+              p.write_text(s)
+          PY
+
       - name: Ensure microphone permission
         run: |
           python3 - <<'PY'
