@@ -162,6 +162,7 @@ class ProfileService {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
     if (targetSid.length != 16 || !targetSid.split('').every((char) => char.codeUnitAt(0) >= 48 && char.codeUnitAt(0) <= 57)) {
+      throw const FormatException('Enter a valid 16-digit SID.');
     }
     final target = await _client.from('profiles').select('id')
         .eq('sid', targetSid).maybeSingle();
