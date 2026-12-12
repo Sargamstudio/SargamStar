@@ -537,45 +537,73 @@ class _EmailSheetState extends State<_EmailSheet> {
   }
 
   Future<void> submit() async {
-    if (!email.text.contains('@') || password.text.length < 6 ||
-        (signup && name.text.trim().length < 2)) {
-      setState(() => message = 'Enter valid details. Password needs at least 6 characters.');
+    if (!email.text.contains('@') ||
+        (signup && password.text.length < 6) ||
+        (signup && name.text.trim().length < 2) ||
+        (verificationPending && !RegExp(r'^[0-9]{8}$').hasMatch(otp.text.trim()))) {
+      setState(() => message = verificationPending
+          ? 'Enter the 8-digit code from your email.'
+          : 'Enter valid details. Password needs at least 6 characters.');
       return;
     }
+
     setState(() { busy = true; message = null; });
     try {
       final auth = Supabase.instance.client.auth;
       if (signup && auth.currentUser != null && auth.currentUser!.isAnonymous) {
-        await auth.updateUser(UserAttributes(email: email.text.trim(), password: password.text,
-          data: {'display_name': name.text.trim(), 'sid': UserSession.instance.userSid,
-            'level': UserSession.instance.userLevel}));
-        await UserSession.instance.save(name: name.text.trim(), method: 'Phone',
-          contact: UserSession.instance.contactInfo, sid: UserSession.instance.userSid,
-          phone: UserSession.instance.phoneNumber, emailAddress: email.text.trim(),
-          userGender: UserSession.instance.gender, level: UserSession.instance.userLevel,
-          coins: UserSession.instance.userCoins, diamonds: UserSession.instance.userDiamonds,
-          phoneLink: true, emailLink: true, facebook: UserSession.instance.facebookConnected);
+        await auth.updateUser(UserAttributes(
+          email: email.text.trim(),
+          password: password.text,
+          data: {
+            'display_name': name.text.trim(),
+            'sid': UserSession.instance.userSid,
+            'level': UserSession.instance.userLevel,
+          },
+        ));
+        await UserSession.instance.save(
+          name: name.text.trim(),
+          method: 'Phone',
+          contact: UserSession.instance.contactInfo,
+          sid: UserSession.instance.userSid,
+          phone: UserSession.instance.phoneNumber,
+          emailAddress: email.text.trim(),
+          userGender: UserSession.instance.gender,
+          level: UserSession.instance.userLevel,
+          coins: UserSession.instance.userCoins,
+          diamonds: UserSession.instance.userDiamonds,
+          phoneLink: true,
+          emailLink: true,
+          facebook: UserSession.instance.facebookConnected,
+        );
         if (mounted) Navigator.pop(context);
       } else if (signup && !verificationPending) {
         pendingSid ??= generate16DigitSid();
         await auth.signInWithOtp(
           email: email.text.trim(),
           shouldCreateUser: true,
-          data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
+          data: {
+            'display_name': name.text.trim(),
+            'sid': pendingSid,
+            'level': 1,
+          },
         );
-        setState(() {
-          verificationPending = true;
-          message = 'Verification code sent. Check your Gmail Inbox and Spam folder.';
-        });
+        if (mounted) {
+          setState(() {
+            verificationPending = true;
+            message = 'Verification code sent. Check your Gmail Inbox and Spam folder.';
+          });
+        }
       } else if (signup && verificationPending) {
-        if (!RegExp(r'^[0-9]{8}        final result = await auth.verifyOTP(
+        final result = await auth.verifyOTP(
           type: OtpType.email,
           email: email.text.trim(),
           token: otp.text.trim(),
         );
         final verifiedUser = result.user;
         if (verifiedUser == null) {
-          throw const AuthException('Email verification did not return an account. Please request a new code.');
+          throw const AuthException(
+            'Email verification did not return an account. Please request a new code.',
+          );
         }
         await auth.updateUser(UserAttributes(password: password.text, data: {
           'display_name': name.text.trim(),
@@ -586,9 +614,14 @@ class _EmailSheetState extends State<_EmailSheet> {
         await UserSession.instance.loadFromSupabaseUser(refreshedUser);
         if (mounted) Navigator.pop(context);
       } else {
-        await auth.signInWithPassword(email: email.text.trim(), password: password.text);
+        await auth.signInWithPassword(
+          email: email.text.trim(),
+          password: password.text,
+        );
         final user = auth.currentUser;
-        if (user != null) await UserSession.instance.loadFromSupabaseUser(user);
+        if (user != null) {
+          await UserSession.instance.loadFromSupabaseUser(user);
+        }
         if (mounted) Navigator.pop(context);
       }
     } catch (e) {
@@ -652,315 +685,6 @@ class _EmailSheetState extends State<_EmailSheet> {
         const Text('Enter the 8-digit verification code sent to your email.'),
         TextField(controller: otp, keyboardType: TextInputType.number,
           maxLength: 8, decoration: const InputDecoration(labelText: '8-digit Email OTP')),
-        Align(alignment: Alignment.centerRight,
-          child: TextButton(onPressed: busy ? null : resendOtp, child: const Text('Resend OTP'))),
-      ],
-      if (!signup && !verificationPending)
-        Align(alignment: Alignment.centerRight,
-          child: TextButton(onPressed: forgot, child: const Text('Forgot Password?'))),
-      if (message != null) Text(message!, style: const TextStyle(color: Colors.red)),
-      SizedBox(width: double.infinity, child: FilledButton(
-        onPressed: busy ? null : submit,
-        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63)),
-        child: busy ? const CircularProgressIndicator(color: Colors.white)
-          : Text(verificationPending ? 'Verify Email & Create ID' : (signup ? 'Send Email OTP' : 'Log In'))))
-    ]),
-  );
-}
-).hasMatch(otp.text.trim())) {
-          setState(() => message = 'Enter the 6-digit code from your email.');
-          return;
-        }
-        final result = await auth.verifyOTP(
-          type: OtpType.email,
-          email: email.text.trim(),
-          token: otp.text.trim(),
-        );
-        final verifiedUser = result.user;
-        if (verifiedUser == null) {
-          throw const AuthException('Email verification did not return an account. Please request a new code.');
-        }
-        await auth.updateUser(UserAttributes(password: password.text, data: {
-          'display_name': name.text.trim(),
-          if (pendingSid != null) 'sid': pendingSid,
-          'level': 1,
-        }));
-        final refreshedUser = auth.currentUser ?? verifiedUser;
-        await UserSession.instance.loadFromSupabaseUser(refreshedUser);
-        if (mounted) Navigator.pop(context);
-      } else {
-        await auth.signInWithPassword(email: email.text.trim(), password: password.text);
-        final user = auth.currentUser;
-        if (user != null) await UserSession.instance.loadFromSupabaseUser(user);
-        if (mounted) Navigator.pop(context);
-      }
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> resendOtp() async {
-    if (busy) return;
-    setState(() { busy = true; message = null; });
-    try {
-      pendingSid ??= generate16DigitSid();
-      await Supabase.instance.client.auth.signInWithOtp(
-        email: email.text.trim(),
-        shouldCreateUser: true,
-        data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
-      );
-      if (mounted) setState(() => message = 'A new verification email has been requested.');
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> forgot() async {
-    if (!email.text.contains('@')) {
-      setState(() => message = 'Enter your email first.'); return;
-    }
-    try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email.text.trim());
-      setState(() => message = 'Password reset email sent.');
-    } catch (e) { setState(() => message = e.toString()); }
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 25),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('SargamStar Account', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-      if (!verificationPending) Row(children: [
-        Expanded(child: TextButton(onPressed: () => setState(() { signup = false; message = null; }),
-          child: const Text('Log In'))),
-        Expanded(child: TextButton(onPressed: () => setState(() { signup = true; message = null; }),
-          child: const Text('Sign Up')))
-      ]),
-      if (signup && !verificationPending)
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Username')),
-      TextField(controller: email, enabled: !verificationPending,
-        keyboardType: TextInputType.emailAddress,
-        decoration: const InputDecoration(labelText: 'Gmail / Email')),
-      if (!verificationPending)
-        TextField(controller: password, obscureText: hide,
-          decoration: InputDecoration(labelText: 'Password (minimum 6 characters)',
-            suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide),
-              icon: Icon(hide ? Icons.visibility : Icons.visibility_off)))),
-      if (verificationPending) ...[
-        const SizedBox(height: 8),
-        const Text('Enter the 6-digit verification code sent to your email.'),
-        TextField(controller: otp, keyboardType: TextInputType.number,
-          maxLength: 6, decoration: const InputDecoration(labelText: 'Email OTP')),
-        Align(alignment: Alignment.centerRight,
-          child: TextButton(onPressed: busy ? null : resendOtp, child: const Text('Resend OTP'))),
-      ],
-      if (!signup && !verificationPending)
-        Align(alignment: Alignment.centerRight,
-          child: TextButton(onPressed: forgot, child: const Text('Forgot Password?'))),
-      if (message != null) Text(message!, style: const TextStyle(color: Colors.red)),
-      SizedBox(width: double.infinity, child: FilledButton(
-        onPressed: busy ? null : submit,
-        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63)),
-        child: busy ? const CircularProgressIndicator(color: Colors.white)
-          : Text(verificationPending ? 'Verify Email & Create ID' : (signup ? 'Send Email OTP' : 'Log In'))))
-    ]),
-  );
-}
-).hasMatch(otp.text.trim())) {
-          setState(() => message = 'Enter the 8-digit code from your email.');
-          return;
-        }
-        final result = await auth.verifyOTP(
-          type: OtpType.email,
-          email: email.text.trim(),
-          token: otp.text.trim(),
-        );
-        final verifiedUser = result.user;
-        if (verifiedUser == null) {
-          throw const AuthException('Email verification did not return an account. Please request a new code.');
-        }
-        await auth.updateUser(UserAttributes(password: password.text, data: {
-          'display_name': name.text.trim(),
-          if (pendingSid != null) 'sid': pendingSid,
-          'level': 1,
-        }));
-        final refreshedUser = auth.currentUser ?? verifiedUser;
-        await UserSession.instance.loadFromSupabaseUser(refreshedUser);
-        if (mounted) Navigator.pop(context);
-      } else {
-        await auth.signInWithPassword(email: email.text.trim(), password: password.text);
-        final user = auth.currentUser;
-        if (user != null) await UserSession.instance.loadFromSupabaseUser(user);
-        if (mounted) Navigator.pop(context);
-      }
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> resendOtp() async {
-    if (busy) return;
-    setState(() { busy = true; message = null; });
-    try {
-      pendingSid ??= generate16DigitSid();
-      await Supabase.instance.client.auth.signInWithOtp(
-        email: email.text.trim(),
-        shouldCreateUser: true,
-        data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
-      );
-      if (mounted) setState(() => message = 'A new verification email has been requested.');
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> forgot() async {
-    if (!email.text.contains('@')) {
-      setState(() => message = 'Enter your email first.'); return;
-    }
-    try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email.text.trim());
-      setState(() => message = 'Password reset email sent.');
-    } catch (e) { setState(() => message = e.toString()); }
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 25),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('SargamStar Account', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-      if (!verificationPending) Row(children: [
-        Expanded(child: TextButton(onPressed: () => setState(() { signup = false; message = null; }),
-          child: const Text('Log In'))),
-        Expanded(child: TextButton(onPressed: () => setState(() { signup = true; message = null; }),
-          child: const Text('Sign Up')))
-      ]),
-      if (signup && !verificationPending)
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Username')),
-      TextField(controller: email, enabled: !verificationPending,
-        keyboardType: TextInputType.emailAddress,
-        decoration: const InputDecoration(labelText: 'Gmail / Email')),
-      if (!verificationPending)
-        TextField(controller: password, obscureText: hide,
-          decoration: InputDecoration(labelText: 'Password (minimum 6 characters)',
-            suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide),
-              icon: Icon(hide ? Icons.visibility : Icons.visibility_off)))),
-      if (verificationPending) ...[
-        const SizedBox(height: 8),
-        const Text('Enter the 8-digit verification code sent to your email.'),
-        TextField(controller: otp, keyboardType: TextInputType.number,
-          maxLength: 8, decoration: const InputDecoration(labelText: '8-digit Email OTP')),
-        Align(alignment: Alignment.centerRight,
-          child: TextButton(onPressed: busy ? null : resendOtp, child: const Text('Resend OTP'))),
-      ],
-      if (!signup && !verificationPending)
-        Align(alignment: Alignment.centerRight,
-          child: TextButton(onPressed: forgot, child: const Text('Forgot Password?'))),
-      if (message != null) Text(message!, style: const TextStyle(color: Colors.red)),
-      SizedBox(width: double.infinity, child: FilledButton(
-        onPressed: busy ? null : submit,
-        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63)),
-        child: busy ? const CircularProgressIndicator(color: Colors.white)
-          : Text(verificationPending ? 'Verify Email & Create ID' : (signup ? 'Send Email OTP' : 'Log In'))))
-    ]),
-  );
-}
-).hasMatch(otp.text.trim())) {
-          setState(() => message = 'Enter the 6-digit code from your email.');
-          return;
-        }
-        final result = await auth.verifyOTP(
-          type: OtpType.email,
-          email: email.text.trim(),
-          token: otp.text.trim(),
-        );
-        final verifiedUser = result.user;
-        if (verifiedUser == null) {
-          throw const AuthException('Email verification did not return an account. Please request a new code.');
-        }
-        await auth.updateUser(UserAttributes(password: password.text, data: {
-          'display_name': name.text.trim(),
-          if (pendingSid != null) 'sid': pendingSid,
-          'level': 1,
-        }));
-        final refreshedUser = auth.currentUser ?? verifiedUser;
-        await UserSession.instance.loadFromSupabaseUser(refreshedUser);
-        if (mounted) Navigator.pop(context);
-      } else {
-        await auth.signInWithPassword(email: email.text.trim(), password: password.text);
-        final user = auth.currentUser;
-        if (user != null) await UserSession.instance.loadFromSupabaseUser(user);
-        if (mounted) Navigator.pop(context);
-      }
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> resendOtp() async {
-    if (busy) return;
-    setState(() { busy = true; message = null; });
-    try {
-      pendingSid ??= generate16DigitSid();
-      await Supabase.instance.client.auth.signInWithOtp(
-        email: email.text.trim(),
-        shouldCreateUser: true,
-        data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
-      );
-      if (mounted) setState(() => message = 'A new verification email has been requested.');
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> forgot() async {
-    if (!email.text.contains('@')) {
-      setState(() => message = 'Enter your email first.'); return;
-    }
-    try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email.text.trim());
-      setState(() => message = 'Password reset email sent.');
-    } catch (e) { setState(() => message = e.toString()); }
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 25),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('SargamStar Account', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-      if (!verificationPending) Row(children: [
-        Expanded(child: TextButton(onPressed: () => setState(() { signup = false; message = null; }),
-          child: const Text('Log In'))),
-        Expanded(child: TextButton(onPressed: () => setState(() { signup = true; message = null; }),
-          child: const Text('Sign Up')))
-      ]),
-      if (signup && !verificationPending)
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Username')),
-      TextField(controller: email, enabled: !verificationPending,
-        keyboardType: TextInputType.emailAddress,
-        decoration: const InputDecoration(labelText: 'Gmail / Email')),
-      if (!verificationPending)
-        TextField(controller: password, obscureText: hide,
-          decoration: InputDecoration(labelText: 'Password (minimum 6 characters)',
-            suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide),
-              icon: Icon(hide ? Icons.visibility : Icons.visibility_off)))),
-      if (verificationPending) ...[
-        const SizedBox(height: 8),
-        const Text('Enter the 6-digit verification code sent to your email.'),
-        TextField(controller: otp, keyboardType: TextInputType.number,
-          maxLength: 6, decoration: const InputDecoration(labelText: 'Email OTP')),
         Align(alignment: Alignment.centerRight,
           child: TextButton(onPressed: busy ? null : resendOtp, child: const Text('Resend OTP'))),
       ],
