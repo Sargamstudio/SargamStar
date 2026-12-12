@@ -367,7 +367,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _seats = List<_PartySeat?>.filled(8, null);
     _connectRoom();
     _loadHostAvatar();
-    _refreshRoomGiftRanking();
   }
 
 
@@ -501,6 +500,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _connectRoom() async {
     try {
       await _partyService.joinRoom(widget.room.dbId);
+      await _refreshRoomGiftRanking();
       _presenceTimer?.cancel();
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
         try { await _partyService.touchRoomPresence(widget.room.dbId); } catch (_) {}
