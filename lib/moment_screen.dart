@@ -136,6 +136,9 @@ class _MomentScreenState extends State<MomentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visiblePosts = List<_MomentPost>.from(_posts);
+    if (_tab == 0) visiblePosts.removeWhere((post) => !_following.contains(post.authorId));
+    if (_tab == 1) visiblePosts.sort((a, b) => b.likes.compareTo(a.likes));
     return SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 8), child: Row(children: [
         const Text('Moment', style: TextStyle(color: _ink, fontSize: 23, fontWeight: FontWeight.w900)),
@@ -153,13 +156,13 @@ class _MomentScreenState extends State<MomentScreen> {
       const Divider(height: 1, color: _line),
       Expanded(child: _loading
         ? const Center(child: CircularProgressIndicator(color: _pink))
-        : _posts.isEmpty
-          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.music_note, size: 48, color: _muted), const SizedBox(height: 10), const Text('No Moments yet. Share the first one!'), TextButton.icon(onPressed: _createMoment, icon: const Icon(Icons.add), label: const Text('Create Moment'))]))
+        : visiblePosts.isEmpty
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.music_note, size: 48, color: _muted), const SizedBox(height: 10), Text(_tab == 0 ? 'Follow singers to see their Moments here.' : 'No Moments yet. Share the first one!'), if (_tab != 0) TextButton.icon(onPressed: _createMoment, icon: const Icon(Icons.add), label: const Text('Create Moment'))]))
           : ListView.builder(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
-        itemCount: _posts.length,
+        itemCount: visiblePosts.length,
         itemBuilder: (context, index) {
-          final post = _posts[index];
+          final post = visiblePosts[index];
           final id = post.id;
           return _MomentPostCard(
             post: post, liked: _liked.contains(id), following: _following.contains(id), playing: _playing.contains(id),
