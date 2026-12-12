@@ -451,6 +451,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   bool _micOn = false;
   bool _roomLocked = false;
   int _roomExp = 0;
+  int _todayTaskExp = 0;
+  DateTime _dailyTaskDate = DateTime.now();
+  final Set<String> _claimedDailyTasks = <String>{};
   int _roomGiftCoinTotal = 0;
   int _roomLevel = 1;
   int _selectedSeat = -1;
@@ -501,11 +504,45 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   bool get _canSwitchMode => _myRole == 'Owner' || _myRole == 'Co-owner';
   bool get _canManageRoles => _myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin';
   int get _expTarget => getTargetExpForLevel(_roomLevel);
+  int get _dailyTaskCap => getDailyTaskCapForLevel(_roomLevel);
+  double get _todayTaskProgress => (_todayTaskExp / _dailyTaskCap).clamp(0.0, 1.0);
 
   int getTargetExpForLevel(int level) {
-    final safeLevel = level < 1 ? 1 : level;
-    final offset = safeLevel - 1;
-    return 20000 + (offset * 25000) + (offset * offset * 5000);
+    final offset = (level < 1 ? 1 : level) - 1;
+    return 20000 + (offset * 25000) + (offset * (offset - 1) * 5000);
+  }
+
+  int getDailyTaskCapForLevel(int level) {
+    if (level <= 1) return 1200;
+    if (level == 2) return 1800;
+    if (level == 3) return 2500;
+    return 2500 + ((level - 3) * 700);
+  }
+
+  void _resetDailyTasksIfNeeded() {
+    final now = DateTime.now();
+    if (_dailyTaskDate.year != now.year || _dailyTaskDate.month != now.month || _dailyTaskDate.day != now.day) {
+      _dailyTaskDate = now;
+      _todayTaskExp = 0;
+      _claimedDailyTasks.clear();
+    }
+  }
+
+  void _claimDailyTask(String taskId, int reward) {
+    _resetDailyTasksIfNeeded();
+    if (_claimedDailyTasks.contains(taskId)) return;
+    final remaining = (_dailyTaskCap - _todayTaskExp).clamp(0, _dailyTaskCap);
+    final awarded = reward.clamp(0, remaining);
+    if (awarded <= 0) {
+      _info('Today\'s daily EXP cap has been reached.');
+      return;
+    }
+    setState(() {
+      _claimedDailyTasks.add(taskId);
+      _todayTaskExp += awarded;
+    });
+    _addRoomExp(awarded);
+    if (awarded < reward) _info('Daily cap reached. $awarded EXP added.');
   }
 
   void _addRoomExp(int amount) {
@@ -934,35 +971,76 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   void _showLevelTasks() {
+    _resetDailyTasksIfNeeded();
     final remaining = _expTarget - _roomExp;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _partyPanel,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) => Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8)))),
-        const SizedBox(height: 18),
-        const Text('Room Level & Daily Tasks', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 18),
-        Row(children: [
-          _levelBadge(),
-          const SizedBox(width: 13),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Level $_roomLevel  →  Level ${_roomLevel + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 5),
-            Text('$_roomExp / $_expTarget EXP  •  $remaining EXP remaining', style: const TextStyle(color: Colors.white60, fontSize: 11)),
-          ])),
-        ]),
-        const SizedBox(height: 12),
-        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _levelProgress, minHeight: 9, backgroundColor: Colors.white12, color: _partyPink)),
-        const SizedBox(height: 22),
-        const Text('Daily Tasks', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-        const SizedBox(height: 10),
-        const SizedBox(height: 8),
-        const Text('Room EXP currently increases through verified gift activity. Daily room-task tracking is not connected yet.',
-          style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.4)),
-      ])),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, refreshSheet) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 28 + MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8)))),
+          const SizedBox(height: 18),
+          const Text('Room Level & Daily Tasks', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 18),
+          const Text('A  •  TOTAL ROOM LEVEL PROGRESS', style: TextStyle(color: Color(0xFFFFD36B), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5)),
+          const SizedBox(height: 10),
+          Row(children: [
+            _levelBadge(),
+            const SizedBox(width: 13),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Lv.$_roomLevel  →  Lv.${_roomLevel + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text('$_roomExp / $_expTarget EXP  •  $remaining EXP remaining', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+            ])),
+          ]),
+          const SizedBox(height: 10),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _levelProgress, minHeight: 9, backgroundColor: Colors.white12, color: _partyPink)),
+          const SizedBox(height: 22),
+          const Text('B  •  TODAY\'S DAILY TASK MISSIONS', style: TextStyle(color: Color(0xFF64E8FF), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5)),
+          const SizedBox(height: 7),
+          Row(children: [
+            const Expanded(child: Text('Daily EXP Cap', style: TextStyle(color: Colors.white70, fontSize: 12))),
+            Text('$_todayTaskExp / $_dailyTaskCap EXP', style: const TextStyle(color: Color(0xFF64E8FF), fontWeight: FontWeight.w900, fontSize: 12)),
+          ]),
+          const SizedBox(height: 7),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _todayTaskProgress, minHeight: 7, backgroundColor: Colors.white12, color: const Color(0xFF00E5FF))),
+          const SizedBox(height: 12),
+          _dailyTaskTile('sing_3', 'Sing 3 songs in room', 400, refreshSheet),
+          _dailyTaskTile('stay_5', '5 users stay 10 mins', 400, refreshSheet),
+          _dailyTaskTile('gifts_200', 'Receive 200 gift coins', 400, refreshSheet),
+          const SizedBox(height: 6),
+          const Text('Note: Task claims currently update this room session only; verified mission tracking and cross-device daily persistence still need backend integration.',
+            style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.4)),
+        ])),
+      )),
+    );
+  }
+
+  Widget _dailyTaskTile(String id, String title, int reward, StateSetter refreshSheet) {
+    final claimed = _claimedDailyTasks.contains(id);
+    final capped = _todayTaskExp >= _dailyTaskCap;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: Colors.white.withOpacity(.055), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white10)),
+      child: Row(children: [
+        const Icon(Icons.task_alt_rounded, color: Color(0xFF64E8FF), size: 19),
+        const SizedBox(width: 9),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text('+$reward EXP', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+        ])),
+        TextButton(
+          onPressed: claimed || capped ? null : () {
+            _claimDailyTask(id, reward);
+            refreshSheet(() {});
+          },
+          child: Text(claimed ? 'Claimed' : 'Claim', style: const TextStyle(fontWeight: FontWeight.w900)),
+        ),
+      ]),
     );
   }
 
@@ -2458,11 +2536,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         SizedBox(width: 105, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Text("Today's EXP", style: TextStyle(color: Colors.white70, fontSize: 11))),
-            Text('$_roomExp/$_expTarget', style: const TextStyle(color: Color(0xFFFFE6A0), fontSize: 10, fontWeight: FontWeight.w800)),
+            Text('$_todayTaskExp/$_dailyTaskCap', style: const TextStyle(color: Color(0xFFFFE6A0), fontSize: 10, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 7),
           ClipRRect(borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(value: _levelProgress, minHeight: 3, backgroundColor: Colors.black54, color: const Color(0xFF00E5FF))),
+            child: LinearProgressIndicator(value: _todayTaskProgress, minHeight: 3.5, backgroundColor: Colors.black54, color: const Color(0xFF00E5FF))),
         ])),
       ]))),
     Positioned(top: 157, right: 20, child: Text('ID: ${widget.room.id}',
