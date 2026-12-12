@@ -82,22 +82,44 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 2;
 
-  final List<Widget> _pages = const [
-    MomentScreen(),
-    PartyScreen(),
-    SingHomeScreen(),
-    MessageScreen(),
-    ProfileScreen(),
-  ];
+  // Build tabs only when first opened. This avoids initializing the
+  // Moment feed, Party room, chat and Profile together at app startup.
+  late final List<Widget?> _pages = List<Widget?>.filled(5, null)
+    ..[2] = const SingHomeScreen();
+
+  Widget _pageForIndex(int index) {
+    switch (index) {
+      case 0:
+        return const MomentScreen();
+      case 1:
+        return const PartyScreen();
+      case 2:
+        return const SingHomeScreen();
+      case 3:
+        return const MessageScreen();
+      case 4:
+        return const ProfileScreen();
+      default:
+        return const SizedBox.shrink();
+    }
+  }
 
   void _selectTab(int index) {
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      _pages[index] ??= _pageForIndex(index);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: _pages),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: _pages
+            .map((page) => page ?? const SizedBox.shrink())
+            .toList(growable: false),
+      ),
       bottomNavigationBar: _buildBottomBar(),
     );
   }
