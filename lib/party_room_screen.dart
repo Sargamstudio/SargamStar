@@ -2332,7 +2332,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       duration: const Duration(milliseconds: 850),
       curve: Curves.easeOutBack,
       builder: (context, scale, child) => Opacity(
-        opacity: scale.clamp(0.0, 1.0),
+        opacity: scale.clamp(0.0, 1.0).toDouble(),
         child: Transform(
           alignment: Alignment.center,
           transform: Matrix4.identity()..setEntry(3, 2, 0.0015)..rotateY((1 - scale) * 0.55)..scale(scale),
