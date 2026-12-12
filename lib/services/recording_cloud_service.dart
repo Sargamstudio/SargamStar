@@ -1,4 +1,5 @@
-import 'package:supabase_flutter/supabase_flutter.dart';\nimport 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 import 'audio_file_access.dart';
 
 class RecordingCloudService {
@@ -49,6 +50,7 @@ class RecordingCloudService {
     required String caption,
     required String authorName,
     required int score,
+    String? videoPath,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in before publishing a Moment.');
@@ -56,12 +58,24 @@ class RecordingCloudService {
       'p_recording_id': recordingId,
       'p_caption': caption.trim(),
       'p_author_name': authorName.trim().isEmpty ? 'Singer' : authorName.trim(),
-      'p_score': score,\n      'p_video_path': videoPath,
+      'p_score': score,
+      'p_video_path': videoPath,
     });
     return Map<String, dynamic>.from(result as Map);
   }
 
-  Future<String> uploadMomentVideo(XFile video) async {\n    final user = _client.auth.currentUser;\n    if (user == null) throw StateError('Please sign in before uploading a video.');\n    final bytes = await video.readAsBytes();\n    if (bytes.isEmpty) throw StateError('The camera video is empty.');\n    if (bytes.length > 100 * 1024 * 1024) throw StateError('The camera video must be 100 MB or smaller.');\n    final path = '${user.id}/moment_video_${DateTime.now().microsecondsSinceEpoch}.mp4';\n    await _client.storage.from('recordings').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'video/mp4', upsert: false));\n    return path;\n  }\n\n  Future<List<Map<String, dynamic>>> loadMyRecordings() async {
+  Future<String> uploadMomentVideo(XFile video) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in before uploading a video.');
+    final bytes = await video.readAsBytes();
+    if (bytes.isEmpty) throw StateError('The camera video is empty.');
+    if (bytes.length > 100 * 1024 * 1024) throw StateError('The camera video must be 100 MB or smaller.');
+    final path = '${user.id}/moment_video_${DateTime.now().microsecondsSinceEpoch}.mp4';
+    await _client.storage.from('recordings').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'video/mp4', upsert: false));
+    return path;
+  }
+
+  Future<List<Map<String, dynamic>>> loadMyRecordings() async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in to view cloud recordings.');
     final rows = await _client.from('recordings').select()
