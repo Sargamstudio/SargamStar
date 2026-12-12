@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'recording_screen.dart';
+import 'party_room_screen.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -866,11 +867,7 @@ class PartyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const _SimpleTabScreen(
-      title: 'Party',
-      subtitle: 'Join voice rooms and meet singers.',
-      icon: Icons.groups_rounded,
-    );
+    return const PartyDiscoveryScreen();
   }
 }
 
