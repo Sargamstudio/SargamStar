@@ -1675,6 +1675,27 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700))),
               Positioned(left: 14, right: 12, bottom: 10, height: 170, child: _buildChat()),
               Positioned(right: 12, bottom: 112, child: _buildEventBadge()),
+              if (_floatingReaction != null)
+                Positioned(top: 175, left: 0, right: 0, child: IgnorePointer(
+                  child: Center(child: Text(_floatingReaction!, style: const TextStyle(fontSize: 48,
+                    shadows: [Shadow(color: Colors.black54, blurRadius: 12)]))),
+                )),
+              if (_activeGame != null)
+                Positioned(top: 215, left: 24, right: 24, child: Card(
+                  color: const Color(0xEE202033),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: Color(0xFF4DD0E1))),
+                  child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+                    const Icon(Icons.sports_esports, color: Color(0xFF4DD0E1), size: 20),
+                    const SizedBox(width: 9),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_activeGame!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                      const Text('Room game is live · Tap to join the round', style: TextStyle(color: Colors.white60, fontSize: 10)),
+                    ])),
+                    IconButton(onPressed: () => setState(() => _activeGame = null),
+                      icon: const Icon(Icons.close, color: Colors.white54, size: 17)),
+                  ])),
+                )),
             ])),
         _buildActions(),
       ])),
@@ -1834,6 +1855,22 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       const SizedBox(width: 8),
       InkWell(onTap: () => Navigator.pop(context), child: const Icon(Icons.power_settings_new, color: Colors.white, size: 18)),
     ])),
+    if (_canManageRoles && _pendingMicRequests.isNotEmpty)
+      Positioned(top: 56, right: 18, child: InkWell(
+        onTap: _showMicRequests,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(color: const Color(0xFFE5394F), borderRadius: BorderRadius.circular(14)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.back_hand, color: Colors.white, size: 12),
+            const SizedBox(width: 4),
+            Text('${_pendingMicRequests.length}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 4),
+            const Text('Requests', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      )),
     Positioned(top: 94, right: 17, child: InkWell(onTap: _showLevelTasks,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 20, height: 22,
