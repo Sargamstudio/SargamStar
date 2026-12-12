@@ -249,6 +249,13 @@ class PartyService {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  Future<List<Map<String, dynamic>>> loadRoomGiftRanking(String roomId) async {
+    final rows = await _client.rpc('get_party_room_gift_ranking', params: {
+      'p_room_id': roomId,
+    });
+    return (rows as List).map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
   Future<Map<String, int>> loadRoomStats(String roomId) async {
     final row = await _client.from('party_rooms').select('room_level,room_points')
         .eq('id', roomId).single();
