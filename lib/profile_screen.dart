@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -448,6 +450,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final controller = TextEditingController();
     Map<String, dynamic>? foundProfile;
     bool searching = false;
+    bool sendingRequest = false;
+    bool requestSent = false;
     String? error;
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: Colors.white,
@@ -477,8 +481,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: coral, fontSize: 12))),
             if (foundProfile != null) ...[
               const SizedBox(height: 12),
-              ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.person)), title: Text((foundProfile!['display_name'] ?? 'Sargam Singer').toString()), subtitle: Text('ID: ' + (foundProfile!['sid'] ?? controller.text).toString()), trailing: const Icon(Icons.person_add_alt_1, color: coral)),
-              const Text('Account found. Sending friend requests requires the friend-request service.', style: TextStyle(color: muted, fontSize: 11)),
+              ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.person)), title: Text((foundProfile!['display_name'] ?? 'Sargam Singer').toString()), subtitle: Text('ID: ' + (foundProfile!['sid'] ?? controller.text).toString()), trailing: const Icon(Icons.verified_user_outlined, color: coral)),
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: coral),
+                onPressed: sendingRequest || requestSent ? null : () async {
+                  refresh(() { sendingRequest = true; error = null; });
+                  try {
+                    await ProfileService().sendFriendRequestBySid((foundProfile!['sid'] ?? controller.text).toString());
+                    refresh(() { sendingRequest = false; requestSent = true; });
+                  } catch (e) {
+                    refresh(() { sendingRequest = false; error = e.toString().replaceFirst('Exception: ', ''); });
+                  }
+                },
+                icon: Icon(requestSent ? Icons.check_circle : Icons.person_add_alt_1),
+                label: Text(requestSent ? 'Friend Request Sent' : sendingRequest ? 'Sending…' : 'Send Friend Request'),
+              )),
             ],
           ]),
         ),
@@ -1257,30 +1274,111 @@ class _RechargeCoinsScreenState extends State<RechargeCoinsScreen> {
 
   late int _balance;
   int _selected = 1;
+  late final Razorpay _razorpay;
+  String? _pendingTransactionId;
+  bool _processing = false;
 
   @override
   void initState() {
     super.initState();
     _balance = widget.initialCoins;
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
   }
 
-  void _recharge() {
+  @override
+  void dispose() {
+    _razorpay.clear();
+    super.dispose();
+  }
+
+  void _showPaymentMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _recharge() async {
+    if (_processing) return;
+    if (kIsWeb) {
+      _showPaymentMessage('Secure Razorpay checkout is available in the Android app. Please use Android to recharge.');
+      return;
+    }
     final pack = _packs[_selected];
-    final added = pack.coins + pack.bonus;
-    setState(() => _balance += added);
-    widget.onBalanceChanged(_balance);
-    final message = pack.bonus > 0
-        ? 'Recharge Successful! Added ' + pack.coins.toString() + ' + ' + pack.bonus.toString() + ' Free Bonus Coins.'
-        : 'Recharge Successful! Added ' + pack.coins.toString() + ' Coins.';
-    showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
+    setState(() => _processing = true);
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'sargam-recharge',
+        body: {'action': 'create_order', 'amount_rupees': pack.price},
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (response.status < 200 || response.status >= 300 || data['success'] != true) {
+        throw StateError((data['error'] ?? 'Could not start secure payment.').toString());
+      }
+      _pendingTransactionId = data['transaction_id']?.toString();
+      _razorpay.open({
+        'key': data['key_id'],
+        'amount': data['amount'],
+        'currency': 'INR',
+        'name': 'SargamStar',
+        'description': 'Coin recharge • ' + (data['total_coins'] ?? (pack.coins + pack.bonus)).toString() + ' Coins',
+        'order_id': data['order_id'],
+        'prefill': {'email': Supabase.instance.client.auth.currentUser?.email ?? ''},
+        'theme': {'color': '#FF5A65'},
+      });
+    } catch (e) {
+      setState(() => _processing = false);
+      _showPaymentMessage(e.toString().replaceFirst('Exception: ', '').replaceFirst('Bad state: ', ''));
+    }
+  }
+
+  Future<void> _handlePaymentSuccess(PaymentSuccessResponse payment) async {
+    final transactionId = _pendingTransactionId;
+    if (transactionId == null || payment.orderId == null || payment.paymentId == null || payment.signature == null) {
+      setState(() => _processing = false);
+      _showPaymentMessage('Payment verification details are missing. Contact support before retrying.');
+      return;
+    }
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'sargam-recharge',
+        body: {
+          'action': 'verify_payment',
+          'transaction_id': transactionId,
+          'razorpay_order_id': payment.orderId,
+          'razorpay_payment_id': payment.paymentId,
+          'razorpay_signature': payment.signature,
+        },
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (response.status < 200 || response.status >= 300 || data['success'] != true) {
+        throw StateError((data['error'] ?? 'Payment verification failed.').toString());
+      }
+      final newBalance = (data['coin_balance'] as num).toInt();
+      if (!mounted) return;
+      setState(() { _balance = newBalance; _processing = false; _pendingTransactionId = null; });
+      widget.onBalanceChanged(newBalance);
+      await showDialog<void>(context: context, builder: (c) => AlertDialog(
         icon: const Icon(Icons.check_circle, color: Colors.green, size: 42),
         title: const Text('Recharge Successful!'),
-        content: Text(message + '\n\nDemo wallet credit only. Real payment is not connected.'),
+        content: Text('Added ' + (data['coins_added'] ?? 0).toString() + ' Coins to your SargamStar wallet.'),
         actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))],
-      ),
-    );
+      ));
+    } catch (e) {
+      if (mounted) setState(() => _processing = false);
+      _showPaymentMessage(e.toString().replaceFirst('Bad state: ', ''));
+    }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    if (mounted) setState(() => _processing = false);
+    _showPaymentMessage(response.message ?? 'Payment was cancelled or failed. No coins were added.');
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    if (mounted) setState(() => _processing = false);
+    _showPaymentMessage('External wallet selected: ' + (response.walletName ?? 'wallet'));
   }
 
   Widget _packCard(_CoinPack pack, int index) {
@@ -1369,7 +1467,7 @@ class _RechargeCoinsScreenState extends State<RechargeCoinsScreen> {
             itemBuilder: (context, index) => _packCard(_packs[index], index),
           ),
           const SizedBox(height: 10),
-          const Text('Demo mode: payment gateway is not connected. Selecting Recharge Now adds test coins only on this screen/session.', style: TextStyle(color: Colors.black45, fontSize: 10, height: 1.35)),
+          const Text('Secure Razorpay checkout. Coins are credited only after the server verifies a captured payment.', style: TextStyle(color: Colors.black45, fontSize: 10, height: 1.35)),
         ]))),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
@@ -1382,9 +1480,9 @@ class _RechargeCoinsScreenState extends State<RechargeCoinsScreen> {
                 gradient: const LinearGradient(colors: [Color(0xFFFFD65C), Color(0xFFFF8A45), Color(0xFFFF5A65)]),
               ),
               child: ElevatedButton(
-                onPressed: _recharge,
+                onPressed: _processing ? null : _recharge,
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                child: Text('Recharge Now • ₹' + pack.price.toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                child: _processing ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('Recharge Now • ₹' + pack.price.toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
               ),
             ),
           ),
@@ -1415,26 +1513,44 @@ class MyDiamondsScreen extends StatefulWidget {
 class _MyDiamondsScreenState extends State<MyDiamondsScreen> {
   int _diamonds = 0;
   int _coins = 0;
+  bool _historyLoading = true;
+  bool _exchangeBusy = false;
+  List<Map<String, dynamic>> _history = [];
 
   @override
   void initState() {
     super.initState();
     _diamonds = widget.initialDiamonds;
     _coins = widget.initialCoins;
+    _loadHistory();
   }
 
-  void _exchange() {
-    if (_diamonds < 100) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You need at least 100 Diamonds to exchange.')));
-      return;
+  Future<void> _loadHistory() async {
+    try {
+      final rows = await ProfileService().loadGiftIncomeHistory();
+      if (!mounted) return;
+      setState(() { _history = rows; _historyLoading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _historyLoading = false);
     }
-    setState(() {
-      _diamonds -= 100;
-      _coins += 50;
-    });
-    widget.onDiamondsChanged(_diamonds);
-    widget.onCoinsChanged(_coins);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Exchanged 100 Diamonds into 50 Coins (demo wallet).')));
+  }
+
+  Future<void> _exchange() async {
+    if (_diamonds < 100 || _exchangeBusy) return;
+    setState(() => _exchangeBusy = true);
+    try {
+      final result = await ProfileService().exchangeDiamondsForCoins();
+      final newDiamonds = (result['diamonds'] as num).toInt();
+      final newCoins = (result['coins'] as num).toInt();
+      if (!mounted) return;
+      setState(() { _diamonds = newDiamonds; _coins = newCoins; _exchangeBusy = false; });
+      widget.onDiamondsChanged(newDiamonds);
+      widget.onCoinsChanged(newCoins);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('100 Diamonds successfully exchanged for 50 Coins.')));
+    } catch (e) {
+      if (mounted) setState(() => _exchangeBusy = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '').replaceFirst('PostgrestException(message: ', ''))));
+    }
   }
 
   Widget _historyRow(IconData icon, String title, String detail, String amount) => ListTile(
@@ -1475,16 +1591,22 @@ class _MyDiamondsScreenState extends State<MyDiamondsScreen> {
         const SizedBox(height: 18),
         const Text('Gift History Breakdown', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF25232B))),
         const SizedBox(height: 5),
-        const Text('Sample breakdown only — actual Party Room and Cover gift transactions are not connected yet.', style: TextStyle(color: Colors.black45, fontSize: 10)),
+        const Text('Verified gift income from Party Room transactions.', style: TextStyle(color: Colors.black45, fontSize: 10)),
         const SizedBox(height: 7),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-          child: Column(children: [
-            _historyRow(Icons.card_giftcard, 'Received room gifts', 'Gift diamonds from Party Rooms', '+ 980'),
-            const Divider(height: 1),
-            _historyRow(Icons.music_note, 'Cover / song gifts', 'Gift diamonds from your Covers', '+ 500'),
-          ]),
+          child: _historyLoading
+              ? const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator()))
+              : _history.isEmpty
+                  ? const Padding(padding: EdgeInsets.all(18), child: Text('No gift income received yet.', style: TextStyle(color: Colors.black45, fontSize: 12)))
+                  : Column(children: _history.map((gift) {
+                      final amount = (gift['diamonds_earned'] as num?)?.toInt() ?? 0;
+                      final giftName = (gift['gift_code'] ?? 'Gift').toString().replaceAll('_', ' ');
+                      final date = DateTime.tryParse((gift['created_at'] ?? '').toString());
+                      final detail = date == null ? 'Party Room gift' : 'Party Room • ' + date.toLocal().toString().substring(0, 16);
+                      return _historyRow(Icons.card_giftcard, giftName, detail, '+ ' + amount.toString());
+                    }).toList()),
         ),
         const SizedBox(height: 18),
         Container(
@@ -1498,13 +1620,13 @@ class _MyDiamondsScreenState extends State<MyDiamondsScreen> {
             Text('Available: ' + _diamonds.toString() + ' Diamonds  •  Wallet: ' + _coins.toString() + ' Coins', style: const TextStyle(color: Colors.black54, fontSize: 11)),
             const SizedBox(height: 12),
             SizedBox(width: double.infinity, child: FilledButton.icon(
-              onPressed: _diamonds >= 100 ? _exchange : null,
+              onPressed: _diamonds >= 100 && !_exchangeBusy ? _exchange : null,
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF18B8C9), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
-              icon: const Icon(Icons.swap_horiz_rounded),
+              icon: _exchangeBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.swap_horiz_rounded),
               label: const Text('Exchange 100 Diamonds → 50 Coins', style: TextStyle(fontWeight: FontWeight.w900)),
             )),
             const SizedBox(height: 7),
-            const Text('Demo exchange updates the current app session only; secure server-side wallet conversion is not connected.', style: TextStyle(color: Colors.black45, fontSize: 10)),
+            const Text('Exchange is processed securely on the server and saved to your wallet.', style: TextStyle(color: Colors.black45, fontSize: 10)),
           ]),
         ),
       ]),
