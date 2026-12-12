@@ -1920,8 +1920,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
     Widget _buildSingButton() => SizedBox(
-    width: 48,
-    height: 48,
+    width: 55,
+    height: 55,
     child: DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -1949,7 +1949,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.mic, color: Colors.white, size: 24),
+              Icon(Icons.mic, color: Colors.white, size: 27),
               Text('Sing', style: TextStyle(
                 color: Colors.white, fontSize: 9, height: 1.0,
                 fontWeight: FontWeight.w800,
