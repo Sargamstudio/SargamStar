@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'recording_screen.dart';
 import 'party_room_screen.dart';
+import 'moment_screen.dart';
+import 'message_screen.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -849,18 +851,7 @@ class _SingOptionTile extends StatelessWidget {
 // PLACEHOLDER TABS - detailed screens will be developed in later parts.
 // -----------------------------------------------------------------------------
 
-class MomentScreen extends StatelessWidget {
-  const MomentScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const _SimpleTabScreen(
-      title: 'Moment',
-      subtitle: 'Discover performances and updates from the community.',
-      icon: Icons.auto_awesome_rounded,
-    );
-  }
-}
+// MomentScreen is implemented in moment_screen.dart.
 
 class PartyScreen extends StatelessWidget {
   const PartyScreen({super.key});
@@ -871,18 +862,7 @@ class PartyScreen extends StatelessWidget {
   }
 }
 
-class MessageScreen extends StatelessWidget {
-  const MessageScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const _SimpleTabScreen(
-      title: 'Message',
-      subtitle: 'Your conversations will appear here.',
-      icon: Icons.chat_bubble_rounded,
-    );
-  }
-}
+// MessageScreen is implemented in message_screen.dart.
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
