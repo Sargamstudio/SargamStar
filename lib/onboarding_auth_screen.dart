@@ -38,6 +38,7 @@ class UserSession extends ChangeNotifier {
   String contactInfo = '';
   String userSid = '';
   String? avatarUrl, phoneNumber, email, gender;
+  String roomId = '';
   int userLevel = 1, userCoins = 0, userDiamonds = 0;
   bool isLoggedIn = false, facebookConnected = false, emailConnected = false, phoneConnected = false;
 
@@ -56,6 +57,7 @@ class UserSession extends ChangeNotifier {
     phoneNumber = p.getString('sargam_session_phone');
     email = p.getString('sargam_session_email');
     gender = p.getString('sargam_session_gender');
+    roomId = p.getString('sargam_session_room_id') ?? '';
     facebookConnected = p.getBool('sargam_session_facebook') ?? false;
     emailConnected = p.getBool('sargam_session_email_linked') ?? false;
     phoneConnected = p.getBool('sargam_session_phone_linked') ?? false;
@@ -87,6 +89,7 @@ class UserSession extends ChangeNotifier {
     if (phoneNumber != null) await p.setString('sargam_session_phone', phoneNumber!);
     if (email != null) await p.setString('sargam_session_email', email!);
     if (gender != null) await p.setString('sargam_session_gender', gender!);
+    await p.setString('sargam_session_room_id', roomId);
     if (phoneNumber != null) {
       final digits = phoneNumber!.replaceAll(RegExp(r'[^0-9]'), '');
       final phoneKey = 'sargam_phone_' + digits.substring(digits.length - 10);
@@ -109,7 +112,7 @@ class UserSession extends ChangeNotifier {
     } catch (_) {}
     var sid = (profile?['sid'] ?? meta['sid'] ?? '').toString();
     if (sid.length != 16 || !RegExp(r'^[0-9]+$').hasMatch(sid)) sid = generate16DigitSid();
-    final providers = (user.identities ?? <UserIdentity>[]).map((e) => e.provider.toLowerCase()).toSet();
+    final providers = (user.identities ?? []).map((e) => e.provider.toLowerCase()).toSet();
     final demoPhone = meta['phone_demo']?.toString();
     final method = providers.contains('facebook') ? 'Facebook'
         : ((user.phone != null || demoPhone != null) ? 'Phone' : 'Email');
@@ -137,7 +140,7 @@ class UserSession extends ChangeNotifier {
     for (final k in ['sargam_session_logged_in','sargam_session_name','sargam_session_method',
       'sargam_session_contact','sargam_session_sid','sargam_session_level','sargam_session_coins',
       'sargam_session_diamonds','sargam_session_avatar','sargam_session_phone','sargam_session_email',
-      'sargam_session_gender','sargam_session_facebook','sargam_session_email_linked','sargam_session_phone_linked']) {
+      'sargam_session_gender','sargam_session_room_id','sargam_session_facebook','sargam_session_email_linked','sargam_session_phone_linked']) {
       await p.remove(k);
     }
     userName = 'Sargam Singer'; loginMethod = ''; contactInfo = ''; userSid = '';
