@@ -42,6 +42,7 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      # Keep analyzer warnings visible; resolve them before producing an APK.
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
 
