@@ -233,6 +233,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<_ChatLine> _messages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _songSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _seatSubscription;
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
@@ -250,7 +251,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     super.initState();
     _roomLevel = widget.room.level;
     _seats = List<_PartySeat?>.filled(8, null);
-    _seats[0] = _PartySeat(name: widget.room.host, host: true, muted: false);
     _connectRoom();
   }
 
@@ -260,9 +260,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final roomStats = await _partyService.loadRoomStats(widget.room.dbId);
       final initial = await _partyService.loadMessages(widget.room.dbId);
       final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
+      final initialSeats = await _partyService.loadSeats(widget.room.dbId);
       if (mounted) setState(() {
         _roomLevel = roomStats['level'] ?? 1;
         _roomExp = roomStats['points'] ?? 0;
+        _applySeatRows(initialSeats);
         _messages.clear();
         _messages.addAll(initial.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
         _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
@@ -271,6 +273,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         if (!mounted) return;
         setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
       }, onError: (Object error) { if (mounted) _info('Song queue update failed: ' + error.toString()); });
+      _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
+        if (!mounted) return;
+        setState(() => _applySeatRows(rows));
+      }, onError: (Object error) { if (mounted) _info('Mic seat update failed: ' + error.toString()); });
+
       _messageSubscription = _partyService.watchMessages(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() {
@@ -290,6 +297,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void dispose() {
     _messageSubscription?.cancel();
     _songSubscription?.cancel();
+    _seatSubscription?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
     _chatController.dispose();
@@ -311,6 +319,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       } else {
         await _voiceService.setMicrophoneEnabled(false);
       }
+      await _partyService.setSeatMuted(widget.room.dbId, !enable);
       if (!mounted) return;
       setState(() {
         _micOn = enable;
@@ -381,22 +390,62 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ]),
   );
 
-  void _takeSeat(int index) {
+  Future<void> _takeSeat(int index) async {
     final current = _seats[index];
+    final userId = Supabase.instance.client.auth.currentUser?.id;
     if (current != null) {
-      if (current.name == 'You') {
-        _voiceService.setMicrophoneEnabled(false).catchError((_) {});
-        _voiceService.disconnect();
-        setState(() { _seats[index] = null; _selectedSeat = -1; _micOn = false; });
+      if (current.userId == userId) {
+        try {
+          await _voiceService.setMicrophoneEnabled(false);
+          await _voiceService.disconnect();
+          await _partyService.leaveSeat(widget.room.dbId);
+          if (mounted) setState(() { _selectedSeat = -1; _micOn = false; });
+          _addSystemMessage('You left mic seat ${index + 1}.');
+        } catch (e) { _info('Could not leave mic seat: ${e.toString()}'); }
       } else {
         _info('${current.name} is already on this seat.');
       }
       return;
     }
     if (_roomLocked) { _info('Room seats are locked by the host.'); return; }
-    if (_seats.any((s) => s?.name == 'You')) { _info('You already have a mic seat.'); return; }
-    setState(() { _seats[index] = const _PartySeat(name: 'You', host: false, muted: true); _selectedSeat = index; _micOn = false; });
-    _addSystemMessage('You joined mic seat ${index + 1}.');
+    if (_seats.any((seat) => seat?.userId == userId)) {
+      _info('You already have a mic seat.');
+      return;
+    }
+    try {
+      await _partyService.joinSeat(widget.room.dbId, index + 1);
+      if (!mounted) return;
+      setState(() { _selectedSeat = index; _micOn = false; });
+      _addSystemMessage('You joined mic seat ${index + 1}.');
+    } catch (e) {
+      _info('This mic seat is no longer available: ${e.toString()}');
+      try {
+        final rows = await _partyService.loadSeats(widget.room.dbId);
+        if (mounted) setState(() => _applySeatRows(rows));
+      } catch (_) {}
+    }
+  }
+
+  void _applySeatRows(List<Map<String, dynamic>> rows) {
+    final currentId = Supabase.instance.client.auth.currentUser?.id;
+    final next = List<_PartySeat?>.filled(8, null);
+    var mySeat = -1;
+    for (final row in rows) {
+      final number = (row['seat_number'] as num?)?.toInt() ?? 0;
+      if (number < 1 || number > 8) continue;
+      final id = row['user_id'] as String? ?? '';
+      final isMe = id == currentId;
+      if (isMe) mySeat = number - 1;
+      next[number - 1] = _PartySeat(
+        name: isMe ? 'You' : (row['display_name'] as String? ?? 'Singer'),
+        host: number == 1,
+        muted: row['muted'] as bool? ?? true,
+        userId: id,
+      );
+    }
+    _seats.setAll(0, next);
+    _selectedSeat = mySeat;
+    if (mySeat < 0) _micOn = false;
   }
 
   void _seatOptions(int index) {
@@ -407,12 +456,25 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       backgroundColor: _partyPanel,
       builder: (context) => SafeArea(child: Wrap(children: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 4), child: Text(seat.host ? 'Host seat' : 'Mic seat ${index + 1} • ${seat.name}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
-        if (!seat.host) ListTile(
+        if (seat.userId == Supabase.instance.client.auth.currentUser?.id) ListTile(
           leading: Icon(seat.muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _partyPink),
           title: Text(seat.muted ? 'Unmute mic' : 'Mute mic', style: const TextStyle(color: Colors.white)),
-          onTap: () { Navigator.pop(context); setState(() => _seats[index] = seat.copyWith(muted: !seat.muted)); },
+          onTap: () async {
+            Navigator.pop(context);
+            try {
+              await _partyService.setSeatMuted(widget.room.dbId, !seat.muted);
+              if (seat.muted) {
+                if (_selectedSeat != index) setState(() => _selectedSeat = index);
+                await _togglePartyMic();
+              } else {
+                await _voiceService.setMicrophoneEnabled(false);
+                await _partyService.setSeatMuted(widget.room.dbId, true);
+                if (mounted) setState(() => _micOn = false);
+              }
+            } catch (e) { _info('Mic setting failed: ${e.toString()}'); }
+          },
         ),
-        if (seat.name == 'You') ListTile(
+        if (seat.userId == Supabase.instance.client.auth.currentUser?.id) ListTile(
           leading: const Icon(Icons.exit_to_app_rounded, color: _partyPink),
           title: const Text('Leave seat', style: TextStyle(color: Colors.white)),
           onTap: () { Navigator.pop(context); _takeSeat(index); },
@@ -745,11 +807,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 }
 
 class _PartySeat {
-  const _PartySeat({required this.name, required this.host, required this.muted});
+  const _PartySeat({required this.name, required this.host, required this.muted, required this.userId});
   final String name;
   final bool host;
   final bool muted;
-  _PartySeat copyWith({String? name, bool? host, bool? muted}) => _PartySeat(name: name ?? this.name, host: host ?? this.host, muted: muted ?? this.muted);
+  final String userId;
+  _PartySeat copyWith({String? name, bool? host, bool? muted, String? userId}) => _PartySeat(
+    name: name ?? this.name, host: host ?? this.host, muted: muted ?? this.muted,
+    userId: userId ?? this.userId,
+  );
 }
 
 class _SeatWidget extends StatelessWidget {
