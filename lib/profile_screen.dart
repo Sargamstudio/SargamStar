@@ -877,9 +877,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             color: Colors.white.withValues(alpha: .22),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Text(
+                          child: Text(
                             '${gender == 'Male' ? '♂' : gender == 'Female' ? '♀' : '•'} ${age ?? '—'}',
-                            style: TextStyle(color: Colors.white, fontSize: 10),
+                            style: const TextStyle(color: Colors.white, fontSize: 10),
                           ),
                         ),
                       ],
@@ -949,13 +949,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  _stat('Following', followingCount.toString()),
+                  _stat('Following', followingCount.toString(), () => showStatSheet('following')),
                   _statDivider(),
-                  _stat('Followers', followerCount.toString()),
+                  _stat('Followers', followerCount.toString(), () => showStatSheet('followers')),
                   _statDivider(),
-                  _stat('Friends', '—'),
+                  _stat('Friends', friendCount.toString(), () => showStatSheet('friends')),
                   _statDivider(),
-                  _stat('Gifts', '—'),
+                  _stat('Gifts', giftValueReceived.toString(), () => showStatSheet('gifts')),
                 ],
               ),
             ],
