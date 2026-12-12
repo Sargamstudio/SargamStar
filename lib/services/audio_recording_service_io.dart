@@ -14,9 +14,9 @@ class AudioRecordingService {
     final directory = await getApplicationDocumentsDirectory();
     final recordings = Directory('${directory.path}/sargam_recordings');
     if (!await recordings.exists()) await recordings.create(recursive: true);
-    final path = '${recordings.path}/sargam_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    final path = '${recordings.path}/sargam_${DateTime.now().millisecondsSinceEpoch}.wav';
     await _recorder.start(const RecordConfig(
-      encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100, numChannels: 1,
+      encoder: AudioEncoder.wav, sampleRate: 44100, numChannels: 1,
     ), path: path);
     _currentPath = path;
     return path;
