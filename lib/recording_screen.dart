@@ -130,8 +130,12 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       return;
     }
     if (!mounted) return;
-    if (path == null || !await File(path).exists()) {
+    if (path == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No audio was recorded. Please check microphone permission and try again.')));
+      return;
+    }
+    if (!await File(path).exists()) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The recording file could not be found. Please record again.')));
       return;
     }
     setState(() { _finished = true; _paused = true; _recording = false; _recordingPath = path; });
