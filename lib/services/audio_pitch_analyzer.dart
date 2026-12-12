@@ -42,8 +42,8 @@ class AudioPitchAnalyzer {
     final effectiveRate = sampleRate / stride;
     final frameSize = 480;
     final hop = 1200;
-    final minLag = (effectiveRate / 1000).round().clamp(8, 200);
-    final maxLag = (effectiveRate / 70).round().clamp(minLag + 1, 500);
+    final minLag = (effectiveRate / 1000).round().clamp(8, 200).toInt();
+    final maxLag = (effectiveRate / 70).round().clamp(minLag + 1, 500).toInt();
     final pitches = <double>[];
     var examined = 0;
     var voiced = 0;
