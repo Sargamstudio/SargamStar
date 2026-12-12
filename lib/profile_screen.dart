@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/profile_service.dart';
 
 /// Profile screen. Account stats, tasks and wallet are device-local demo data
 /// until a SargamStar backend and payment provider are connected.
@@ -44,6 +45,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> loadProfile() async {
     final p = await SharedPreferences.getInstance();
+    String? remoteName;
+    try {
+      remoteName = await ProfileService().loadDisplayName();
+    } catch (_) {
+      // Keep the locally saved profile available if the network is offline.
+    }
     final today = DateTime.now().toIso8601String().substring(0, 10);
     if (p.getString('profile_task_day') != today) {
       await p.setString('profile_task_day', today);
@@ -60,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       wealthLevel = p.getInt('profile_wealth_level') ?? 6;
       coinsSpent = p.getInt('profile_coins_spent_total') ?? 5000;
       vip = p.getBool('profile_vip') ?? true;
-      name = p.getString('profile_name') ??
+      name = remoteName ?? p.getString('profile_name') ??
           (Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Sargam Singer');
       bio = p.getString('profile_bio') ?? bio;
       checkedIn = p.getBool('profile_checkin_done') ?? false;
@@ -144,6 +151,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         bio = b.text.trim();
       });
       await save();
+      try {
+        await ProfileService().saveDisplayName(name);
+        if (mounted) notice('Profile name saved to your SargamStar account.');
+      } catch (e) {
+        if (mounted) notice('Saved on this device. Online profile update failed: ${e.toString()}');
+      }
     }
     n.dispose();
     b.dispose();
