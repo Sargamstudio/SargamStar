@@ -133,4 +133,15 @@ class PartyService {
     }
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  Future<Map<String, int>> loadRoomStats(String roomId) async {
+    final row = await _client.from('party_rooms').select('room_level,room_points')
+        .eq('id', roomId).single();
+    final points = (row['room_points'] as num?)?.toInt() ?? 0;
+    return {
+      'level': (row['room_level'] as num?)?.toInt() ?? 1,
+      'points': points % 1000,
+      'total_points': points,
+    };
+  }
 }
