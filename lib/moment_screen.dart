@@ -207,7 +207,7 @@ class _MomentPost {
     final name = row['author_name'] as String? ?? 'Singer';
     final palette = [const Color(0xFFFFB4C8), const Color(0xFFB8C9FF), const Color(0xFFFFD6A5)];
     final color = palette[name.hashCode.abs() % palette.length];
-    return _MomentPost(id: row['id'] as String, authorId: row['user_id'] as String, name: name, handle: '@singer', song: 'Sargam Moment', artist: 'SargamStar', grade: 'NEW', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '', audioUrl: row['audio_url'] as String?, videoUrl: row['video_url'] as String?);
+    return _MomentPost(id: row['id'] as String, authorId: row['user_id'] as String, name: name, handle: '@singer', song: row['song_title'] as String? ?? 'Sargam Moment', artist: 'SargamStar', grade: row['score'] == null ? 'NEW' : '${row['score']}/100', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '', audioUrl: row['audio_url'] as String?, videoUrl: row['video_url'] as String?);
   }
   final String id, authorId;
   final String name, handle, song, artist, grade, avatar, caption;
@@ -232,7 +232,7 @@ class _MomentVideoPreviewState extends State<_MomentVideoPreview> {
   void initState() {
     super.initState();
     _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
-      ..initialize().then((_) { if (mounted) setState(() {}); })
+      ..initialize().then((_) async { await _controller.setVolume(0); if (mounted) setState(() {}); })
         .catchError((_) { if (mounted) setState(() => _failed = true); });
   }
 
