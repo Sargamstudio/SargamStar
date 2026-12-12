@@ -371,7 +371,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
 
   @override
-  void didUpdateWidget(covariant PartyRoomScreen oldWidget) {
+  void didUpdateWidget(covariant LivePartyRoomScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.room.dbId != widget.room.dbId) {
       // Never carry another room's gift stars into this room.
