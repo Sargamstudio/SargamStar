@@ -258,7 +258,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   bool _isMultiMode = true;
   bool _roomMinimized = false;
   final Map<String, String> _memberRoles = <String, String>{};
-  final Map<String, Map<String, dynamic>> _memberRows = <String, Map<String, dynamic>>{};
   String get _myRole {
     final uid = Supabase.instance.client.auth.currentUser?.id ?? '';
     if (uid.isNotEmpty && uid == widget.room.hostUserId) return 'Owner';
@@ -269,7 +268,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     'lead_singer' => 'Lead Singer', 'singer' => 'Member', _ => role,
   };
   void _applyMemberRows(List<Map<String, dynamic>> rows) {
-    _memberRows..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, r)));
     _memberRoles..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, _roleLabel(r['member_role'] as String? ?? 'singer'))));
     for (var i = 0; i < _seats.length; i++) {
       final seat = _seats[i];
