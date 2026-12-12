@@ -7,8 +7,8 @@ import 'services/profile_service.dart';
 import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
 
-/// Profile screen. Account stats, tasks and wallet are device-local demo data
-/// until a SargamStar backend and payment provider are connected.
+/// Profile identity, follow counts, coin balance and cloud recordings load from Supabase.
+/// Level progression, daily tasks, diamonds and payment are still local/demo features.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
   @override
