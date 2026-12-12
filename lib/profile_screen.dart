@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'onboarding_auth_screen.dart';
+import 'onboarding_auth_screen.dart' hide Navigator;
 
 import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
