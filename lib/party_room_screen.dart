@@ -1093,6 +1093,43 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     orElse: () => _roomWallpaperThemes.first,
   );
 
+  Future<void> _showPublishAnnouncement() async {
+    if (!_canManageRoles) {
+      _info('Only Owner, Co-owner or Admin can publish an announcement.');
+      return;
+    }
+    final controller = TextEditingController();
+    try { controller.text = await _partyService.loadRoomAnnouncement(widget.room.dbId); }
+    catch (_) {}
+    if (!mounted) { controller.dispose(); return; }
+    final value = await showModalBottomSheet<String?>(
+      context: context, backgroundColor: _partyPanel, isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Publish Room Announcement', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('Share a short notice with everyone in this room. Leave empty to clear it.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          const SizedBox(height: 12),
+          TextField(controller: controller, maxLength: 180, maxLines: 3,
+            style: const TextStyle(color: Colors.white), decoration: _partyInputDecoration('Write an announcement...')),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: ElevatedButton(
+            onPressed: () => Navigator.pop(sheetContext, controller.text.trim()),
+            child: const Text('Publish'),
+          )),
+        ]),
+      )),
+    );
+    controller.dispose();
+    if (value == null) return;
+    try {
+      await _partyService.publishRoomAnnouncement(widget.room.dbId, value);
+      if (mounted) _info(value.isEmpty ? 'Announcement cleared.' : 'Announcement published to the room.');
+    } catch (e) { if (mounted) _info('Could not publish announcement: $e'); }
+  }
+
   Future<void> _showRoomSettings() async {
     if (!_canManageRoles) {
       _info('Only Owner, Co-owner, or Admin can change room background');
@@ -1920,7 +1957,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               const SizedBox(width: 4), const Icon(Icons.chevron_right, color: Colors.white, size: 12),
             ])))),
       const SizedBox(height: 14),
-      InkWell(onTap: () => _info('Room publishing tools will be available soon.'),
+      InkWell(onTap: _showPublishAnnouncement,
         child: Container(height: 22, padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B12)]),
