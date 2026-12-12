@@ -50,11 +50,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final p = await SharedPreferences.getInstance();
     String? remoteName;
     Map<String, int>? accountStats;
+    Map<String, int>? remoteProgress;
     List<Map<String, dynamic>>? remoteRecordings;
     try {
       final service = ProfileService();
       remoteName = await service.loadDisplayName();
       accountStats = await service.loadAccountStats();
+      remoteProgress = await service.loadProgress();
       remoteRecordings = await RecordingCloudService().loadMyRecordings();
     } catch (_) {
       // Keep the locally saved profile available if the network is offline.
@@ -68,8 +70,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     if (!mounted) return;
     setState(() {
-      level = p.getInt('profile_user_level') ?? 1;
-      exp = p.getInt('profile_user_exp') ?? 0;
+      level = remoteProgress?['level'] ?? 1;
+      exp = remoteProgress?['exp'] ?? 0;
       coins = accountStats?['coins'] ?? p.getInt('profile_coins') ?? 0;
       followerCount = accountStats?['followers'] ?? 0;
       followingCount = accountStats?['following'] ?? 0;
@@ -80,8 +82,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       name = remoteName ?? p.getString('profile_name') ??
           (Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Sargam Singer');
       bio = p.getString('profile_bio') ?? bio;
-      checkedIn = p.getBool('profile_checkin_done') ?? false;
-      recorded = p.getBool('profile_record_done') ?? false;
+      checkedIn = remoteProgress?['checkin'] == 1;
+      recorded = remoteProgress?['record'] == 1;
       gifted = p.getBool('profile_gift_done') ?? false;
       drafts = p.getStringList('sargam_star_recording_drafts') ?? <String>[];
       cloudRecordings = remoteRecordings ?? <Map<String, dynamic>>[];
@@ -123,19 +125,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> completeTask(String task) async {
-    if ((task == 'checkin' && checkedIn) ||
-        (task == 'record' && recorded) || (task == 'gift' && gifted)) {
+    if (task == 'gift') {
+      notice('Gift task will unlock when real gift sending is connected.');
+      return;
+    }
+    if ((task == 'checkin' && checkedIn) || (task == 'record' && recorded)) {
       notice('This daily task is already completed.');
       return;
     }
-    setState(() {
-      if (task == 'checkin') checkedIn = true;
-      if (task == 'record') recorded = true;
-      if (task == 'gift') gifted = true;
-    });
-    final reward = task == 'checkin' ? 100 : 150;
-    await addExp(reward);
-    notice('Task completed! +' + reward.toString() + ' EXP');
+    try {
+      final progress = await ProfileService().completeDailyTask(task);
+      if (!mounted) return;
+      setState(() {
+        level = progress['level'] ?? level;
+        exp = progress['exp'] ?? exp;
+        checkedIn = progress['checkin'] == 1;
+        recorded = progress['record'] == 1;
+      });
+      notice(task == 'record'
+        ? 'Recording task completed! +150 EXP'
+        : 'Daily check-in completed! +100 EXP');
+    } catch (e) {
+      notice('Task could not be completed: ${e.toString()}');
+    }
   }
 
   Future<void> copyId() async {
@@ -222,7 +234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Navigator.pop(sheet);
               await showGiftSheet();
             }),
-            const Text('Daily tasks reset every day. Progress is saved on this device.',
+            const Text('Daily check-in and recording rewards are saved to your account. Recording reward requires a cloud upload.',
               style: TextStyle(color: muted, fontSize: 11)),
           ])))));
   }
@@ -250,18 +262,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> spendCoins(int amount) async {
-    if (coins < amount) {
-      notice('Not enough coins. Recharge your wallet first.');
-      return;
-    }
-    setState(() {
-      coins -= amount;
-      coinsSpent += amount;
-      wealthLevel = 1 + coinsSpent ~/ 1000;
-    });
-    await save();
-    await completeTask('gift');
-    notice('Gift sent. Wealth level progress updated.');
+    notice('Gift sending is not enabled yet. Coins will not be deducted.');
   }
 
   Future<void> showWallet(bool diamondWallet) async {
