@@ -369,19 +369,19 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
                   icon: Icons.mic_rounded,
                   title: 'Solo',
                   subtitle: 'Sing this song by yourself',
-                  onTap: () => _openRecording(sheetContext, song, isDuet: false),
+                  onTap: () => _openRecording(sheetContext, song, mode: 'Solo'),
                 ),
                 _SingOptionTile(
                   icon: Icons.queue_music_rounded,
                   title: 'Start Duet',
                   subtitle: 'Record your part and invite others',
-                  onTap: () => _openRecording(sheetContext, song, isDuet: true),
+                  onTap: () => _openRecording(sheetContext, song, mode: 'Start Duet (Collab)'),
                 ),
                 _SingOptionTile(
                   icon: Icons.people_alt_rounded,
                   title: 'Join Duet',
                   subtitle: 'Find someone to sing with',
-                  onTap: () => _openRecording(sheetContext, song, isDuet: true),
+                  onTap: () => _openRecording(sheetContext, song, mode: 'Join Duet'),
                 ),
               ],
             ),
@@ -393,14 +393,14 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
 
 
   void _openRecording(BuildContext sheetContext, _Song song,
-      {required bool isDuet}) {
+      {required String mode}) {
     Navigator.pop(sheetContext);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => KaraokeRecordingScreen(
           songName: song.title,
           artistName: song.artist,
-          isDuet: isDuet,
+          mode: mode,
         ),
       ),
     );
