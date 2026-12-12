@@ -266,6 +266,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
+  final Set<String> _seatAvatarLoadsInFlight = <String>{};
   String? _hostAvatarUrl;
   final ImagePicker _imagePicker = ImagePicker();
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
@@ -2333,21 +2334,29 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _loadSeatAvatars(List<Map<String, dynamic>> rows) async {
+    // Load only missing avatars, concurrently. Seat realtime updates can arrive
+    // repeatedly; the in-flight set prevents duplicate profile requests.
     final ids = rows
         .map((row) => row['user_id'] as String? ?? '')
-        .where((id) => id.isNotEmpty)
+        .where((id) => id.isNotEmpty &&
+            !_seatAvatarUrls.containsKey(id) &&
+            !_seatAvatarLoadsInFlight.contains(id))
         .toSet();
-    for (final id in ids) {
-      if (_seatAvatarUrls.containsKey(id)) continue;
+    if (ids.isEmpty) return;
+    _seatAvatarLoadsInFlight.addAll(ids);
+    await Future.wait(ids.map((id) async {
       try {
         final profile = await _partyService.loadPublicProfile(id);
         final url = profile['avatar_url'] as String? ?? '';
-        if (!mounted) return;
-        if (url.isNotEmpty) setState(() => _seatAvatarUrls[id] = url);
+        if (mounted && url.isNotEmpty) {
+          setState(() => _seatAvatarUrls[id] = url);
+        }
       } catch (_) {
         // Keep the initials fallback when a public avatar is unavailable.
+      } finally {
+        _seatAvatarLoadsInFlight.remove(id);
       }
-    }
+    }));
   }
 
   Widget _buildAngelWingEntry() {
