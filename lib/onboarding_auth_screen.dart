@@ -214,29 +214,35 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   @override
   void dispose() { UserSession.instance.removeListener(_sessionChanged); super.dispose(); }
   Future<void> _start() async {
+    // The splash must never wait forever for browser storage or Supabase.
+    // Load local preferences with short timeouts, then show the app even offline.
     try {
       try {
-        await AppLanguage.load();
+        await AppLanguage.load().timeout(const Duration(seconds: 2));
       } catch (_) {}
       try {
-        await UserSession.instance.restore();
+        await UserSession.instance.restore().timeout(const Duration(seconds: 2));
       } catch (_) {}
       try {
         final client = Supabase.instance.client;
         final existing = client.auth.currentUser;
         if (existing != null) {
-          await UserSession.instance.loadFromSupabaseUser(existing);
+          await UserSession.instance
+              .loadFromSupabaseUser(existing)
+              .timeout(const Duration(seconds: 3));
         }
         client.auth.onAuthStateChange.listen((state) {
           final user = state.session?.user;
           if (user != null) {
-            UserSession.instance.loadFromSupabaseUser(user);
+            UserSession.instance.loadFromSupabaseUser(user)
+                .timeout(const Duration(seconds: 3))
+                .catchError((_) {});
           }
         });
       } catch (_) {
         // Keep the app launchable even if auth restoration or the network fails.
       }
-      await Future<void>.delayed(const Duration(milliseconds: 800));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     } finally {
       if (mounted) setState(() => splash = false);
     }
