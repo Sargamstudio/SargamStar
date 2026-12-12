@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Profile screen. Account stats, tasks and wallet are device-local demo data
 /// until a SargamStar backend and payment provider are connected.
@@ -18,7 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const Color pink = Color(0xFFFF4D7D);
   static const Color purple = Color(0xFF8065D8);
   static const int expTarget = 2000;
-  static const String userId = 'SARGAM2026123456';
+  String get userId => Supabase.instance.client.auth.currentUser?.id ?? 'Not signed in';
 
   int level = 18, exp = 1450, coins = 1250, diamonds = 85, wealthLevel = 6;
   int coinsSpent = 5000, tab = 0;
@@ -59,7 +60,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       wealthLevel = p.getInt('profile_wealth_level') ?? 6;
       coinsSpent = p.getInt('profile_coins_spent_total') ?? 5000;
       vip = p.getBool('profile_vip') ?? true;
-      name = p.getString('profile_name') ?? 'Sargam Singer';
+      name = p.getString('profile_name') ??
+          (Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Sargam Singer');
       bio = p.getString('profile_bio') ?? bio;
       checkedIn = p.getBool('profile_checkin_done') ?? false;
       recorded = p.getBool('profile_record_done') ?? false;
@@ -348,8 +350,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             color: Colors.white.withValues(alpha: .15))),
           const Positioned(left: 18, top: 18, child: Text('MY MUSIC SPACE',
             style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 2))),
-          Positioned(right: 8, top: 4, child: IconButton(onPressed: editProfile,
-            icon: const Icon(Icons.edit, color: Colors.white))),
+          Positioned(right: 8, top: 4, child: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(onPressed: editProfile,
+              icon: const Icon(Icons.edit, color: Colors.white)),
+            IconButton(onPressed: () async {
+              await Supabase.instance.client.auth.signOut();
+            }, tooltip: 'Sign out',
+              icon: const Icon(Icons.logout, color: Colors.white)),
+          ])),
         ])),
       Positioned(left: 18, bottom: 0, child: Container(padding: const EdgeInsets.all(3),
         decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
