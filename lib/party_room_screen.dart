@@ -701,6 +701,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           const Align(alignment: Alignment.centerLeft, child: Text('Room Tools', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
           ListTile(leading: const Icon(Icons.swap_horizontal_circle_outlined, color: _partyPink), title: const Text('Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), subtitle: Text(_isMultiMode ? 'Currently Multi Mode' : 'Currently Solo Mode', style: const TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showModeSelector(); }),
           ListTile(leading: const Icon(Icons.admin_panel_settings_outlined, color: Colors.amber), title: const Text('Room Management', style: TextStyle(color: Colors.white)), subtitle: const Text('Owner, Co-owner, Admin & Lead Singer', style: TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showRoleManager(); }),
+          ListTile(leading: const Icon(Icons.sports_esports_rounded, color: _partyPink), title: const Text('Mini Games', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); _showMiniGames(); }),
           ListTile(leading: Icon(_roomLocked ? Icons.lock_open : Icons.lock, color: Colors.white70), title: Text(_roomLocked ? 'Unlock All Seats' : 'Lock All Seats', style: const TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); setState(() => _roomLocked = !_roomLocked); _addSystemMessage(_roomLocked ? 'All guest seats locked.' : 'All guest seats unlocked.'); }),
           ListTile(leading: const Icon(Icons.delete_sweep_outlined, color: Colors.redAccent), title: const Text('Clear Chat (this view)', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); setState(() => _messages.clear()); _info('Chat cleared from this screen.'); }),
         ]),
@@ -816,14 +817,21 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       backgroundColor: _partyBg,
       body: SafeArea(child: Column(children: [
         _buildHeader(),
-        Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(13, 7, 13, 10), child: Column(children: [
-          _buildLevelProgress(),
-          const SizedBox(height: 15),
-          if (_isMultiMode) ...[_buildSeats(), const SizedBox(height: 15)],
-          _buildStage(),
-          const SizedBox(height: 13),
-          _buildChat(),
-        ]))),
+        Expanded(child: _roomMinimized
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 38),
+              const SizedBox(height: 8),
+              const Text('Party room minimized', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
+              TextButton.icon(onPressed: () => setState(() => _roomMinimized = false), icon: const Icon(Icons.keyboard_arrow_up), label: const Text('Restore room')),
+            ]))
+          : SingleChildScrollView(padding: const EdgeInsets.fromLTRB(13, 7, 13, 10), child: Column(children: [
+              _buildLevelProgress(),
+              const SizedBox(height: 15),
+              if (_isMultiMode) ...[_buildSeats(), const SizedBox(height: 15)],
+              _buildStage(),
+              const SizedBox(height: 13),
+              _buildChat(),
+            ]))),
         _buildActions(),
       ])),
     ),
@@ -1048,21 +1056,4 @@ class _Gift {
   final String emoji;
   final int coins;
   final int exp;
-}
-class _ActionIcon extends StatelessWidget {
-  const _ActionIcon({required this.icon, required this.label, required this.onTap, this.active = false});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool active;
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: SizedBox(width: 48, child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, color: active ? const Color(0xFFFF719B) : Colors.white70, size: 21),
-      const SizedBox(height: 3),
-      Text(label, style: TextStyle(color: active ? const Color(0xFFFF719B) : Colors.white54, fontSize: 8, fontWeight: FontWeight.w700)),
-    ])),
-  );
 }
