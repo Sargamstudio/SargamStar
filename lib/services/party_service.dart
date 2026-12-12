@@ -39,11 +39,7 @@ class PartyService {
       'max_members': capacity,
       'join_policy': followersOnly ? 'following' : 'anyone',
     }).select().single();
-    await _client.from('party_room_members').insert({
-      'room_id': row['id'],
-      'user_id': _uid,
-      'member_role': 'host',
-    });
+    // The room screen performs the guarded join so hosts must confirm/pay too.
     return Map<String, dynamic>.from(row);
   }
 
