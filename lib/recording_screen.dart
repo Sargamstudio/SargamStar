@@ -496,7 +496,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     setState(() => _processing = true);
     try {
       final processed = await _effectsService.process(
-        inputPath: _activeRecordingPath,
+        inputPath: widget.recordingPath,
         preset: _effect,
         reverbMix: _reverb,
       );
