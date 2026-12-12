@@ -1806,7 +1806,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700))),
               Positioned(left: 14, right: 12, bottom: 10, height: 170, child: _buildChat()),
-              Positioned(right: 12, bottom: 112, child: _buildEventBadge()),
               if (_floatingReaction != null)
                 Positioned(top: 175, left: 0, right: 0, child: IgnorePointer(
                   child: Center(child: Text(_floatingReaction!, style: const TextStyle(fontSize: 48,
@@ -1843,16 +1842,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             ])),
         _buildActions(),
       ])),
-    ])),
-  );
-
-  Widget _buildEventBadge() => GestureDetector(
-    onTap: () => _info('Soulmate event is coming soon.'),
-    child: SizedBox(width: 94, child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.favorite, color: Color(0xFF8CEBFF), size: 36),
-      const Text('ARE YOU', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
-      const Text('MY SOULMATE?', textAlign: TextAlign.center,
-        style: TextStyle(color: Color(0xFFFFC9FF), fontSize: 11, fontWeight: FontWeight.w900)),
     ])),
   );
 
