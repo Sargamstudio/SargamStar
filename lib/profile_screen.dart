@@ -547,15 +547,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget contentTabs() {
     const labels = ['Covers', 'Moments', 'Albums'];
-    return Container(color: Colors.white, child: Row(children: List.generate(labels.length, (i) =>
-      Expanded(child: InkWell(onTap: () => setState(() => tab = i),
-        child: Padding(padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Column(children: [
-            Text(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? pink : muted,
-              fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600)),
-            const SizedBox(height: 8),
-            Container(height: 2, width: 38, decoration: BoxDecoration(color: tab == i ? pink : Colors.transparent, borderRadius: BorderRadius.circular(2))),
-          ]))))));
+    return Container(
+      color: Colors.white,
+      child: Row(
+        children: List.generate(labels.length, (i) {
+          return Expanded(
+            child: InkWell(
+              onTap: () => setState(() => tab = i),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Column(
+                  children: [
+                    Text(
+                      labels[i],
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: tab == i ? pink : muted,
+                        fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 2,
+                      width: 38,
+                      decoration: BoxDecoration(
+                        color: tab == i ? pink : Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
   }
 
   Widget selectedContent() {
