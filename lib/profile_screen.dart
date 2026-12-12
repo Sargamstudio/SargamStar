@@ -23,8 +23,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String get userId => Supabase.instance.client.auth.currentUser?.id ?? 'Not signed in';
 
   int level = 18, exp = 1450, coins = 1250, diamonds = 85, wealthLevel = 6;
-  int coinsSpent = 5000, tab = 0;
-  bool vip = true, loading = true, checkedIn = false, recorded = false, gifted = false;
+  int coinsSpent = 0, tab = 0;
+  int followerCount = 0, followingCount = 0;
+  bool vip = false, loading = true, checkedIn = false, recorded = false, gifted = false;
   String name = 'Sargam Singer';
   String bio = 'Music is my passion 🎵 Keep singing, keep smiling!';
   List<String> drafts = <String>[];
@@ -46,8 +47,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> loadProfile() async {
     final p = await SharedPreferences.getInstance();
     String? remoteName;
+    Map<String, int>? accountStats;
     try {
-      remoteName = await ProfileService().loadDisplayName();
+      final service = ProfileService();
+      remoteName = await service.loadDisplayName();
+      accountStats = await service.loadAccountStats();
     } catch (_) {
       // Keep the locally saved profile available if the network is offline.
     }
@@ -62,11 +66,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       level = p.getInt('profile_user_level') ?? 18;
       exp = p.getInt('profile_user_exp') ?? 1450;
-      coins = p.getInt('profile_coins') ?? 1250;
+      coins = accountStats?['coins'] ?? p.getInt('profile_coins') ?? 0;
+      followerCount = accountStats?['followers'] ?? 0;
+      followingCount = accountStats?['following'] ?? 0;
       diamonds = p.getInt('profile_diamonds') ?? 85;
-      wealthLevel = p.getInt('profile_wealth_level') ?? 6;
-      coinsSpent = p.getInt('profile_coins_spent_total') ?? 5000;
-      vip = p.getBool('profile_vip') ?? true;
+      wealthLevel = p.getInt('profile_wealth_level') ?? 1;
+      coinsSpent = p.getInt('profile_coins_spent_total') ?? 0;
+      vip = p.getBool('profile_vip') ?? false;
       name = remoteName ?? p.getString('profile_name') ??
           (Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Sargam Singer');
       bio = p.getString('profile_bio') ?? bio;
@@ -407,9 +413,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           style: const TextStyle(color: muted, fontSize: 12, height: 1.35)),
         const SizedBox(height: 14),
         Row(children: [
-          countItem('Following', '328'), verticalDivider(),
-          countItem('Followers', '1.2K'), verticalDivider(),
-          countItem('Gifts', '856'),
+          countItem('Following', followingCount.toString()), verticalDivider(),
+          countItem('Followers', followerCount.toString()), verticalDivider(),
+          countItem('Gifts', '0'),
         ]),
       ])),
   ]);
