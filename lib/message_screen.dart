@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 const _msgPink = Color(0xFFFF4D7D);
-const _msgOrange = Color(0xFFFF8A5B);
 const _msgInk = Color(0xFF242432);
 const _msgMuted = Color(0xFF8B8B9A);
 const _msgLine = Color(0xFFECECF2);
