@@ -1220,17 +1220,36 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           end: Alignment.bottomRight,
         )),
       ),
-      if (theme.id == 'neon_laser_stage' || theme.id == 'cyberpunk_music_club')
-        Positioned(
-          top: 45,
-          left: -35,
-          right: -35,
-          height: 2,
-          child: Transform.rotate(
-            angle: -0.18,
-            child: Container(color: const Color(0x66FF4D9D)),
+      if (theme.id == 'neon_laser_stage' || theme.id == 'cyberpunk_music_club') ...[
+        for (var i = 0; i < 4; i++)
+          Positioned(
+            left: -28 + i * 22,
+            top: -120,
+            height: 1320,
+            width: 3,
+            child: Transform.rotate(
+              angle: -0.34,
+              child: Container(decoration: const BoxDecoration(
+                color: Color(0x5539CFFF),
+                boxShadow: [BoxShadow(color: Color(0x5539CFFF), blurRadius: 8)],
+              )),
+            ),
           ),
-        ),
+        for (var i = 0; i < 5; i++)
+          Positioned(
+            right: -25 + i * 20,
+            top: -100,
+            height: 1320,
+            width: 3,
+            child: Transform.rotate(
+              angle: 0.34,
+              child: Container(decoration: const BoxDecoration(
+                color: Color(0x55FF4D9D),
+                boxShadow: [BoxShadow(color: Color(0x55FF4D9D), blurRadius: 8)],
+              )),
+            ),
+          ),
+      ],
       Container(color: Colors.black.withOpacity(0.35)),
     ]);
   }
@@ -1771,7 +1790,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     reverse: true, padding: const EdgeInsets.fromLTRB(2, 4, 2, 4), itemCount: _messages.length,
     itemBuilder: (context, index) {
       final message = _messages[_messages.length - 1 - index];
-      final roleMatch = RegExp(r'^\\[(Owner|Co-owner|Admin|Lead Singer)\\]\\s*').firstMatch(message.name);
+        final roleMatch = RegExp(r'^\[(Owner|Co-owner|Admin|Lead Singer)\]\s*').firstMatch(message.name);
       final role = roleMatch?.group(1);
       final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
       final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
