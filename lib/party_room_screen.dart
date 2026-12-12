@@ -268,6 +268,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _hostAvatarUrl;
   final ImagePicker _imagePicker = ImagePicker();
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _roomEventsSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _micRequestsSubscription;
+  List<Map<String, dynamic>> _pendingMicRequests = <Map<String, dynamic>>[];
+  String? _floatingReaction;
+  String? _activeGame;
+  Timer? _reactionTimer;
   String _roomDisplayName = '';
   String _roomBackgroundTheme = 'neon_laser_stage';
   String? _roomBackgroundUrl;
@@ -395,6 +401,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _roomBackgroundTheme = initialRoomSettings['room_background_theme'] as String? ?? 'neon_laser_stage';
         _roomBackgroundUrl = initialRoomSettings['room_background_url'] as String?;
       });
+      final controls = await _partyService.loadRoomControlState(widget.room.dbId);
+      if (mounted) setState(() {
+        _roomLocked = controls['seats_locked'] == true;
+        _isMultiMode = (controls['room_mode'] as String? ?? 'multi') != 'solo';
+        _roomLevel = (controls['room_level'] as num?)?.toInt() ?? 1;
+        _roomExp = (controls['room_points'] as num?)?.toInt() ?? 0;
+      });
       _loadSeatAvatars(initialSeats);
       _roomSettingsSubscription = _partyService.watchRoomSettings(widget.room.dbId).listen((rows) {
         if (!mounted || rows.isEmpty) return;
@@ -425,6 +438,27 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _applyMemberRows(_includeCurrentUserPresence(rows));
         });
       }, onError: (Object error) { if (mounted) _info('Online count update failed: ' + error.toString()); });
+      _micRequestsSubscription = _partyService.watchMicRequests(widget.room.dbId).listen((rows) {
+        if (!mounted) return;
+        setState(() => _pendingMicRequests = rows);
+      }, onError: (Object error) { if (mounted) _info('Mic request updates failed: $error'); });
+      _roomEventsSubscription = _partyService.watchRoomEvents(widget.room.dbId).listen((rows) {
+        if (!mounted || rows.isEmpty) return;
+        final event = rows.last;
+        final payload = Map<String, dynamic>.from(event['payload'] as Map? ?? {});
+        final type = event['event_type'] as String? ?? '';
+        if (type == 'reaction') {
+          setState(() => _floatingReaction = payload['emoji'] as String? ?? '👏');
+          _reactionTimer?.cancel();
+          _reactionTimer = Timer(const Duration(seconds: 3), () {
+            if (mounted) setState(() => _floatingReaction = null);
+          });
+        } else if (type == 'game') {
+          final game = payload['game'] as String? ?? 'Room Game';
+          setState(() => _activeGame = game);
+          _addSystemMessage('Room game started: $game');
+        }
+      }, onError: (Object error) { if (mounted) _info('Room event updates failed: $error'); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() => _applySeatRows(rows));
@@ -456,6 +490,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _seatSubscription?.cancel();
     _memberSubscription?.cancel();
     _roomSettingsSubscription?.cancel();
+    _roomEventsSubscription?.cancel();
+    _micRequestsSubscription?.cancel();
+    _reactionTimer?.cancel();
     _presenceTimer?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
@@ -468,7 +505,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
 
   Future<void> _togglePartyMic() async {
-    if (_selectedSeat < 0) { _info('Take a mic seat first.'); return; }
+    if (_selectedSeat < 0) { _info('Take a mic seat first to speak'); return; }
     final enable = !_micOn;
     try {
       if (enable) {
@@ -769,10 +806,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         return;
       }
       const gifts = [
-        _Gift('Rose', '🌹', 10, 8),
-        _Gift('Heart', '💖', 50, 40),
-        _Gift('Mic', '🎤', 100, 80),
-        _Gift('Crown', '👑', 500, 400),
+        _Gift('Rose', '🌹', 10, 8, code: 'rose'),
+        _Gift('Mic', '🎤', 50, 40, code: 'mic'),
+        _Gift('Sports Car', '🏎️', 500, 400, code: 'sports_car'),
       ];
       await showModalBottomSheet<void>(
         context: context,
@@ -809,11 +845,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                             try {
                               final result = await _partyService.sendVirtualGift(
                                 widget.room.dbId, recipientId,
-                                gift.name.toLowerCase(),
+                                gift.code,
                               );
                               if (!mounted) return;
-                              _addRoomExp(gift.exp);
-                              _addSystemMessage('Gift sent: ${gift.name} ${gift.emoji} to singer ${recipientId.substring(0, 8)}.');
+                              final stats = await _partyService.loadRoomControlState(widget.room.dbId);
+                              if (mounted) setState(() {
+                                _roomLevel = (stats['room_level'] as num?)?.toInt() ?? _roomLevel;
+                                _roomExp = (stats['room_points'] as num?)?.toInt() ?? _roomExp;
+                              });
                               _info('${gift.name} sent! Remaining coins: ${result['remaining_coins']}.');
                             } catch (e) {
                               if (mounted) _info('Gift failed: ${e.toString()}');
@@ -837,27 +876,45 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   void _showMiniGames() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _partyPanel,
-      builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(padding: EdgeInsets.all(18), child: Text('Mini Games', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
-        ListTile(leading: const Icon(Icons.quiz_rounded, color: _partyPink), title: const Text('Music Quiz', style: TextStyle(color: Colors.white)), subtitle: const Text('Guess the song from a hint', style: TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(context); _info('Music Quiz will be connected in the mini-games part.'); }),
-        ListTile(leading: const Icon(Icons.casino_rounded, color: _partyPink), title: const Text('Truth or Dare', style: TextStyle(color: Colors.white)), subtitle: const Text('Play with people in this room', style: TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(context); _info('Truth or Dare will be connected with room events later.'); }),
+    const games = [
+      ('Ludo Room', Icons.casino_rounded, 'Play a room-wide Ludo match'),
+      ('Guess the Song', Icons.music_note_rounded, 'Guess the song from a short clue'),
+      ('Truth or Dare', Icons.question_answer_rounded, 'Take turns with room members'),
+      ('Lucky Wheel', Icons.cyclone_rounded, 'Spin for a random room challenge'),
+    ];
+    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(16), child: Text('Room Games', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+        ...games.map((game) => ListTile(
+          leading: Icon(game.$2, color: _partyPink),
+          title: Text(game.$1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          subtitle: Text(game.$3, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+          onTap: () async {
+            Navigator.pop(sheetContext);
+            try {
+              await _partyService.postRoomEvent(widget.room.dbId, 'game', {'game': game.$1});
+              if (mounted) setState(() => _activeGame = game.$1);
+            } catch (e) { if (mounted) _info('Could not start game: $e'); }
+          },
+        )),
       ])),
     );
   }
 
-
-  void _switchMode(bool multi) {
+    Future<void> _switchMode(bool multi) async {
     if (!_canSwitchMode) { _info('Only Owner or Co-owner can switch room mode'); return; }
     if (_isMultiMode == multi) return;
-    setState(() => _isMultiMode = multi);
-    _addSystemMessage('Room switched to ${multi ? 'Multi' : 'Solo'} Mode.');
-    _info('Switched to ${multi ? 'Multi' : 'Solo'} Mode');
+    try {
+      await _partyService.changeRoomMode(widget.room.dbId, multi ? 'multi' : 'solo');
+      if (!mounted) return;
+      setState(() => _isMultiMode = multi);
+      _addSystemMessage('Room switched to ${multi ? 'Multi' : 'Solo'} Mode.');
+      _info('Switched to ${multi ? 'Multi' : 'Solo'} Mode');
+    } catch (e) { if (mounted) _info('Room mode update failed: $e'); }
   }
 
-  void _showModeSelector() {
+    void _showModeSelector() {
     if (!_canSwitchMode) { _info('Only Owner or Co-owner can switch room mode'); return; }
     showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
       backgroundColor: _partyPanel,
@@ -891,30 +948,54 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _showRoomTools() {
     showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheetContext) => SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8))),
-          const SizedBox(height: 16),
-          const Align(alignment: Alignment.centerLeft, child: Text('Room Tools', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
-          if (_canSwitchMode)
-            ListTile(leading: const Icon(Icons.swap_horizontal_circle_outlined, color: _partyPink), title: const Text('Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), subtitle: Text(_isMultiMode ? 'Currently Multi Mode' : 'Currently Solo Mode', style: const TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showModeSelector(); }),
-          if (_canManageRoles)
-            ListTile(
-              leading: const Icon(Icons.settings_outlined, color: Color(0xFF8BCBFF)),
-              title: const Text('Room Settings', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              subtitle: const Text('Room name & background wallpaper', style: TextStyle(color: Colors.white54, fontSize: 10)),
-              onTap: () { Navigator.pop(sheetContext); _showRoomSettings(); },
-            ),
-          ListTile(leading: const Icon(Icons.admin_panel_settings_outlined, color: Colors.amber), title: const Text('Room Management', style: TextStyle(color: Colors.white)), subtitle: const Text('Owner, Co-owner, Admin & Lead Singer', style: TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showRoleManager(); }),
-          ListTile(leading: const Icon(Icons.sports_esports_rounded, color: _partyPink), title: const Text('Mini Games', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); _showMiniGames(); }),
-          ListTile(leading: Icon(_roomLocked ? Icons.lock_open : Icons.lock, color: Colors.white70), title: Text(_roomLocked ? 'Unlock All Seats' : 'Lock All Seats', style: const TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); setState(() => _roomLocked = !_roomLocked); _addSystemMessage(_roomLocked ? 'All guest seats locked.' : 'All guest seats unlocked.'); }),
-          ListTile(leading: const Icon(Icons.delete_sweep_outlined, color: Colors.redAccent), title: const Text('Clear Chat (this view)', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); setState(() => _messages.clear()); _info('Chat cleared from this screen.'); }),
+          const Text('Room Tools', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          ListTile(leading: const Icon(Icons.queue_music, color: _partyPink),
+            title: const Text('Queue Song / Sing', style: TextStyle(color: Colors.white)),
+            subtitle: Text(isOnMicSeat ? 'Choose a song for your mic seat' : 'Take a mic seat first', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+            enabled: isOnMicSeat,
+            onTap: isOnMicSeat ? () { Navigator.pop(sheetContext); _showSongSelectionSheet(); } : null),
+          if (_canSwitchMode) ListTile(leading: const Icon(Icons.swap_horizontal_circle, color: _partyPink),
+            title: const Text('Room Mode (Solo / Multi)', style: TextStyle(color: Colors.white)),
+            subtitle: Text(_isMultiMode ? 'Multi Mode' : 'Solo Mode', style: const TextStyle(color: Colors.white54)),
+            onTap: () { Navigator.pop(sheetContext); _showModeSelector(); }),
+          ListTile(leading: const Icon(Icons.admin_panel_settings, color: Colors.amber),
+            title: const Text('Room Management', style: TextStyle(color: Colors.white)),
+            subtitle: const Text('Roles, members and 10-minute kick bans', style: TextStyle(color: Colors.white54, fontSize: 10)),
+            onTap: () { Navigator.pop(sheetContext); _showRoleManager(); }),
+          if (_canManageRoles) ListTile(leading: const Icon(Icons.wallpaper, color: Color(0xFF8BCBFF)),
+            title: const Text('Room Wallpaper', style: TextStyle(color: Colors.white)),
+            onTap: () { Navigator.pop(sheetContext); _showRoomSettings(); }),
+          if (_canManageRoles) ListTile(
+            leading: Icon(_roomLocked ? Icons.lock_open : Icons.lock, color: Colors.white70),
+            title: Text(_roomLocked ? 'Unlock All Seats' : 'Lock All Seats', style: const TextStyle(color: Colors.white)),
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              try {
+                final result = await _partyService.roomToolAction(widget.room.dbId, 'toggle_seat_lock');
+                if (mounted) setState(() => _roomLocked = result['seats_locked'] == true);
+                if (mounted) _info(_roomLocked ? 'All guest seats locked.' : 'All guest seats unlocked.');
+              } catch (e) { if (mounted) _info('Seat lock failed: $e'); }
+            }),
+          if (_canManageRoles) ListTile(leading: const Icon(Icons.delete_sweep, color: Colors.redAccent),
+            title: const Text('Clear Chat', style: TextStyle(color: Colors.white)),
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              try { await _partyService.roomToolAction(widget.room.dbId, 'clear_chat'); }
+              catch (e) { if (mounted) _info('Clear chat failed: $e'); }
+            }),
+          if (_canManageRoles && _pendingMicRequests.isNotEmpty) ListTile(
+            leading: const Icon(Icons.back_hand, color: Colors.orange),
+            title: Text('Mic Requests (${_pendingMicRequests.length})', style: const TextStyle(color: Colors.white)),
+            onTap: () { Navigator.pop(sheetContext); _showMicRequests(); }),
         ]),
       )),
     );
   }
 
-  _RoomWallpaperTheme get _selectedWallpaper => _roomWallpaperThemes.firstWhere(
+    _RoomWallpaperTheme get _selectedWallpaper => _roomWallpaperThemes.firstWhere(
     (theme) => theme.id == _roomBackgroundTheme,
     orElse: () => _roomWallpaperThemes.first,
   );
@@ -1628,19 +1709,63 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   void _showReactionPicker() {
-    const reactions = ['❤️', '😂', '😍', '👏', '🔥', '🎤', '🥳', '😘'];
+    const reactions = ['👏', '❤️', '🔥', '😂', '🎤', '👑'];
     showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
-      builder: (sheetContext) => SafeArea(child: Padding(padding: const EdgeInsets.all(18),
-        child: Wrap(alignment: WrapAlignment.spaceAround, spacing: 16, runSpacing: 16,
-          children: reactions.map((reaction) => InkWell(
-            onTap: () { Navigator.pop(sheetContext); _addSystemMessage('You reacted $reaction'); },
-            child: Text(reaction, style: const TextStyle(fontSize: 30)),
-          )).toList()))));
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: reactions.map((emoji) =>
+          InkWell(onTap: () async {
+            Navigator.pop(sheetContext);
+            try { await _partyService.postRoomEvent(widget.room.dbId, 'reaction', {'emoji': emoji}); }
+            catch (e) { if (mounted) _info('Reaction failed: $e'); }
+          }, child: Padding(padding: const EdgeInsets.all(7), child: Text(emoji, style: const TextStyle(fontSize: 25)))),
+        ).toList()),
+      )),
+    );
   }
 
-  void _raiseHand() { _addSystemMessage('You raised your hand ✋'); _info('Hand raised'); }
+  Future<void> _raiseHand() async {
+    if (isOnMicSeat) { _info('You already have a mic seat.'); return; }
+    try {
+      await _partyService.requestMic(widget.room.dbId);
+      if (mounted) _info('Raised hand to request mic');
+    } catch (e) { if (mounted) _info('Mic request failed: $e'); }
+  }
 
-  Widget _buildSingButton() => SizedBox(
+  Future<void> _showMicRequests() async {
+    if (!_canManageRoles || _pendingMicRequests.isEmpty) return;
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Mic Requests', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+          ..._pendingMicRequests.map((request) {
+            final id = request['id'] as String;
+            final userId = request['user_id'] as String;
+            return ListTile(
+              title: Text('Singer · ${userId.substring(0, 8)}', style: const TextStyle(color: Colors.white)),
+              subtitle: const Text('Raised hand to request mic', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              trailing: Wrap(spacing: 4, children: [
+                TextButton(onPressed: () async {
+                  try { await _partyService.resolveMicRequest(id, false); }
+                  catch (e) { if (mounted) _info('Could not decline: $e'); }
+                }, child: const Text('Decline')),
+                ElevatedButton(onPressed: () async {
+                  try {
+                    await _partyService.resolveMicRequest(id, true);
+                    if (mounted) { Navigator.pop(sheetContext); _info('Mic request accepted.'); }
+                  } catch (e) { if (mounted) _info('Could not accept: $e'); }
+                }, child: const Text('Accept')),
+              ]),
+            );
+          }),
+        ]),
+      )),
+    );
+  }
+
+    Widget _buildSingButton() => SizedBox(
     width: 48,
     height: 48,
     child: Material(
@@ -2002,9 +2127,10 @@ class _ChatLine {
   final String? userId;
 }
 class _Gift {
-  const _Gift(this.name, this.emoji, this.coins, this.exp);
+  const _Gift(this.name, this.emoji, this.coins, this.exp, {required this.code});
   final String name;
   final String emoji;
   final int coins;
   final int exp;
+  final String code;
 }
