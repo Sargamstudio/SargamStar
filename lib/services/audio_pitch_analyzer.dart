@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:math' as math;
 import 'audio_file_access.dart';
 
 /// Estimates voiced-pitch stability from mono 16-bit PCM WAV audio.
@@ -64,11 +65,11 @@ class AudioPitchAnalyzer {
         energy += value * value;
       }
       examined++;
-      final rms = (energy / frameSize).sqrt();
+      final rms = math.sqrt(energy / frameSize);
       if (rms < 0.012) continue;
       final mean = frame.reduce((a, b) => a + b) / frameSize;
       for (var i = 0; i < frameSize; i++) {
-        frame[i] = (frame[i] - mean) * (0.5 - 0.5 * _cos(2 * 3.141592653589793 * i / (frameSize - 1)));
+        frame[i] = (frame[i] - mean) * (0.5 - 0.5 * math.cos(2 * math.pi * i / (frameSize - 1)));
       }
       var bestLag = 0;
       var bestCorrelation = 0.0;
@@ -83,7 +84,7 @@ class AudioPitchAnalyzer {
           left += a * a;
           right += b * b;
         }
-        final denominator = (left * right).sqrt();
+        final denominator = math.sqrt(left * right);
         final correlation = denominator > 0 ? cross / denominator : 0.0;
         if (correlation > bestCorrelation) {
           bestCorrelation = correlation;
@@ -99,7 +100,7 @@ class AudioPitchAnalyzer {
     final voicedRatio = voiced / examined;
     final jumps = <double>[];
     for (var i = 1; i < pitches.length; i++) {
-      final cents = (1200 * _log2(pitches[i] / pitches[i - 1])).abs();
+      final cents = (1200 * (math.log(pitches[i] / pitches[i - 1]) / math.ln2)).abs();
       if (cents < 350) jumps.add(cents);
     }
     jumps.sort();
@@ -108,38 +109,4 @@ class AudioPitchAnalyzer {
     return (voicedRatio * 45 + steadiness * 0.55).clamp(0, 100).toDouble();
   }
 
-  static double _cos(double value) => _trigCos(value);
-  static double _log2(double value) => _log(value) / 0.6931471805599453;
-}
-
-double _trigCos(double value) {
-  // Taylor approximation is sufficient for the Hann window.
-  var x = value % 6.283185307179586;
-  if (x > 3.141592653589793) x -= 6.283185307179586;
-  final x2 = x * x;
-  return 1 - x2 / 2 + x2 * x2 / 24 - x2 * x2 * x2 / 720;
-}
-
-double _log(double value) {
-  // Natural log via a convergent atanh series.
-  var x = (value - 1) / (value + 1);
-  final x2 = x * x;
-  var term = x;
-  var sum = 0.0;
-  for (var n = 1; n <= 19; n += 2) {
-    sum += term / n;
-    term *= x2;
-  }
-  return 2 * sum;
-}
-
-extension on double {
-  double sqrt() {
-    if (this <= 0) return 0;
-    var x = this;
-    for (var i = 0; i < 8; i++) {
-      x = (x + this / x) / 2;
-    }
-    return x;
-  }
 }
