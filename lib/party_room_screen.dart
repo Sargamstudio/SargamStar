@@ -1799,6 +1799,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               icon: const Icon(Icons.keyboard_arrow_up), label: const Text('Restore room')))
           : Stack(clipBehavior: Clip.none, children: [
               if (_isMultiMode) Positioned(top: 0, left: 0, right: 0, child: _buildSeats()),
+              if (!_isMultiMode)
+                Positioned(right: 14, bottom: 130, child: _buildSingButton()),
               if (!_isMultiMode && _micOn && _activeSongTitle != null)
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1929,17 +1931,42 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
     Widget _buildSingButton() => SizedBox(
-    width: 48,
-    height: 48,
-    child: Material(
-      color: const Color(0xFFFF2E63),
-      shape: const CircleBorder(),
-      elevation: 7,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: _showSongSelectionSheet,
-        child: const Center(
-          child: Icon(Icons.mic, color: Colors.white, size: 25),
+    width: 44,
+    height: 44,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFF5E62), Color(0xFFFF2E63)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFF2E63).withValues(alpha: 0.32),
+            blurRadius: 9,
+            spreadRadius: 1,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _showSongSelectionSheet,
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.mic, color: Colors.white, size: 22),
+              Text('Sing', style: TextStyle(
+                color: Colors.white, fontSize: 8.5, height: 1.0,
+                fontWeight: FontWeight.w800,
+              )),
+            ],
+          ),
         ),
       ),
     ),
