@@ -111,7 +111,8 @@ class UserSession extends ChangeNotifier {
       contact: phoneValue != null ? maskPhone(phoneValue) : (user.email ?? 'Facebook account'),
       sid: sid, avatar: avatar, phone: phoneValue, emailAddress: user.email,
       facebook: providers.contains('facebook'), emailLink: user.email != null,
-      phoneLink: phoneValue != null, level: int.tryParse((meta['level'] ?? 1).toString()) ?? 1);
+      phoneLink: phoneValue != null, level: int.tryParse((meta['level'] ?? (userSid == sid ? userLevel : 1)).toString()) ?? 1,
+      coins: userSid == sid ? userCoins : 0, diamonds: userSid == sid ? userDiamonds : 0);
     try {
       await Supabase.instance.client.from('profiles').upsert({
         'id': user.id, 'sid': sid, 'display_name': name,
@@ -361,7 +362,9 @@ class _PhoneSheetState extends State<_PhoneSheet> {
       final savedSid = prefs.getString(key + '_sid');
       if (savedSid != null && savedSid.length == 16) {
         await finishPhone('+91' + phone.text.trim(), savedSid,
-          prefs.getString(key + '_name') ?? 'Singer', prefs.getString(key + '_gender'));
+          prefs.getString(key + '_name') ?? 'Singer', prefs.getString(key + '_gender'),
+          level: prefs.getInt(key + '_level') ?? 1, coins: prefs.getInt(key + '_coins') ?? 0,
+          diamonds: prefs.getInt(key + '_diamonds') ?? 0);
       } else {
         final details = await showModalBottomSheet<Map<String, String>>(
           context: context, isScrollControlled: true, backgroundColor: Colors.white,
@@ -372,13 +375,13 @@ class _PhoneSheetState extends State<_PhoneSheet> {
         await prefs.setString(key + '_sid', sid);
         await prefs.setString(key + '_name', details['name']!);
         await prefs.setString(key + '_gender', details['gender']!);
-        await finishPhone('+91' + phone.text.trim(), sid, details['name']!, details['gender']);
+        await finishPhone('+91' + phone.text.trim(), sid, details['name']!, details['gender'], level: 1, coins: 0, diamonds: 0);
       }
     } catch (e) {
       if (mounted) setState(() => message = 'Could not create profile: ' + e.toString());
     } finally { if (mounted) setState(() => busy = false); }
   }
-  Future<void> finishPhone(String number, String sid, String name, String? gender) async {
+  Future<void> finishPhone(String number, String sid, String name, String? gender, {int level = 1, int coins = 0, int diamonds = 0}) async {
     try {
       final response = await Supabase.instance.client.auth.signInAnonymously(
         data: {'sid': sid, 'level': 1, 'display_name': name, 'phone_demo': number, 'gender': gender});
@@ -391,7 +394,12 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     } catch (_) { /* Local demo-only mode; enable Supabase Anonymous Sign-ins for backend features. */ }
     await UserSession.instance.save(name: name, method: 'Phone',
       contact: UserSession.maskPhone(number), sid: sid, phone: number,
-      userGender: gender, phoneLink: true);
+      userGender: gender, phoneLink: true, level: level, coins: coins, diamonds: diamonds);
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'sargam_phone_' + number.substring(number.length - 10);
+    await prefs.setInt(key + '_level', level);
+    await prefs.setInt(key + '_coins', coins);
+    await prefs.setInt(key + '_diamonds', diamonds);
     if (mounted) Navigator.pop(context);
   }
   @override
