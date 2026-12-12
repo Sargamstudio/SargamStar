@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'onboarding_auth_screen.dart';
 
 import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
@@ -1215,6 +1216,15 @@ class SettingsScreen extends StatelessWidget {
             () => _message(context, 'Privacy Settings', 'Privacy controls will be available when the account privacy service is connected.')),
         ]),
         _group('GENERAL', [
+          _item(context, Icons.language_rounded, 'Language (English / हिन्दी)', 'Change the app language anytime', () {
+            showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+              title: const Text('Choose Language / भाषा चुनें'),
+              content: ValueListenableBuilder<String>(valueListenable: AppLanguage.language, builder: (context, code, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+                RadioListTile<String>(value: 'en', groupValue: code, title: const Text('English'), onChanged: (value) async { if (value != null) { await AppLanguage.set(value); if (dialogContext.mounted) Navigator.pop(dialogContext); } }),
+                RadioListTile<String>(value: 'hi', groupValue: code, title: const Text('हिन्दी (Hindi)'), onChanged: (value) async { if (value != null) { await AppLanguage.set(value); if (dialogContext.mounted) Navigator.pop(dialogContext); } }),
+              ])),
+            ));
+          }),
           _item(context, Icons.cached, 'Audio Cache', 'Manage locally cached audio',
             () => _message(context, 'Audio Cache', 'Audio cache management is not connected to a local audio cache service in this build.')),
           _item(context, Icons.help_outline, 'Help & Support', 'FAQs and contact support',
