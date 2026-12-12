@@ -2014,7 +2014,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       InkWell(onTap: () => Navigator.pop(context), child: const Icon(Icons.power_settings_new, color: Colors.white, size: 18)),
     ])),
     if (_canManageRoles && _pendingMicRequests.isNotEmpty)
-      Positioned(top: 56, right: 18, child: InkWell(
+      Positioned(top: 56, right: 142, child: InkWell(
         onTap: _showMicRequests,
         borderRadius: BorderRadius.circular(14),
         child: Container(
@@ -2029,7 +2029,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           ]),
         ),
       )),
-    Positioned(top: 94, right: 17, child: InkWell(onTap: _showLevelTasks,
+    Positioned(top: 108, right: 17, child: InkWell(onTap: _showLevelTasks,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 20, height: 22,
           decoration: const BoxDecoration(color: Color(0xFF147F7B),
@@ -2046,15 +2046,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             child: LinearProgressIndicator(value: _levelProgress, minHeight: 3, backgroundColor: Colors.black54, color: const Color(0xFF00E5FF))),
         ])),
       ]))),
-    Positioned(top: 150, right: 20, child: Text('ID: ${widget.room.id}',
-      style: const TextStyle(color: Colors.white60, fontSize: 10))),
-    Positioned(bottom: 2, right: 15, child: InkWell(onTap: _showSongSelectionSheet,
+    Positioned(top: 157, right: 20, child: Text('ID: ${widget.room.id}',
+      style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.5))),
+    Positioned(top: 63, right: 17, child: InkWell(onTap: _showSongSelectionSheet,
       borderRadius: BorderRadius.circular(24),
-      child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(color: const Color(0xAA292637), borderRadius: BorderRadius.circular(25)),
+      child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(color: const Color(0xAA292637), borderRadius: BorderRadius.circular(25),
+          border: Border.all(color: Colors.white24, width: 0.7)),
         child: const Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.equalizer_rounded, color: Colors.white, size: 22), SizedBox(width: 8),
-          Text('Singing...', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+          Icon(Icons.equalizer_rounded, color: Colors.white, size: 19), SizedBox(width: 6),
+          Text('Singing...', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
         ])))),
   ]));
 
