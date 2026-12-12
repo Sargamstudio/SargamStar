@@ -47,11 +47,12 @@ class PartyService {
     return Map<String, dynamic>.from(row);
   }
 
-  Future<void> joinRoom(String roomId) async {
-    // Admit the user first. Presence cleanup verifies room membership,
-    // so running it before this RPC incorrectly rejects every new entrant.
-    // The server checks the persistent 10-minute kick ban before admitting a member.
-    await _client.rpc('join_party_room', params: {'p_room_id': roomId});
+  Future<Map<String, dynamic>> joinRoom(String roomId, {bool activateRoomGuard = false}) async {
+    // The server verifies the official Developer SID and charges Room Guard atomically.
+    final response = await _client.rpc('join_party_room', params: {
+      'p_room_id': roomId,
+      'p_activate_room_guard': activateRoomGuard,
+    });
     // Cleanup is best-effort: a cleanup outage must never block room entry.
     try {
       await _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId});
@@ -68,6 +69,7 @@ class PartyService {
       }, onConflict: 'room_id,seat_number', ignoreDuplicates: true);
     }
     await touchRoomPresence(roomId);
+    return Map<String, dynamic>.from(response as Map);
   }
 
   Future<void> touchRoomPresence(String roomId) async {
