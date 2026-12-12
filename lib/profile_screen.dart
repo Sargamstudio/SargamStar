@@ -1149,7 +1149,7 @@ class SettingsScreen extends StatelessWidget {
     if (values == null) return;
     try {
       final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) throw const AuthException('A Supabase account session is required to link email.');
+      if (user == null) throw AuthException('A Supabase account session is required to link email.');
       await Supabase.instance.client.auth.updateUser(UserAttributes(
         email: values['email'], password: values['password']));
       final s = UserSession.instance;
