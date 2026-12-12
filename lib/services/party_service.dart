@@ -48,10 +48,16 @@ class PartyService {
   }
 
   Future<void> joinRoom(String roomId) async {
-    // Clear expired presence before admitting this session.
-    await _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId});
-    // The server checks the room's persistent 10-minute kick ban before admitting a member.
+    // Admit the user first. Presence cleanup verifies room membership,
+    // so running it before this RPC incorrectly rejects every new entrant.
+    // The server checks the persistent 10-minute kick ban before admitting a member.
     await _client.rpc('join_party_room', params: {'p_room_id': roomId});
+    // Cleanup is best-effort: a cleanup outage must never block room entry.
+    try {
+      await _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId});
+    } catch (_) {
+      // The room remains usable; stale presence can be cleaned on a later join.
+    }
     final room = await _client.from('party_rooms').select('host_id')
         .eq('id', roomId).single();
     if (room['host_id'] == _uid) {
