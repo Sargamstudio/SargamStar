@@ -232,7 +232,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final PartyVoiceService _voiceService = PartyVoiceService();
   final List<_ChatLine> _messages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
-  final List<String> _songQueue = ['Kesariya — Arijit Singh', 'Heeriye — Jasleen Royal'];
+  final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
   bool _stagePlaying = true;
@@ -257,9 +257,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       await _partyService.joinRoom(widget.room.dbId);
       final initial = await _partyService.loadMessages(widget.room.dbId);
+      final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
       if (mounted) setState(() {
         _messages.clear();
         _messages.addAll(initial.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
+        _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
       });
       _messageSubscription = _partyService.watchMessages(widget.room.dbId).listen((rows) {
         if (!mounted) return;
@@ -444,12 +446,18 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white),
-            onPressed: () {
+            onPressed: () async {
               final value = song.text.trim();
               if (value.isEmpty) return;
-              setState(() => _songQueue.add(value));
-              Navigator.pop(context);
-              _addSystemMessage('You added "$value" to the song queue.');
+              try {
+                final user = Supabase.instance.client.auth.currentUser;
+                final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+                await _partyService.requestSong(widget.room.dbId, requester, value);
+                final rows = await _partyService.loadSongQueue(widget.room.dbId);
+                if (mounted) setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
+                if (context.mounted) Navigator.pop(context);
+                if (mounted) _info('Song added to the shared room queue.');
+              } catch (e) { if (mounted) _info('Song could not be queued: ' + e.toString()); }
             },
             child: const Text('Add to Queue'),
           ),
