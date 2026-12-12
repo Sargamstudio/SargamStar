@@ -36,6 +36,34 @@ class OnboardingFlowScreen extends StatefulWidget {
 }
 class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   bool splash = true;
+  bool _identityCheckStarted = false;
+
+  Future<void> _ensureAccountIdentity() async {
+    if (_identityCheckStarted) return;
+    _identityCheckStarted = true;
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null) return;
+      var sid = user.userMetadata?['sid']?.toString();
+      final existing = await client.from('profiles').select('sid,display_name')
+          .eq('id', user.id).maybeSingle();
+      sid = (sid == null || sid.length != 16) ? existing?['sid']?.toString() : sid;
+      sid ??= generate16DigitSid();
+      final displayName = (user.userMetadata?['display_name'] ??
+          user.userMetadata?['full_name'] ?? existing?['display_name'] ??
+          user.email?.split('@').first ?? 'Singer').toString();
+      if (user.userMetadata?['sid']?.toString() != sid || user.userMetadata?['level'] == null) {
+        await client.auth.updateUser(UserAttributes(data: {'sid': sid, 'level': 1, 'display_name': displayName}));
+      }
+      await client.from('profiles').upsert({
+        'id': user.id, 'sid': sid, 'display_name': displayName,
+        'username': 'singer' + sid.substring(10),
+      }, onConflict: 'id');
+    } catch (_) {
+      _identityCheckStarted = false;
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -55,8 +83,14 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       ])));
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) => Supabase.instance.client.auth.currentSession != null
-          ? const MainNavigationScreen() : const LanguageSelectScreen());
+      builder: (context, snapshot) {
+        if (Supabase.instance.client.auth.currentSession != null) {
+          if (!_identityCheckStarted) Future<void>.microtask(_ensureAccountIdentity);
+          return const MainNavigationScreen();
+        }
+        _identityCheckStarted = false;
+        return const LanguageSelectScreen();
+      });
   }
 }
 
@@ -179,7 +213,7 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     setState(() => busy = true);
     try {
       await Supabase.instance.client.auth.signInWithOtp(phone: '+91' + phone.text.trim(), channel: OtpChannel.sms,
-        shouldCreateUser: true, data: {'sid': generate16DigitSid(), 'level': 1});
+        shouldCreateUser: true);
       if (!mounted) return; setState(() { sent = true; message = 'OTP sent.'; }); countdown();
     } catch (e) { if (mounted) setState(() => message = e.toString()); }
     finally { if (mounted) setState(() => busy = false); }
