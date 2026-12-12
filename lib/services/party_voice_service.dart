@@ -22,7 +22,7 @@ class PartyVoiceService {
     }
     final room = Room();
     try {
-      await room.connect(serverUrl, token, roomOptions: const RoomOptions(
+      await room.connect(serverUrl, token, roomOptions: RoomOptions(
         adaptiveStream: true,
         dynacast: true,
       ));
