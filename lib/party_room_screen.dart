@@ -1639,17 +1639,30 @@ class _SeatWidget extends StatelessWidget {
                 ),
                 if (occupied)
                   Positioned(
+                    left: -5,
+                    top: 14,
+                    child: Icon(Icons.air, color: const Color(0xFF8BCBEE).withOpacity(0.85), size: 13),
+                  ),
+                if (occupied)
+                  Positioned(
+                    right: -5,
+                    top: 14,
+                    child: Icon(Icons.air, color: const Color(0xFFB7C8D8).withOpacity(0.85), size: 13),
+                  ),
+                if (occupied)
+                  Positioned(
                     right: -1,
                     bottom: -1,
                     child: Container(
                       width: 13,
                       height: 13,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE5394F),
+                        color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
                         shape: BoxShape.circle,
                         border: Border.all(color: const Color(0xFF171522), width: 1),
                       ),
-                      child: const Icon(Icons.mic_off, color: Colors.white, size: 8),
+                      child: Icon(seat!.muted ? Icons.mic_off : Icons.mic,
+                          color: Colors.white, size: 8),
                     ),
                   ),
               ],
