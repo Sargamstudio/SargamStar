@@ -96,6 +96,7 @@ class PartyService {
   }
 
   Future<void> leaveRoom(String roomId) async {
+    await leaveSeat(roomId);
     await _client.from('party_room_members').delete()
         .eq('room_id', roomId).eq('user_id', _uid);
   }
