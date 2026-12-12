@@ -19,7 +19,6 @@ class _MomentScreenState extends State<MomentScreen> {
   int _tab = 1;
   final Set<String> _liked = {};
   final Set<String> _following = {};
-  final Set<String> _playing = {};
   final MomentService _service = MomentService();
   final AudioPlayer _momentPlayer = AudioPlayer();
   String? _activePostId;
