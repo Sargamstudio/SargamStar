@@ -36,7 +36,9 @@ class PartyVoiceService {
   Future<void> setMicrophoneEnabled(bool enabled) async {
     final room = _room;
     if (room == null || !isConnected) throw StateError('Join the voice room first.');
-    await room.localParticipant.setMicrophoneEnabled(enabled);
+    final participant = room.localParticipant;
+    if (participant == null) throw StateError('Voice participant is not ready yet.');
+    await participant.setMicrophoneEnabled(enabled);
   }
 
   Future<void> disconnect() async {
