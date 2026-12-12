@@ -875,6 +875,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           const SizedBox(height: 16),
           const Align(alignment: Alignment.centerLeft, child: Text('Room Tools', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
           ListTile(leading: const Icon(Icons.swap_horizontal_circle_outlined, color: _partyPink), title: const Text('Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), subtitle: Text(_isMultiMode ? 'Currently Multi Mode' : 'Currently Solo Mode', style: const TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showModeSelector(); }),
+          if (_canManageRoles)
+            ListTile(
+              leading: const Icon(Icons.settings_outlined, color: Color(0xFF8BCBFF)),
+              title: const Text('Room Settings', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              subtitle: const Text('Room name & background wallpaper', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              onTap: () { Navigator.pop(sheetContext); _showRoomSettings(); },
+            ),
           ListTile(leading: const Icon(Icons.admin_panel_settings_outlined, color: Colors.amber), title: const Text('Room Management', style: TextStyle(color: Colors.white)), subtitle: const Text('Owner, Co-owner, Admin & Lead Singer', style: TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showRoleManager(); }),
           ListTile(leading: const Icon(Icons.sports_esports_rounded, color: _partyPink), title: const Text('Mini Games', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); _showMiniGames(); }),
           ListTile(leading: Icon(_roomLocked ? Icons.lock_open : Icons.lock, color: Colors.white70), title: Text(_roomLocked ? 'Unlock All Seats' : 'Lock All Seats', style: const TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); setState(() => _roomLocked = !_roomLocked); _addSystemMessage(_roomLocked ? 'All guest seats locked.' : 'All guest seats unlocked.'); }),
