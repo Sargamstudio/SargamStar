@@ -426,7 +426,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Row(children: [
           Stack(children: [_sampleArtTile(0, size: 84), const Positioned.fill(child: Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 30)))]),
           const SizedBox(width: 11),
-          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Tum Hi Ho', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
             SizedBox(height: 4), Text('Arijit Singh • Best Cover', style: TextStyle(color: muted, fontSize: 10)),
             SizedBox(height: 8), Row(children: [
