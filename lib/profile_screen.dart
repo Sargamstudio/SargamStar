@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -118,6 +119,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(value), behavior: SnackBarBehavior.floating),
     );
+  }
+
+  Future<void> _changeProfileImage({required bool cover}) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: cover ? 1800 : 900);
+    if (picked == null) return;
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('Please sign in to change your photo.');
+      final bytes = await picked.readAsBytes();
+      final ext = picked.name.contains('.') ? picked.name.split('.').last.toLowerCase() : 'jpg';
+      final path = user.id + '/' + (cover ? 'cover_' : 'avatar_') + DateTime.now().millisecondsSinceEpoch.toString() + '.' + ext;
+      final storage = Supabase.instance.client.storage.from('profile-media');
+      await storage.uploadBinary(path, bytes, fileOptions: FileOptions(upsert: true, contentType: 'image/' + ext));
+      final url = storage.getPublicUrl(path);
+      await Supabase.instance.client.from('profiles').upsert({
+        'id': user.id,
+        if (cover) 'cover_url': url else 'avatar_url': url,
+      }, onConflict: 'id');
+      if (!mounted) return;
+      setState(() { if (cover) { coverUrl = url; } else { avatarUrl = url; } });
+      _notice(cover ? 'Background photo updated.' : 'Profile photo updated.');
+    } catch (e) {
+      _notice('Photo upload failed. Check that the public profile-media storage bucket exists. ' + e.toString());
+    }
   }
 
   Future<void> _copySid() async {
@@ -247,11 +273,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _topIcon(Icons.ios_share, () async { await Clipboard.setData(ClipboardData(text: 'SargamStar: ' + name + ' • ID: ' + sid)); _notice('Profile link details copied.'); }),
           const SizedBox(width: 12),
           _topIcon(Icons.settings_outlined, () => _sheet('Settings', 'Account settings are managed by your SargamStar account.')),
+          _topIcon(Icons.photo_camera_outlined, () => _changeProfileImage(cover: true)),
         ]),
       )),
       Positioned(left: 20, right: 16, top: 88, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
           Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(35)),
+          Positioned(right: -5, bottom: -4, child: InkWell(onTap: () => _changeProfileImage(cover: false), child: Container(padding: const EdgeInsets.all(5), decoration: const BoxDecoration(color: coral, shape: BoxShape.circle), child: const Icon(Icons.camera_alt, color: Colors.white, size: 13)))),
           Positioned(bottom: -7, child: Transform.rotate(angle: .785, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF25C8E8), border: Border.all(color: gold, width: 1.5), borderRadius: BorderRadius.circular(2)))))
         ]),
         const SizedBox(height: 13),
@@ -294,7 +322,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _topIcon(IconData icon, VoidCallback action) => IconButton(onPressed: action, icon: Icon(icon, color: Colors.white, size: 21), padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28, minHeight: 34));
 
-  Widget _stat(String value, String label, {bool rank = false, required VoidCallback onTap}) => Expanded(child: InkWell(onTap: onTap, child: Column(children: [
+  Widget _stat(String value, String label, {required IconData icon, bool rank = false, required VoidCallback onTap}) => Expanded(child: InkWell(onTap: onTap, child: Column(children: [
+    Icon(icon, color: coral, size: 19),
+    const SizedBox(height: 4),
     Stack(clipBehavior: Clip.none, children: [
       Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
       if (rank) Positioned(right: -18, top: -5, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), decoration: BoxDecoration(color: const Color(0xFFFF4081), borderRadius: BorderRadius.circular(7)), child: const Text('+5', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)))),
@@ -716,10 +746,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(12, 20, 12, 14), child: Row(children: [
-              _stat(_format(followers), 'Followers', onTap: () => _sheet('Followers', followers.toString() + ' followers')),
-              _stat(_format(following), 'Following', onTap: () => _sheet('Following', following.toString() + ' following')),
-              _stat('—', 'Rank', rank: true, onTap: () => _sheet('Rank', 'Ranking data is not available yet.')),
-              _stat(_format(gifts), 'Gifts', onTap: () => _sheet('Gifts', gifts.toString() + ' gift value received')),
+              _stat(_format(followers), 'Followers', icon: Icons.people_alt_outlined, onTap: () => _sheet('Followers', followers.toString() + ' followers')),
+              _stat(_format(following), 'Following', icon: Icons.person_add_alt_1_outlined, onTap: () => _sheet('Following', following.toString() + ' following')),
+              _stat('—', 'Rank', icon: Icons.emoji_events_outlined, rank: true, onTap: () => _sheet('Rank', 'Ranking data is not available yet.')),
+              _stat(_format(gifts), 'Gifts', icon: Icons.card_giftcard, onTap: () => _sheet('Gifts', gifts.toString() + ' gift value received')),
             ])),
             InkWell(onTap: _applicationsSheet, child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
               const CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFD6E0), child: Icon(Icons.person, size: 10, color: coral)),
