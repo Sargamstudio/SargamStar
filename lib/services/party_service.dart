@@ -72,6 +72,27 @@ class PartyService {
         .map((rows) => rows.map((r) => Map<String, dynamic>.from(r)).toList());
   }
 
+  Future<List<Map<String, dynamic>>> loadSongQueue(String roomId) async {
+    final rows = await _client.from('party_room_songs').select()
+        .eq('room_id', roomId).eq('status', 'queued')
+        .order('created_at', ascending: true).limit(50);
+    return rows.map((r) => Map<String, dynamic>.from(r)).toList();
+  }
+
+  Future<void> requestSong(String roomId, String requesterName, String title) async {
+    final clean = title.trim();
+    if (clean.isEmpty || clean.length > 120) {
+      throw const FormatException('Song title must be 1–120 characters.');
+    }
+    await _client.from('party_room_songs').insert({
+      'room_id': roomId,
+      'requested_by': _uid,
+      'requester_name': requesterName.trim().isEmpty ? 'Singer' : requesterName.trim(),
+      'title': clean,
+      'status': 'queued',
+    });
+  }
+
   Future<void> sendMessage(String roomId, String authorName, String body) async {
     final clean = body.trim();
     if (clean.isEmpty || clean.length > 500) throw const FormatException('Message must be 1–500 characters.');
