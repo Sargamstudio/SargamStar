@@ -6,6 +6,7 @@ class CoinPaymentService {
   Razorpay? _razorpay;
   Completer<void>? _completion;
   bool _busy = false;
+  bool get isSupported => true;
 
   Future<void> startRecharge(int rupees) async {
     if (_busy) throw StateError('A payment is already in progress.');
