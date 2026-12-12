@@ -48,7 +48,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   }
 
   String get _grade => _score >= 98 ? 'SSS' : _score >= 94 ? 'SS' : _score >= 88 ? 'S' : 'A';
-  String get _time => '\${(_seconds ~/ 60).toString().padLeft(2, '0')}:\${(_seconds % 60).toString().padLeft(2, '0')}';
+  String get _time => '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
   Color get _gradeColor => _grade == 'SSS'
       ? const Color(0xFFFFD45C)
       : _grade == 'SS'
@@ -277,7 +277,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6)),
         child: Slider(value: value, onChanged: changed),
       )),
-      SizedBox(width: 30, child: Text('\${(value * 100).round()}%', textAlign: TextAlign.end,
+      SizedBox(width: 30, child: Text('${(value * 100).round()}%', textAlign: TextAlign.end,
           style: const TextStyle(color: Colors.white, fontSize: 9))),
     ]);
   }
@@ -402,7 +402,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(widget.songName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                Text('\${widget.artistName} • \${widget.duration}', style: const TextStyle(color: muted, fontSize: 10)),
+                Text('${widget.artistName} • ${widget.duration}', style: const TextStyle(color: muted, fontSize: 10)),
               ])),
               const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF79A7), size: 25),
             ]),
@@ -427,13 +427,13 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         const SizedBox(height: 10),
         Text(widget.grade, style: TextStyle(color: _gradeColor, fontSize: 48, height: 1, fontWeight: FontWeight.w900)),
         const SizedBox(height: 5),
-        Text('\${widget.score.toInt()} / 100', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+        Text('${widget.score.toInt()} / 100', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
         ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(
           value: widget.score / 100, minHeight: 7, backgroundColor: Colors.white12,
           valueColor: AlwaysStoppedAnimation<Color>(_gradeColor))),
         const SizedBox(height: 9),
-        Text('Recording duration  \${widget.duration}', style: const TextStyle(color: Colors.white70, fontSize: 10)),
+        Text('Recording duration  ${widget.duration}', style: const TextStyle(color: Colors.white70, fontSize: 10)),
       ]),
     );
   }
@@ -473,7 +473,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           const Icon(Icons.waves_rounded, color: muted, size: 18),
           const SizedBox(width: 8),
           const Expanded(child: Text('Reverb / Echo', style: TextStyle(color: Colors.white, fontSize: 11))),
-          Text('\${(_reverb * 100).round()}%', style: const TextStyle(color: muted, fontSize: 10)),
+          Text('${(_reverb * 100).round()}%', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
         Slider(value: _reverb, onChanged: (v) => setState(() => _reverb = v),
             activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
@@ -482,7 +482,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           const Icon(Icons.sync_rounded, color: muted, size: 18),
           const SizedBox(width: 8),
           const Expanded(child: Text('Vocal Sync', style: TextStyle(color: Colors.white, fontSize: 11))),
-          Text('\${_sync >= 0 ? '+' : ''}\${_sync.round()} ms', style: const TextStyle(color: muted, fontSize: 10)),
+          Text('${_sync >= 0 ? '+' : ''}${_sync.round()} ms', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
         Slider(value: _sync, min: -500, max: 500, divisions: 100,
             onChanged: (v) => setState(() => _sync = v),
