@@ -11,16 +11,21 @@ import 'services/audio_effects_service.dart';
 class KaraokeRecordingScreen extends StatefulWidget {
   const KaraokeRecordingScreen({
     super.key,
-    required this.songName,
+    String? songTitle,
+    String? songName,
     this.artistName = 'SargamStar Artist',
-    this.isDuet = false,
+    String? mode,
+    bool? isDuet,
     this.musicUrl,
-  });
+  }) : songTitle = songTitle ?? songName ?? 'Untitled song',
+       mode = mode ?? ((isDuet ?? false) ? 'Start Duet (Collab)' : 'Solo');
 
-  final String songName;
+  final String songTitle;
   final String artistName;
-  final bool isDuet;
+  final String mode;
   final String? musicUrl;
+  String get songName => songTitle;
+  bool get isDuet => mode != 'Solo';
 
   @override
   State<KaraokeRecordingScreen> createState() => _KaraokeRecordingScreenState();
@@ -35,10 +40,10 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   final AudioRecordingService _audio = AudioRecordingService();
   final AudioPlayer _musicPlayer = AudioPlayer();
   Timer? _timer;
-  double _music = .55, _score = 0;
+  double _music = .55, _mic = 1, _score = 0;
   int _seconds = 0;
   String? _recordingError;
-  bool _paused = false, _hook = true, _finished = false, _recording = false;
+  bool _paused = false, _hook = true, _cameraOn = false, _finished = false, _recording = false;
 
   final List<_LyricLine> _lyrics = const [
     _LyricLine('दिल की राहों में', _Part.a),
@@ -141,6 +146,25 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     await _beginRecording();
   }
 
+
+  Future<void> _confirmDiscard() async {
+    final discard = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: panel,
+      title: const Text('Discard recording?', style: TextStyle(color: Colors.white)),
+      content: const Text('Your current recording will be lost.', style: TextStyle(color: muted)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Keep recording')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Discard', style: TextStyle(color: Color(0xFFFF6C9D)))),
+      ],
+    ));
+    if (discard == true && mounted) {
+      _timer?.cancel();
+      try { if (_recording) await _audio.stop(); } catch (_) {}
+      try { await _musicPlayer.stop(); } catch (_) {}
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
   Future<void> _finish() async {
     if (_finished) return;
     _timer?.cancel();
@@ -197,10 +221,11 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           children: [
             Text(widget.songName, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            Text(widget.isDuet ? 'DUET RECORDING' : 'SOLO RECORDING',
+            Text(widget.mode.toUpperCase(),
                 style: const TextStyle(color: muted, fontSize: 9, letterSpacing: 1.2)),
           ],
         ),
+        leading: IconButton(icon: const Icon(Icons.close), onPressed: _confirmDiscard),
         actions: [
           Container(
             margin: const EdgeInsets.all(12),
@@ -249,7 +274,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           ),
           const SizedBox(width: 13),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('VOCAL GRADE (NOT ANALYZED)', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+            const Text('VOCAL GRADE • SCORE ENGINE NOT CONNECTED', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
             const SizedBox(height: 3),
             Text(_grade, style: TextStyle(color: _gradeColor, fontSize: 27, height: 1, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
@@ -445,11 +470,12 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   static const Color bg = Color(0xFF101018);
   static const Color panel = Color(0xFF1B1B27);
   static const Color muted = Color(0xFF9A9AAC);
-  static const List<String> effects = ['None', 'Studio', 'Distant', 'Warm', 'Vinyl', 'Party', 'Supernatural'];
+  static const List<String> effects = ['None', 'Studio', 'Distant', 'Warm', 'Vinyl', 'Party', 'Supernatural', 'Hall'];
 
   String _effect = 'None';
   double _reverb = .35;
   double _sync = 0;
+  double _voiceVolume = 1, _musicVolume = 1;
   final AudioPlayer _previewPlayer = AudioPlayer();
   bool _previewing = false;
   bool _saving = false;
@@ -526,7 +552,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       if (mounted) {
         setState(() => _uploaded = true);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recording uploaded to your account as private.')),
+          const SnackBar(content: Text('Audio uploaded to your private recordings. Moment feed posting and EXP rewards are not connected yet.')),
         );
       }
     } catch (error) {
@@ -658,14 +684,16 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           const Expanded(child: Text('Vocal Sync', style: TextStyle(color: Colors.white, fontSize: 11))),
           Text('${_sync >= 0 ? '+' : ''}${_sync.round()} ms', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
-        Slider(value: _sync, min: -500, max: 500, divisions: 100,
-            onChanged: null,
+        Slider(value: _sync, min: -200, max: 200, divisions: 80,
+            onChanged: (value) => setState(() => _sync = value),
             activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
         const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('-500 ms', style: TextStyle(color: muted, fontSize: 9)),
+          Text('-200 ms', style: TextStyle(color: muted, fontSize: 9)),
           Text('0', style: TextStyle(color: muted, fontSize: 9)),
-          Text('+500 ms', style: TextStyle(color: muted, fontSize: 9)),
+          Text('+200 ms', style: TextStyle(color: muted, fontSize: 9)),
         ]),
+        _editorSlider(Icons.mic, 'Voice volume', _voiceVolume, (v) => setState(() => _voiceVolume = v)),
+        _editorSlider(Icons.music_note, 'Music volume', _musicVolume, (v) => setState(() => _musicVolume = v)),
         const SizedBox(height: 12),
         SizedBox(width: double.infinity, child: ElevatedButton.icon(
           onPressed: _processing ? null : _applySelectedEffect,
@@ -675,6 +703,15 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         )),
       ]),
     );
+  }
+
+  Widget _editorSlider(IconData icon, String label, double value, ValueChanged<double> onChanged) {
+    return Row(children: [
+      Icon(icon, color: muted, size: 17), const SizedBox(width: 8),
+      SizedBox(width: 104, child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11))),
+      Expanded(child: Slider(value: value, onChanged: onChanged, activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12)),
+      SizedBox(width: 34, child: Text('${(value * 100).round()}%', textAlign: TextAlign.end, style: const TextStyle(color: muted, fontSize: 10))),
+    ]);
   }
 
   Widget _publishButtons() {
@@ -693,7 +730,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         Expanded(child: ElevatedButton.icon(
           onPressed: _saving || _processing || _uploaded ? null : _publishRecording,
           icon: Icon(_uploaded ? Icons.cloud_done : Icons.cloud_upload_outlined),
-          label: Text(_uploaded ? 'Uploaded' : _saving ? 'Uploading…' : 'Upload to cloud'),
+          label: Text(_uploaded ? 'Saved' : _saving ? 'Posting…' : 'Post'),
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
         )),
