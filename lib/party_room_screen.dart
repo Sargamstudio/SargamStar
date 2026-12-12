@@ -416,6 +416,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _roomDisplayName = row['room_name'] as String? ?? widget.room.name;
           _roomBackgroundTheme = row['room_background_theme'] as String? ?? 'neon_laser_stage';
           _roomBackgroundUrl = row['room_background_url'] as String?;
+          _isMultiMode = (row['room_mode'] as String? ?? 'multi') != 'solo';
+          _roomLocked = row['seats_locked'] == true;
+          _roomLevel = (row['room_level'] as num?)?.toInt() ?? _roomLevel;
+          _roomExp = (row['room_points'] as num?)?.toInt() ?? _roomExp;
         });
       }, onError: (Object error) {
         if (mounted) _info('Room settings update failed: $error');
@@ -664,7 +668,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         if (seat.host) ListTile(
           leading: Icon(_roomLocked ? Icons.lock_open_rounded : Icons.lock_rounded, color: _partyPink),
           title: Text(_roomLocked ? 'Unlock guest seats' : 'Lock guest seats', style: const TextStyle(color: Colors.white)),
-          onTap: () { Navigator.pop(context); setState(() => _roomLocked = !_roomLocked); },
+          onTap: () async {
+            Navigator.pop(context);
+            try {
+              final result = await _partyService.roomToolAction(widget.room.dbId, 'toggle_seat_lock');
+              if (mounted) setState(() => _roomLocked = result['seats_locked'] == true);
+            } catch (e) { if (mounted) _info('Seat lock failed: $e'); }
+          },
         ),
       ])),
     );
@@ -798,7 +808,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final members = await _partyService.loadRoomMembers(widget.room.dbId);
       final currentId = Supabase.instance.client.auth.currentUser?.id;
+      final seatedIds = _seats.whereType<_PartySeat>().map((seat) => seat.userId).toSet()
+        ..add(widget.room.hostUserId);
       final recipients = members.where((m) => m['user_id'] != currentId &&
+          seatedIds.contains(m['user_id']) &&
           (recipientUserId == null || m['user_id'] == recipientUserId)).toList();
       if (!mounted) return;
       if (recipients.isEmpty) {
