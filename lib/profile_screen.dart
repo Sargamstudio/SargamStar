@@ -724,231 +724,114 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget profileHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 205,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                height: 200,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFF33285F),
-                      Color(0xFF86528D),
-                      Color(0xFFE58B88),
+    // Classic StarMaker v7-style profile header.
+    return Container(
+      color: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 174,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: coverUrl != null && coverUrl!.isNotEmpty
+                      ? Image.network(coverUrl!, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => _defaultCover())
+                      : _defaultCover(),
+                ),
+                Positioned(
+                  top: 5,
+                  right: 5,
+                  child: Row(children: [
+                    _coverAction(Icons.qr_code_rounded, 'Share / QR', shareProfile),
+                    _coverAction(Icons.edit_outlined, 'Edit profile', editProfile),
+                    _coverAction(Icons.settings_outlined, 'Settings', showSettings),
+                  ]),
+                ),
+                Positioned(
+                  left: 16,
+                  bottom: -38,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        child: CircleAvatar(
+                          radius: 43,
+                          backgroundColor: const Color(0xFFF2F2F5),
+                          backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty ? NetworkImage(avatarUrl!) : null,
+                          child: avatarUrl == null || avatarUrl!.isEmpty
+                              ? const Icon(Icons.person, size: 48, color: Color(0xFFB8B8C2))
+                              : null,
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 1,
+                        child: InkWell(
+                          onTap: () => showNotice('Profile photo upload is not connected yet.'),
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: const BoxDecoration(
+                              color: pink,
+                              shape: BoxShape.circle,
+                              border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
+                            ),
+                            child: const Icon(Icons.camera_alt, size: 12, color: Colors.white),
+                          ),
+                        ),
+                      ),
                     ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
                   ),
                 ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      right: 20,
-                      top: 38,
-                      child: Icon(
-                        Icons.graphic_eq_rounded,
-                        size: 145,
-                        color: Colors.white.withValues(alpha: .14),
-                      ),
-                    ),
-                    Positioned(
-                      left: 18,
-                      top: 18,
-                      child: Text(
-                        'SARGAMSTAR',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .8),
-                          letterSpacing: 3,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: .38),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 6,
-                      top: 5,
-                      child: Row(
-                        children: [
-                          _coverAction(Icons.qr_code_rounded, 'Share / QR', shareProfile),
-                          _coverAction(Icons.edit_rounded, 'Edit profile', editProfile),
-                          _coverAction(Icons.settings_rounded, 'Settings', showSettings),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: 17,
-                top: 125,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [Color(0xFFFFE9A8), Color(0xFFBD8125)],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 9,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: const CircleAvatar(
-                        radius: 42,
-                        backgroundColor: Color(0xFFFFE8EF),
-                        child: Icon(Icons.person, size: 48, color: pink),
-                      ),
-                    ),
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: InkWell(
-                        onTap: () => showNotice('Profile photo upload is not connected yet.'),
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: pink,
-                            shape: BoxShape.circle,
-                            border: Border.fromBorderSide(
-                              BorderSide(color: Colors.white, width: 2),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            size: 13,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: 116,
-                right: 12,
-                top: 147,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .22),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${gender == 'Male' ? '♂' : gender == 'Female' ? '♀' : '•'} ${age ?? '—'}',
-                            style: const TextStyle(color: Colors.white, fontSize: 10),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'SID: $sid',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        InkWell(
-                          onTap: copySid,
-                          child: const Padding(
-                            padding: EdgeInsets.all(3),
-                            child: Row(
-                              children: [
-                                Icon(Icons.copy, color: Colors.white, size: 12),
-                                SizedBox(width: 3),
-                                Text(
-                                  'Copy',
-                                  style: TextStyle(color: Colors.white, fontSize: 10),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 5, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _profileBadge(Icons.verified, 'Verified Singer', const Color(0xFF2778D8), () => showBadgeSheet('verified')),
-                    _profileBadge(Icons.workspace_premium, 'VIP 0', const Color(0xFFB98225), () => showBadgeSheet('vip')),
-                    _profileBadge(Icons.music_note, 'Lv.$level Singer', const Color(0xFF19AFC3), showLevelDetails),
-                    _profileBadge(Icons.diamond, 'Wealth EXP ${coinsSpentOnGifts * 10}', const Color(0xFFE27B32), () => showBadgeSheet('wealth')),
-                  ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 43, 15, 0),
+            child: Row(
+              children: [
+                const SizedBox(width: 112),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF292933), fontSize: 17, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        Expanded(child: Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: muted, fontSize: 10))),
+                        InkWell(onTap: copySid, child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                          child: Icon(Icons.copy, size: 13, color: pink))),
+                      ]),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 9),
-              Text(
-                bio.isEmpty ? 'Add a short bio about yourself.' : bio,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: muted, fontSize: 12, height: 1.35),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  _profileBadge(Icons.verified, 'Verified Singer', const Color(0xFF2778D8), () => showBadgeSheet('verified')),
+                  _profileBadge(Icons.workspace_premium, 'VIP 0', const Color(0xFFB98225), () => showBadgeSheet('vip')),
+                  _profileBadge(Icons.music_note, 'Lv.$level', const Color(0xFF19AFC3), showLevelDetails),
+                  _profileBadge(Icons.diamond, 'Wealth ' + (coinsSpentOnGifts * 10).toString(), const Color(0xFFE27B32), () => showBadgeSheet('wealth')),
+                ]),
+                const SizedBox(height: 10),
+                Text(bio.isEmpty ? 'Add a short bio about yourself.' : bio,
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: muted, fontSize: 12, height: 1.35)),
+                const SizedBox(height: 14),
+                Row(children: [
                   _stat('Following', followingCount.toString(), () => showStatSheet('following')),
                   _statDivider(),
                   _stat('Followers', followerCount.toString(), () => showStatSheet('followers')),
@@ -956,12 +839,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _stat('Friends', friendCount.toString(), () => showStatSheet('friends')),
                   _statDivider(),
                   _stat('Gifts', giftValueReceived.toString(), () => showStatSheet('gifts')),
-                ],
-              ),
-            ],
+                ]),
+              ],
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _defaultCover() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFE7DDEB), Color(0xFFF6E8EA), Color(0xFFE9EAF3)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-      ],
+      ),
+      child: const Center(child: Icon(Icons.music_note_rounded, size: 64, color: Color(0x55A18AA8))),
     );
   }
 
