@@ -932,10 +932,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _profileBadge(Icons.verified, 'Verified Singer', const Color(0xFF2778D8)),
-                    _profileBadge(Icons.workspace_premium, 'VIP 4', const Color(0xFFB98225)),
-                    _profileBadge(Icons.music_note, 'Lv.$level Singer', const Color(0xFF19AFC3)),
-                    _profileBadge(Icons.diamond, 'Wealth Lv.$wealthLevel', const Color(0xFFE27B32)),
+                    _profileBadge(Icons.verified, 'Verified Singer', const Color(0xFF2778D8), () => showBadgeSheet('verified')),
+                    _profileBadge(Icons.workspace_premium, 'VIP 0', const Color(0xFFB98225), () => showBadgeSheet('vip')),
+                    _profileBadge(Icons.music_note, 'Lv.$level Singer', const Color(0xFF19AFC3), showLevelDetails),
+                    _profileBadge(Icons.diamond, 'Wealth EXP ${coinsSpentOnGifts * 10}', const Color(0xFFE27B32), () => showBadgeSheet('wealth')),
                   ],
                 ),
               ),
@@ -973,8 +973,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _profileBadge(IconData icon, String label, Color color) {
-    return Container(
+  Widget _profileBadge(IconData icon, String label, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
       margin: const EdgeInsets.only(right: 6),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
@@ -982,16 +985,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: color.withValues(alpha: .38)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 13),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 13),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900),
           ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> showBadgeSheet(String badge) async {
+    String title;
+    String body;
+    if (badge == 'verified') {
+      title = 'Verified Singer';
+      body = 'Unlock rule: Singer Level 15 or above and at least 3 published SSS-grade covers. Current level: $level. Published SSS-grade cover count cannot be verified because the current recordings table does not store a grade or public-cover status.';
+    } else if (badge == 'vip') {
+      title = 'VIP Privileges';
+      body = 'VIP subscription tiers, expiry, coin purchase and voice-effect entitlements are not yet backed by subscription records or a secure purchase RPC. No VIP tier is being shown as active.';
+    } else {
+      title = 'Wealth Progress';
+      body = 'Wealth EXP from gift spending: ${coinsSpentOnGifts * 10}. Rule: 1 Coin spent on a gift = 10 Wealth EXP. Only completed gift transactions are counted. A next-level target is not configured in the current app rules.';
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
+            const SizedBox(height: 12),
+            Text(body, style: const TextStyle(fontSize: 13, color: muted, height: 1.5)),
+            const SizedBox(height: 18),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))),
+          ]),
+        ),
       ),
     );
   }
