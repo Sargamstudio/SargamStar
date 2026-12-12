@@ -51,6 +51,16 @@ class DirectMessageService {
     return rows.map((r) => <String, dynamic>{...r, 'mine': r['sender_id'] == _uid}).toList();
   }
 
+  Stream<List<Map<String, dynamic>>> watchMessages(String otherUserId) {
+    return _client.from('direct_messages').stream(primaryKey: ['id']).map((rows) {
+      final conversation = rows.where((r) =>
+        (r['sender_id'] == _uid && r['recipient_id'] == otherUserId) ||
+        (r['sender_id'] == otherUserId && r['recipient_id'] == _uid)).toList();
+      conversation.sort((a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String));
+      return conversation.map((r) => <String, dynamic>{...r, 'mine': r['sender_id'] == _uid}).toList();
+    });
+  }
+
   Future<void> sendMessage(String otherUserId, String body) async {
     final clean = body.trim();
     if (clean.isEmpty || clean.length > 2000) {
