@@ -10,9 +10,8 @@ class PartyService {
 
   static int capacityForLevel(int level) {
     if (level <= 1) return 26;
-    if (level == 2) return 40;
-    if (level == 3) return 80;
-    return 100;
+    // Only the level-1 limit has been confirmed for this app version.
+    return 26;
   }
 
   Future<List<Map<String, dynamic>>> loadOpenRooms() async {
