@@ -70,7 +70,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
 
   Future<void> _beginRecording() async {
     try {
-      final path = await _audio.start();
+      await _audio.start();
       if (!mounted) return;
       setState(() { _recording = true; _recordingError = null; });
       _startTimer();
