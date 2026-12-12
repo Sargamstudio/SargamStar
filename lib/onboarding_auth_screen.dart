@@ -100,6 +100,7 @@ class OnboardingFlowScreen extends StatefulWidget {
 class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   bool splash = true;
   bool _identityCheckStarted = false;
+  void _sessionChanged() { if (mounted) setState(() {}); }
 
   Future<void> _ensureAccountIdentity() async {
     if (_identityCheckStarted) return;
@@ -130,7 +131,13 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   @override
   void initState() {
     super.initState();
+    UserSession.instance.addListener(_sessionChanged);
     _start();
+  }
+  @override
+  void dispose() {
+    UserSession.instance.removeListener(_sessionChanged);
+    super.dispose();
   }
   Future<void> _start() async {
     await AppLanguage.load();
@@ -450,13 +457,18 @@ class _EmailSheetState extends State<_EmailSheet> {
           data: {'display_name': name.text.trim(), 'sid': sid, 'level': 1});
         if (result.session != null) {
           final user = auth.currentUser;
-          if (user != null) await Supabase.instance.client.from('profiles').upsert({
-            'id': user.id, 'sid': sid, 'display_name': name.text.trim(), 'username': 'singer' + sid.substring(10)
-          }, onConflict: 'id');
+          if (user != null) {
+            await UserSession.instance.loadFromSupabaseUser(user);
+            await Supabase.instance.client.from('profiles').upsert({
+              'id': user.id, 'sid': sid, 'display_name': name.text.trim(), 'username': 'singer' + sid.substring(10)
+            }, onConflict: 'id');
+          }
           if (mounted) Navigator.pop(context);
         } else { setState(() => message = 'Verify your email, then log in.'); }
       } else {
         await auth.signInWithPassword(email: email.text.trim(), password: password.text);
+        final user = auth.currentUser;
+        if (user != null) await UserSession.instance.loadFromSupabaseUser(user);
         if (mounted) Navigator.pop(context);
       }
     } catch (e) { if (mounted) setState(() => message = e.toString()); }
@@ -488,13 +500,14 @@ class _EmailSheetState extends State<_EmailSheet> {
 }
 ).hasMatch(sid)) sid = generate16DigitSid();
     final providers = (user.identities ?? <UserIdentity>[]).map((e) => e.provider.toLowerCase()).toSet();
-    final method = providers.contains('facebook') ? 'Facebook' : (user.phone != null ? 'Phone' : 'Email');
+    final demoPhone = meta['phone_demo']?.toString();
+    final method = providers.contains('facebook') ? 'Facebook' : ((user.phone != null || demoPhone != null) ? 'Phone' : 'Email');
     final name = (profile?['display_name'] ?? meta['display_name'] ?? meta['full_name'] ??
       meta['name'] ?? user.email?.split('@').first ?? 'Sargam Singer').toString();
     final avatar = (profile?['avatar_url'] ?? meta['avatar_url'] ?? meta['picture'])?.toString();
     await save(name: name, method: method,
-      contact: user.phone != null ? maskPhone(user.phone!) : (user.email ?? 'Facebook account'),
-      sid: sid, avatar: avatar, phone: user.phone, emailAddress: user.email,
+      contact: user.phone != null ? maskPhone(user.phone!) : (demoPhone != null ? maskPhone(demoPhone) : (user.email ?? 'Facebook account')),
+      sid: sid, avatar: avatar, phone: user.phone ?? demoPhone, emailAddress: user.email,
       facebook: providers.contains('facebook'), emailLink: user.email != null, phoneLink: user.phone != null,
       level: int.tryParse((meta['level'] ?? 1).toString()) ?? 1);
     try { await Supabase.instance.client.from('profiles').upsert({
