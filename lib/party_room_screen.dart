@@ -245,7 +245,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _seatSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _memberSubscription;
   Timer? _presenceTimer;
-  int _liveOnlineCount = 0;
+  final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
@@ -335,7 +335,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final initialSeats = await _partyService.loadSeats(widget.room.dbId);
       final initialMembers = await _partyService.loadRoomMembers(widget.room.dbId);
       if (mounted) setState(() {
-        _liveOnlineCount = initialMembers.length;
+        activeUsers..clear()..addAll(initialMembers.map((row) => Map<String, dynamic>.from(row)));
         _applyMemberRows(initialMembers);
         _applySeatRows(initialSeats);
         _messages.clear();
@@ -359,7 +359,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           return;
         }
         setState(() {
-          _liveOnlineCount = rows.length;
+          activeUsers..clear()..addAll(rows.map((row) => Map<String, dynamic>.from(row)));
           _applyMemberRows(rows);
         });
       }, onError: (Object error) { if (mounted) _info('Online count update failed: ' + error.toString()); });
@@ -399,7 +399,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     super.dispose();
   }
 
-  int get _onlineCount => _liveOnlineCount;
   double get _levelProgress => (_roomExp / _expTarget).clamp(0.0, 1.0);
 
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
@@ -1043,40 +1042,111 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _showOnlineViewers() async {
+    // Use the same realtime member snapshot that drives the eye counter.
+    final rows = activeUsers.map((row) => Map<String, dynamic>.from(row)).toList();
     try {
-      final rows = await _partyService.loadRoomMembers(widget.room.dbId);
       final profiles = await Future.wait(rows.map((row) =>
         _partyService.loadPublicProfile(row['user_id'] as String)));
       if (!mounted) return;
-      await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-        builder: (sheet) => SafeArea(child: ListView(shrinkWrap: true, children: [
-          const Padding(padding: EdgeInsets.all(18), child: Text('Online Viewers', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
-          for (var i = 0; i < rows.length; i++)
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFF49365F),
-                backgroundImage: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
-                    ? NetworkImage(profiles[i]['avatar_url'] as String) : null,
-                child: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
-                    ? null : const Icon(Icons.person, color: Colors.white),
-              ),
-              title: Text(
-                ((profiles[i]['display_name'] as String?)?.trim().isNotEmpty == true)
-                    ? (profiles[i]['display_name'] as String).trim()
-                    : ((profiles[i]['username'] as String?) ?? 'Singer'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(_memberRoles[rows[i]['user_id']] ?? 'Member',
-                  style: const TextStyle(color: Colors.white54, fontSize: 10)),
-              onTap: () {
-                Navigator.pop(sheet);
-                _showUserProfile(rows[i]['user_id'] as String);
-              },
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: _partyPanel,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        builder: (sheet) => SafeArea(
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.62,
+            minChildSize: 0.35,
+            maxChildSize: 0.9,
+            builder: (context, scrollController) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.visibility, color: _partyPink, size: 19),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          'Online Users (${rows.length})',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${rows.length} online',
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: Colors.white12),
+                Expanded(
+                  child: rows.isEmpty
+                    ? const Center(
+                        child: Text('No users are currently online.',
+                          style: TextStyle(color: Colors.white54)),
+                      )
+                    : ListView.separated(
+                        controller: scrollController,
+                        itemCount: rows.length,
+                        separatorBuilder: (_, __) =>
+                          const Divider(height: 1, color: Colors.white10, indent: 72),
+                        itemBuilder: (context, index) {
+                          final row = rows[index];
+                          final profile = profiles[index];
+                          final userId = row['user_id'] as String;
+                          final avatar = (profile['avatar_url'] as String?) ?? '';
+                          final name = ((profile['display_name'] as String?)?.trim().isNotEmpty == true)
+                            ? (profile['display_name'] as String).trim()
+                            : ((profile['username'] as String?) ?? 'Singer');
+                          final sid = (profile['sid'] as String?) ?? '';
+                          final validSid = sid.length == 16 && int.tryParse(sid) != null;
+                          final role = userId == widget.room.hostUserId
+                            ? 'Owner'
+                            : (_memberRoles[userId] ?? 'Member');
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 3),
+                            leading: CircleAvatar(
+                              radius: 23,
+                              backgroundColor: const Color(0xFF49365F),
+                              backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                              child: avatar.isNotEmpty ? null
+                                : Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                            ),
+                            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'SID: ${validSid ? sid : 'Not set'}',
+                                style: const TextStyle(color: Colors.white54, fontSize: 10),
+                              ),
+                            ),
+                            trailing: _rolePill(role),
+                            onTap: () {
+                              Navigator.pop(sheet);
+                              _showUserProfile(userId, fallbackName: name);
+                            },
+                          );
+                        },
+                      ),
+                ),
+              ],
             ),
-        ])),
+          ),
+        ),
       );
-    } catch (e) { if (mounted) _info('Could not load viewers: $e'); }
+    } catch (e) {
+      if (mounted) _info('Could not load online users: $e');
+    }
   }
 
 
@@ -1234,7 +1304,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
             decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(16)),
-            child: Text('👁 $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+            child: Text('👁 ${activeUsers.length}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
           ),
         ),
         const SizedBox(width: 3),
