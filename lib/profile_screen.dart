@@ -31,6 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String bio = 'Music is my passion';
   String? avatarUrl;
   String? coverUrl;
+  int coverPresetIndex = 0;
   int level = 1, exp = 0, coins = 0, diamonds = 0;
   int followers = 0, following = 0, gifts = 0;
   bool checkedIn = false;
@@ -147,53 +148,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _showPhotoViewer({required bool cover}) async {
-    final imageUrl = cover ? coverUrl : avatarUrl;
-    await showDialog<void>(
+    if (cover) {
+      await _showCoverChangeSheet();
+      return;
+    }
+    await showModalBottomSheet<void>(
       context: context,
-      barrierColor: Colors.black87,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Change Profile Photo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 18),
+          CircleAvatar(radius: 48, backgroundColor: const Color(0xFF51435F),
+            backgroundImage: avatarUrl == null || avatarUrl!.isEmpty ? null : NetworkImage(avatarUrl!),
+            child: avatarUrl == null || avatarUrl!.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 48) : null),
+          const SizedBox(height: 18),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: coral, foregroundColor: Colors.white),
+            onPressed: () { Navigator.pop(c); _changeProfileImage(cover: false); },
+            icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose from Gallery'),
+          )),
+        ]),
+      )),
+    );
+  }
+
+  Future<void> _showCoverChangeSheet() async {
+    const presets = <List<Color>>[
+      [Color(0xFF30283D), Color(0xFF11111C)],
+      [Color(0xFF143B5A), Color(0xFF5B9DB2)],
+      [Color(0xFF5A244B), Color(0xFFD77B91)],
+      [Color(0xFF75512C), Color(0xFFE2B96B)],
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) => StatefulBuilder(builder: (c, refresh) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Change Background Cover Photo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 14),
+          const Text('Choose a preset cover', style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Row(children: List.generate(presets.length, (i) => Expanded(child: GestureDetector(
+            onTap: () {
+              setState(() { coverPresetIndex = i; coverUrl = null; });
+              refresh(() {});
+              Navigator.pop(c);
+              _notice('Background cover updated.');
+            },
+            child: Container(
+              height: 76,
+              margin: EdgeInsets.only(right: i == presets.length - 1 ? 0 : 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: coverPresetIndex == i && coverUrl == null ? coral : Colors.transparent, width: 3),
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: presets[i]),
               ),
+              child: coverPresetIndex == i && coverUrl == null ? const Icon(Icons.check_circle, color: Colors.white) : null,
             ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: AspectRatio(
-                aspectRatio: cover ? 4 / 3 : 1,
-                child: imageUrl != null && imageUrl.isNotEmpty
-                    ? Image.network(imageUrl, fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => _photoPlaceholder(cover))
-                    : _photoPlaceholder(cover),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: coral,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                ),
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  _changeProfileImage(cover: cover);
-                },
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(cover ? 'Change background photo' : 'Change profile photo'),
-              ),
-            ),
-          ],
-        ),
-      ),
+          )))),
+          const SizedBox(height: 16),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: () { Navigator.pop(c); _changeProfileImage(cover: true); },
+            icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose from Gallery'),
+          )),
+        ]),
+      ))),
     );
   }
 
@@ -312,7 +337,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     behavior: HitTestBehavior.opaque,
     onTap: () => _showPhotoViewer(cover: true),
     child: Container(
-    height: 390, width: double.infinity,
+    height: 380, width: double.infinity,
     decoration: BoxDecoration(
       image: coverUrl != null && coverUrl!.isNotEmpty
         ? DecorationImage(image: NetworkImage(coverUrl!), fit: BoxFit.cover)
@@ -333,12 +358,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 12),
           _topIcon(Icons.ios_share, () async { await Clipboard.setData(ClipboardData(text: 'SargamStar: ' + name + ' • ID: ' + sid)); _notice('Profile link details copied.'); }),
           const SizedBox(width: 12),
-          _topIcon(Icons.settings_outlined, () => _sheet('Settings', 'Account settings are managed by your SargamStar account.')),
+          InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              width: 36, height: 36, alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white38, width: 1),
+                borderRadius: BorderRadius.circular(11),
+                color: Colors.white.withOpacity(.10),
+              ),
+              child: const Icon(Icons.settings_outlined, color: Colors.white, size: 21),
+            ),
+          ),
         ]),
       )),
       Positioned(left: 20, right: 16, top: 88, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
-          InkWell(onTap: () => _showPhotoViewer(cover: false), borderRadius: BorderRadius.circular(50), child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(35))),
+          InkWell(onTap: () => _showPhotoViewer(cover: false), borderRadius: BorderRadius.circular(50), child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(36))),
           Positioned(bottom: -7, child: Transform.rotate(angle: .785, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF25C8E8), border: Border.all(color: gold, width: 1.5), borderRadius: BorderRadius.circular(2)))))
         ]),
         const SizedBox(height: 13),
@@ -811,37 +848,80 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(backgroundColor: const Color(0xFFF7F7F9), body: Stack(children: [
-      CustomScrollView( slivers: [
-        SliverToBoxAdapter(child: _cover()),
-        SliverToBoxAdapter(child: Container(
-          margin: const EdgeInsets.only(top: -35),
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-          child: Column(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(12, 20, 12, 14), child: Row(children: [
-              _stat(_format(followers), 'Followers', icon: Icons.people_alt_outlined, onTap: () => _sheet('Followers', followers.toString() + ' followers')),
-              _stat(_format(following), 'Following', icon: Icons.person_add_alt_1_outlined, onTap: () => _sheet('Following', following.toString() + ' following')),
-              _stat('—', 'Rank', icon: Icons.emoji_events_outlined, rank: true, onTap: () => _sheet('Rank', 'Ranking data is not available yet.')),
-              _stat(_format(gifts), 'Gifts', icon: Icons.card_giftcard, onTap: () => _sheet('Gifts', gifts.toString() + ' gift value received')),
-            ])),
-            InkWell(onTap: _applicationsSheet, child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFD6E0), child: Icon(Icons.person, size: 10, color: coral)),
-              const SizedBox(width: 6), const Text('1 application', style: TextStyle(color: muted, fontSize: 10)),
-            ]))),
-            _familyCard(),
-            _shortcutGrid(),
-            const SizedBox(height: 4),
-          ]),
-        )),
-        SliverPersistentHeader(pinned: true, delegate: _TabDelegate(_tabs())),
-        SliverToBoxAdapter(child: _tabContent()),
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F7F9),
+      body: Stack(children: [
+        SingleChildScrollView(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Column(children: [
+                const SizedBox(height: 345),
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 0),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 45),
+                    child: Column(children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                        child: Row(children: [
+                          _stat(_format(followers), 'Followers', icon: Icons.people_alt_outlined,
+                            onTap: () => _sheet('Followers', followers.toString() + ' followers')),
+                          _stat(_format(following), 'Following', icon: Icons.person_add_alt_1_outlined,
+                            onTap: () => _sheet('Following', following.toString() + ' following')),
+                          _stat('—', 'Rank', icon: Icons.emoji_events_outlined, rank: true,
+                            onTap: () => _sheet('Rank Leaderboard', 'Ranking data is not available yet.')),
+                          _stat(_format(gifts), 'Gifts', icon: Icons.card_giftcard,
+                            onTap: () => _sheet('Gifts Received', gifts.toString() + ' gift value received')),
+                        ]),
+                      ),
+                      InkWell(
+                        onTap: _applicationsSheet,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.grey.shade300),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFD6E0),
+                              child: Icon(Icons.person, size: 10, color: coral)),
+                            const SizedBox(width: 6),
+                            const Text('1 application', style: TextStyle(color: muted, fontSize: 10)),
+                          ]),
+                        ),
+                      ),
+                      _familyCard(),
+                      _shortcutGrid(),
+                      const SizedBox(height: 4),
+                      _tabs(),
+                      _tabContent(),
+                    ]),
+                  ),
+                ),
+              ]),
+              Positioned(left: 0, right: 0, top: 0, child: _cover()),
+            ],
+          ),
+        ),
+        _miniPlayer(),
+        Positioned(
+          right: 17, bottom: 22,
+          child: FloatingActionButton(
+            heroTag: 'profileCreatePost',
+            backgroundColor: coral,
+            elevation: 5,
+            onPressed: _createMoment,
+            child: const Icon(Icons.add, color: Colors.white, size: 29),
+          ),
+        ),
       ]),
-      _miniPlayer(),
-      Positioned(right: 17, bottom: 22, child: FloatingActionButton(
-        heroTag: 'profileCreatePost', backgroundColor: coral, elevation: 5, onPressed: _createMoment,
-        child: const Icon(Icons.add, color: Colors.white, size: 29),
-      )),
-    ]));
+    );
   }
 
   String _format(int n) {
