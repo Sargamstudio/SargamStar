@@ -1,16 +1,11 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'audio_file_access.dart';
+import 'audio_recording_exception.dart';
+export 'audio_recording_exception.dart';
 
 export 'audio_recording_service_stub.dart'
     if (dart.library.io) 'audio_recording_service_io.dart'
     if (dart.library.html) 'audio_recording_service_web.dart';
-
-class AudioRecordingException implements Exception {
-  const AudioRecordingException(this.message);
-  final String message;
-  @override
-  String toString() => message;
-}
 
 class LocalRecordingDrafts {
   static const _key = 'sargam_star_recording_drafts';
