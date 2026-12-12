@@ -1,0 +1,86 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class PartyService {
+  final SupabaseClient _client = Supabase.instance.client;
+  String get _uid {
+    final id = _client.auth.currentUser?.id;
+    if (id == null) throw StateError('Please sign in again.');
+    return id;
+  }
+
+  static int capacityForLevel(int level) {
+    if (level <= 1) return 26;
+    if (level == 2) return 40;
+    if (level == 3) return 80;
+    return 100;
+  }
+
+  Future<List<Map<String, dynamic>>> loadOpenRooms() async {
+    final rooms = await _client.from('party_rooms').select()
+        .eq('status', 'open').order('created_at', ascending: false);
+    if (rooms.isEmpty) return <Map<String, dynamic>>[];
+    final ids = rooms.map((r) => r['id'] as String).toList();
+    final members = await _client.from('party_room_members').select('room_id').inFilter('room_id', ids);
+    final counts = <String, int>{};
+    for (final member in members) {
+      final id = member['room_id'] as String;
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return rooms.map((r) => <String, dynamic>{...r, 'online_count': counts[r['id']] ?? 0}).toList();
+  }
+
+  Future<Map<String, dynamic>> createRoom(String name, {int roomLevel = 1, bool followersOnly = false}) async {
+    final clean = name.trim();
+    if (clean.isEmpty || clean.length > 32) throw const FormatException('Room name must be 1–32 characters.');
+    final capacity = capacityForLevel(roomLevel);
+    final row = await _client.from('party_rooms').insert({
+      'host_id': _uid,
+      'room_name': clean,
+      'room_level': roomLevel,
+      'max_members': capacity,
+      'join_policy': followersOnly ? 'following' : 'anyone',
+    }).select().single();
+    await _client.from('party_room_members').insert({
+      'room_id': row['id'],
+      'user_id': _uid,
+      'member_role': 'host',
+    });
+    return Map<String, dynamic>.from(row);
+  }
+
+  Future<void> joinRoom(String roomId) async {
+    await _client.from('party_room_members').upsert({
+      'room_id': roomId,
+      'user_id': _uid,
+      'member_role': 'singer',
+    }, onConflict: 'room_id,user_id', ignoreDuplicates: true);
+  }
+
+  Future<void> leaveRoom(String roomId) async {
+    await _client.from('party_room_members').delete()
+        .eq('room_id', roomId).eq('user_id', _uid);
+  }
+
+  Future<List<Map<String, dynamic>>> loadMessages(String roomId) async {
+    final rows = await _client.from('party_room_messages').select()
+        .eq('room_id', roomId).order('created_at', ascending: true).limit(100);
+    return rows.map((r) => Map<String, dynamic>.from(r)).toList();
+  }
+
+  Stream<List<Map<String, dynamic>>> watchMessages(String roomId) {
+    return _client.from('party_room_messages').stream(primaryKey: ['id'])
+        .eq('room_id', roomId).order('created_at')
+        .map((rows) => rows.map((r) => Map<String, dynamic>.from(r)).toList());
+  }
+
+  Future<void> sendMessage(String roomId, String authorName, String body) async {
+    final clean = body.trim();
+    if (clean.isEmpty || clean.length > 500) throw const FormatException('Message must be 1–500 characters.');
+    await _client.from('party_room_messages').insert({
+      'room_id': roomId,
+      'user_id': _uid,
+      'author_name': authorName.trim().isEmpty ? 'Singer' : authorName.trim(),
+      'body': clean,
+    });
+  }
+}
