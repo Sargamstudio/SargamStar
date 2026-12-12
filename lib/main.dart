@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:livekit_client/livekit_client.dart';
 import 'auth_screen.dart';
 import 'recording_screen.dart';
 import 'party_room_screen.dart';
@@ -33,6 +34,7 @@ const String sargamSupabasePublishableKey = 'sb_publishable_92XC9o4aIegYM0prpgI8
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await LiveKitClient.initialize();
   await Supabase.initialize(
     url: sargamSupabaseUrl,
     publishableKey: sargamSupabasePublishableKey,
