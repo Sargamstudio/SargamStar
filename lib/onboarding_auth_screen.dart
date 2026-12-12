@@ -529,6 +529,7 @@ class _EmailSheetState extends State<_EmailSheet> {
   final name = TextEditingController(), email = TextEditingController(),
       password = TextEditingController(), otp = TextEditingController();
   bool signup = false, busy = false, hide = true, verificationPending = false;
+  String? pendingSid;
   String? message;
   @override
   void dispose() {
@@ -556,11 +557,11 @@ class _EmailSheetState extends State<_EmailSheet> {
           phoneLink: true, emailLink: true, facebook: UserSession.instance.facebookConnected);
         if (mounted) Navigator.pop(context);
       } else if (signup && !verificationPending) {
-        final sid = generate16DigitSid();
+        pendingSid ??= generate16DigitSid();
         await auth.signInWithOtp(
           email: email.text.trim(),
           shouldCreateUser: true,
-          data: {'display_name': name.text.trim(), 'sid': sid, 'level': 1},
+          data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
         );
         setState(() {
           verificationPending = true;
@@ -576,11 +577,18 @@ class _EmailSheetState extends State<_EmailSheet> {
           email: email.text.trim(),
           token: otp.text.trim(),
         );
-        if (result.user != null) {
-          await auth.updateUser(UserAttributes(password: password.text));
-          await UserSession.instance.loadFromSupabaseUser(result.user!);
-          if (mounted) Navigator.pop(context);
+        final verifiedUser = result.user;
+        if (verifiedUser == null) {
+          throw const AuthException('Email verification did not return an account. Please request a new code.');
         }
+        await auth.updateUser(UserAttributes(password: password.text, data: {
+          'display_name': name.text.trim(),
+          if (pendingSid != null) 'sid': pendingSid,
+          'level': 1,
+        }));
+        final refreshedUser = auth.currentUser ?? verifiedUser;
+        await UserSession.instance.loadFromSupabaseUser(refreshedUser);
+        if (mounted) Navigator.pop(context);
       } else {
         await auth.signInWithPassword(email: email.text.trim(), password: password.text);
         final user = auth.currentUser;
@@ -598,8 +606,11 @@ class _EmailSheetState extends State<_EmailSheet> {
     if (busy) return;
     setState(() { busy = true; message = null; });
     try {
+      pendingSid ??= generate16DigitSid();
       await Supabase.instance.client.auth.signInWithOtp(
-        email: email.text.trim(), shouldCreateUser: true,
+        email: email.text.trim(),
+        shouldCreateUser: true,
+        data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
       );
       if (mounted) setState(() => message = 'A new verification email has been requested.');
     } catch (e) {
