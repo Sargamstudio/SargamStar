@@ -1,0 +1,522 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+
+/// Recording interface. Microphone capture, backing-track audio and camera
+/// recording need native media services; the controls here are UI scaffolding.
+class KaraokeRecordingScreen extends StatefulWidget {
+  const KaraokeRecordingScreen({
+    super.key,
+    required this.songName,
+    this.artistName = 'SargamStar Artist',
+    this.isDuet = false,
+  });
+
+  final String songName;
+  final String artistName;
+  final bool isDuet;
+
+  @override
+  State<KaraokeRecordingScreen> createState() => _KaraokeRecordingScreenState();
+}
+
+class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
+  static const Color bg = Color(0xFF101018);
+  static const Color panel = Color(0xFF1B1B27);
+  static const Color muted = Color(0xFF9A9AAC);
+
+  final ScrollController _lyricsScroll = ScrollController();
+  Timer? _timer;
+  double _mic = .85, _music = .55, _score = 82;
+  int _seconds = 0;
+  bool _camera = false, _paused = false, _hook = true, _finished = false;
+
+  final List<_LyricLine> _lyrics = const [
+    _LyricLine('दिल की राहों में', _Part.a),
+    _LyricLine('तेरा ही नाम है', _Part.b),
+    _LyricLine('हम दोनों का ये', _Part.together),
+    _LyricLine('एक नया अरमान है', _Part.together),
+    _LyricLine('चाँदनी रातों में', _Part.a),
+    _LyricLine('सपनों की बातें हैं', _Part.b),
+    _LyricLine('साथ चलें हम यूँ', _Part.together),
+    _LyricLine('मंज़िलें पास हैं', _Part.together),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  String get _grade => _score >= 98 ? 'SSS' : _score >= 94 ? 'SS' : _score >= 88 ? 'S' : 'A';
+  String get _time => '\${(_seconds ~/ 60).toString().padLeft(2, '0')}:\${(_seconds % 60).toString().padLeft(2, '0')}';
+  Color get _gradeColor => _grade == 'SSS'
+      ? const Color(0xFFFFD45C)
+      : _grade == 'SS'
+          ? const Color(0xFFFF8B67)
+          : _grade == 'S'
+              ? const Color(0xFF72D8B5)
+              : const Color(0xFF73B7FF);
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _paused || _finished) return;
+      setState(() {
+        _seconds++;
+        _score = (78 + ((_seconds * 7) % 21)).toDouble();
+      });
+      if (_lyricsScroll.hasClients && _seconds % 4 == 0) {
+        final max = _lyricsScroll.position.maxScrollExtent;
+        if (max > 0) {
+          final next = (_seconds ~/ 4 * 42).toDouble();
+          _lyricsScroll.animateTo(next > max ? 0 : next,
+              duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
+        }
+      }
+    });
+  }
+
+  void _restart() {
+    setState(() {
+      _seconds = 0;
+      _score = 82;
+      _paused = false;
+      _finished = false;
+    });
+    if (_lyricsScroll.hasClients) _lyricsScroll.jumpTo(0);
+    _startTimer();
+  }
+
+  void _finish() {
+    if (_finished) return;
+    setState(() {
+      _finished = true;
+      _paused = true;
+    });
+    _timer?.cancel();
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => VoiceEditorScreen(
+        songName: widget.songName,
+        artistName: widget.artistName,
+        score: _score,
+        grade: _grade,
+        duration: _time,
+      ),
+    ));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lyricsScroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        titleSpacing: 4,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.songName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(widget.isDuet ? 'DUET RECORDING' : 'SOLO RECORDING',
+                style: const TextStyle(color: muted, fontSize: 9, letterSpacing: 1.2)),
+          ],
+        ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(color: const Color(0xFF30243A), borderRadius: BorderRadius.circular(20)),
+            child: const Center(child: Text('HOOK MODE',
+                style: TextStyle(color: Color(0xFFFF82B0), fontSize: 10, fontWeight: FontWeight.w900))),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            _scorePanel(),
+            Expanded(child: _lyricsPanel()),
+            _volumePanel(),
+            _controls(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _scorePanel() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: .06))),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 62, height: 62,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox(width: 58, height: 58,
+                child: CircularProgressIndicator(value: _score / 100, strokeWidth: 5,
+                    backgroundColor: Colors.white12, valueColor: AlwaysStoppedAnimation<Color>(_gradeColor))),
+              Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(_score.toInt().toString(), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                const Text('SCORE', style: TextStyle(color: muted, fontSize: 7)),
+              ]),
+            ]),
+          ),
+          const SizedBox(width: 13),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('LIVE VOCAL GRADE', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(_grade, style: TextStyle(color: _gradeColor, fontSize: 27, height: 1, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Row(children: ['A', 'S', 'SS', 'SSS'].map((g) {
+              final active = g == _grade;
+              return Expanded(child: Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  color: active ? _gradeColor.withValues(alpha: .2) : Colors.white.withValues(alpha: .05),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: active ? _gradeColor : Colors.transparent),
+                ),
+                child: Text(g, textAlign: TextAlign.center,
+                    style: TextStyle(color: active ? _gradeColor : muted, fontSize: 9, fontWeight: FontWeight.w900)),
+              ));
+            }).toList()),
+          ])),
+          const SizedBox(width: 8),
+          Column(children: [
+            const Icon(Icons.fiber_manual_record, color: Color(0xFFFF526F), size: 9),
+            const SizedBox(height: 3),
+            Text(_time, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _lyricsPanel() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
+      child: Column(children: [
+        Row(children: [
+          const Text('LYRICS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          const Spacer(),
+          _legend(const Color(0xFF58B7FF), 'Part A'),
+          const SizedBox(width: 8),
+          _legend(const Color(0xFFFF75B5), 'Part B'),
+          const SizedBox(width: 8),
+          _legend(const Color(0xFFFFD45C), 'Together'),
+        ]),
+        const SizedBox(height: 10),
+        Expanded(child: ShaderMask(
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+            stops: [0, .12, .88, 1],
+          ).createShader(rect),
+          blendMode: BlendMode.dstIn,
+          child: ListView.builder(
+            controller: _lyricsScroll,
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            itemCount: _lyrics.length,
+            itemBuilder: (_, index) {
+              final line = _lyrics[index];
+              final color = line.part == _Part.a ? const Color(0xFF58B7FF)
+                  : line.part == _Part.b ? const Color(0xFFFF75B5) : const Color(0xFFFFD45C);
+              return Padding(padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Text(line.text, textAlign: TextAlign.center,
+                    style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w800)));
+            },
+          ),
+        )),
+        const Text('Lyrics preview • sample lines', style: TextStyle(color: muted, fontSize: 9)),
+      ]),
+    );
+  }
+
+  Widget _legend(Color color, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+    const SizedBox(width: 4),
+    Text(label, style: const TextStyle(color: muted, fontSize: 8)),
+  ]);
+
+  Widget _volumePanel() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15)),
+      child: Column(children: [
+        _volumeSlider(Icons.mic_rounded, 'Mic volume', _mic, (v) => setState(() => _mic = v)),
+        _volumeSlider(Icons.music_note_rounded, 'Music volume', _music, (v) => setState(() => _music = v)),
+      ]),
+    );
+  }
+
+  Widget _volumeSlider(IconData icon, String label, double value, ValueChanged<double> changed) {
+    return Row(children: [
+      Icon(icon, color: muted, size: 17),
+      const SizedBox(width: 8),
+      SizedBox(width: 76, child: Text(label, style: const TextStyle(color: muted, fontSize: 10))),
+      Expanded(child: SliderTheme(
+        data: SliderTheme.of(context).copyWith(activeTrackColor: const Color(0xFFFF6C9D),
+            inactiveTrackColor: Colors.white12, thumbColor: Colors.white, trackHeight: 3,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6)),
+        child: Slider(value: value, onChanged: changed),
+      )),
+      SizedBox(width: 30, child: Text('\${(value * 100).round()}%', textAlign: TextAlign.end,
+          style: const TextStyle(color: Colors.white, fontSize: 9))),
+    ]);
+  }
+
+  Widget _controls() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: const BoxDecoration(color: Color(0xFF171721), border: Border(top: BorderSide(color: Colors.white10))),
+      child: SafeArea(top: false, child: Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          _action(_camera ? Icons.videocam : Icons.videocam_off, _camera ? 'Camera On' : 'Camera Off',
+              () => setState(() => _camera = !_camera), active: _camera),
+          _action(Icons.short_text_rounded, _hook ? 'Hook: On' : 'Full song',
+              () => setState(() => _hook = !_hook), active: _hook),
+          _action(Icons.restart_alt_rounded, 'Restart', _restart),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(
+            onPressed: () => setState(() => _paused = !_paused),
+            icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
+            label: Text(_paused ? 'Play' : 'Pause'),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24), padding: const EdgeInsets.symmetric(vertical: 13)),
+          )),
+          const SizedBox(width: 10),
+          Expanded(flex: 2, child: ElevatedButton.icon(
+            onPressed: _finish,
+            icon: const Icon(Icons.check_circle_outline_rounded),
+            label: const Text('Finish'),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
+          )),
+        ]),
+      ])),
+    );
+  }
+
+  Widget _action(IconData icon, String label, VoidCallback tap, {bool active = false}) {
+    final color = active ? const Color(0xFFFF77A5) : muted;
+    return InkWell(onTap: tap, borderRadius: BorderRadius.circular(12),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        child: Column(children: [
+          Icon(icon, color: color, size: 21),
+          const SizedBox(height: 3),
+          Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    );
+  }
+}
+
+enum _Part { a, b, together }
+
+class _LyricLine {
+  const _LyricLine(this.text, this.part);
+  final String text;
+  final _Part part;
+}
+
+/// Finish opens this editor. Effect and slider selections are interactive UI;
+/// rendering/exporting the processed recording is added with the audio engine.
+class VoiceEditorScreen extends StatefulWidget {
+  const VoiceEditorScreen({
+    super.key,
+    required this.songName,
+    required this.artistName,
+    required this.score,
+    required this.grade,
+    required this.duration,
+  });
+
+  final String songName;
+  final String artistName;
+  final double score;
+  final String grade;
+  final String duration;
+
+  @override
+  State<VoiceEditorScreen> createState() => _VoiceEditorScreenState();
+}
+
+class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
+  static const Color bg = Color(0xFF101018);
+  static const Color panel = Color(0xFF1B1B27);
+  static const Color muted = Color(0xFF9A9AAC);
+  static const List<String> effects = ['None', 'Studio', 'Distant', 'Warm', 'Vinyl', 'Party', 'Supernatural'];
+
+  String _effect = 'Studio';
+  double _reverb = .35;
+  double _sync = 0;
+
+  Color get _gradeColor => widget.grade == 'SSS' ? const Color(0xFFFFD45C)
+      : widget.grade == 'SS' ? const Color(0xFFFF8B67)
+      : widget.grade == 'S' ? const Color(0xFF72D8B5) : const Color(0xFF73B7FF);
+
+  void _result(String action) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('$action selected. Actual audio saving and posting need the audio-storage service.'),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(backgroundColor: bg, foregroundColor: Colors.white, elevation: 0,
+          title: const Text('Voice Editor', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+      body: SafeArea(child: Column(children: [
+        Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 20), children: [
+          _scoreCard(),
+          const SizedBox(height: 16),
+          _effectsPanel(),
+          const SizedBox(height: 16),
+          _adjustmentPanel(),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              const Icon(Icons.music_note_rounded, color: Color(0xFFFF79A7)),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(widget.songName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                Text('\${widget.artistName} • \${widget.duration}', style: const TextStyle(color: muted, fontSize: 10)),
+              ])),
+              const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF79A7), size: 25),
+            ]),
+          ),
+        ])),
+        _publishButtons(),
+      ])),
+    );
+  }
+
+  Widget _scoreCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF38213E), Color(0xFF20243B)],
+            begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _gradeColor.withValues(alpha: .35)),
+      ),
+      child: Column(children: [
+        const Text('YOUR VOCAL PERFORMANCE', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        Text(widget.grade, style: TextStyle(color: _gradeColor, fontSize: 48, height: 1, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        Text('\${widget.score.toInt()} / 100', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 12),
+        ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(
+          value: widget.score / 100, minHeight: 7, backgroundColor: Colors.white12,
+          valueColor: AlwaysStoppedAnimation<Color>(_gradeColor))),
+        const SizedBox(height: 9),
+        Text('Recording duration  \${widget.duration}', style: const TextStyle(color: Colors.white70, fontSize: 10)),
+      ]),
+    );
+  }
+
+  Widget _effectsPanel() {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('VOICE EFFECTS', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 13),
+        Wrap(spacing: 8, runSpacing: 9, children: effects.map((name) {
+          final selected = _effect == name;
+          return ChoiceChip(
+            label: Text(name),
+            selected: selected,
+            onSelected: (_) => setState(() => _effect = name),
+            selectedColor: const Color(0xFFFF5C91),
+            backgroundColor: const Color(0xFF292938),
+            labelStyle: TextStyle(color: selected ? Colors.white : muted, fontSize: 11, fontWeight: FontWeight.w700),
+            side: BorderSide(color: selected ? const Color(0xFFFF5C91) : Colors.white10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          );
+        }).toList()),
+      ]),
+    );
+  }
+
+  Widget _adjustmentPanel() {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('FINE TUNE', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 12),
+        Row(children: [
+          const Icon(Icons.waves_rounded, color: muted, size: 18),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Reverb / Echo', style: TextStyle(color: Colors.white, fontSize: 11))),
+          Text('\${(_reverb * 100).round()}%', style: const TextStyle(color: muted, fontSize: 10)),
+        ]),
+        Slider(value: _reverb, onChanged: (v) => setState(() => _reverb = v),
+            activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
+        const SizedBox(height: 5),
+        Row(children: [
+          const Icon(Icons.sync_rounded, color: muted, size: 18),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Vocal Sync', style: TextStyle(color: Colors.white, fontSize: 11))),
+          Text('\${_sync >= 0 ? '+' : ''}\${_sync.round()} ms', style: const TextStyle(color: muted, fontSize: 10)),
+        ]),
+        Slider(value: _sync, min: -500, max: 500, divisions: 100,
+            onChanged: (v) => setState(() => _sync = v),
+            activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
+        const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text('-500 ms', style: TextStyle(color: muted, fontSize: 9)),
+          Text('0', style: TextStyle(color: muted, fontSize: 9)),
+          Text('+500 ms', style: TextStyle(color: muted, fontSize: 9)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _publishButtons() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: const BoxDecoration(color: Color(0xFF171721), border: Border(top: BorderSide(color: Colors.white10))),
+      child: SafeArea(top: false, child: Row(children: [
+        Expanded(child: OutlinedButton.icon(
+          onPressed: () => _result('Save Draft'),
+          icon: const Icon(Icons.save_outlined),
+          label: const Text('Save Draft'),
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30),
+              padding: const EdgeInsets.symmetric(vertical: 14)),
+        )),
+        const SizedBox(width: 12),
+        Expanded(child: ElevatedButton.icon(
+          onPressed: () => _result('Post'),
+          icon: const Icon(Icons.publish_rounded),
+          label: const Text('Post'),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
+        )),
+      ])),
+    );
+  }
+}
