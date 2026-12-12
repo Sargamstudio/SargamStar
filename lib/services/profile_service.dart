@@ -1,0 +1,65 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Reads and writes the signed-in singer's public profile.
+class ProfileService {
+  final SupabaseClient _client = Supabase.instance.client;
+
+  Future<String?> loadDisplayName() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+
+    final profile = await _client
+        .from('profiles')
+        .select('display_name')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    final displayName = profile?['display_name'] as String?;
+    if (displayName != null && displayName.trim().isNotEmpty) {
+      return displayName.trim();
+    }
+
+    final singerProfile = await _client
+        .from('singer_profiles')
+        .select('display_name')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+    final singerName = singerProfile?['display_name'] as String?;
+    return singerName?.trim().isNotEmpty == true ? singerName!.trim() : null;
+  }
+
+  Future<void> saveDisplayName(String displayName) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw const AuthException('Please sign in again.');
+
+    final cleanName = displayName.trim();
+    if (cleanName.length < 2 || cleanName.length > 60) {
+      throw const FormatException('Name must be between 2 and 60 characters.');
+    }
+
+    final existing = await _client
+        .from('profiles')
+        .select('username')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    final existingUsername = existing?['username'] as String?;
+    final base = cleanName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final username = existingUsername?.trim().isNotEmpty == true
+        ? existingUsername!.trim()
+        : '${base.isEmpty ? 'singer' : base}_${user.id.substring(0, 6)}';
+
+    await _client.from('profiles').upsert({
+      'id': user.id,
+      'display_name': cleanName,
+      'username': username,
+    }, onConflict: 'id');
+
+    await _client.from('singer_profiles').upsert({
+      'user_id': user.id,
+      'display_name': cleanName,
+      'username': username,
+    }, onConflict: 'user_id');
+  }
+}
