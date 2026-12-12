@@ -110,4 +110,27 @@ class PartyService {
       'body': clean,
     });
   }
+
+  Future<List<Map<String, dynamic>>> loadRoomMembers(String roomId) async {
+    final rows = await _client.from('party_room_members')
+        .select('user_id,member_role,joined_at')
+        .eq('room_id', roomId).order('joined_at');
+    return rows.map((r) => Map<String, dynamic>.from(r)).toList();
+  }
+
+  Future<Map<String, dynamic>> sendVirtualGift(
+      String roomId, String recipientId, String giftCode) async {
+    final response = await _client.functions.invoke('send-virtual-gift', body: {
+      'room_id': roomId,
+      'recipient_id': recipientId,
+      'gift_code': giftCode,
+    });
+    if (response.status != 200) {
+      final data = response.data;
+      throw StateError(data is Map
+          ? (data['error']?.toString() ?? 'Gift could not be sent.')
+          : 'Gift could not be sent.');
+    }
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 }
