@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';\nimport 'package:just_audio/just_audio.dart';
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/moment_service.dart';
 
@@ -18,7 +19,9 @@ class _MomentScreenState extends State<MomentScreen> {
   final Set<String> _liked = {};
   final Set<String> _following = {};
   final Set<String> _playing = {};
-  final MomentService _service = MomentService();\n  final AudioPlayer _momentPlayer = AudioPlayer();\n  String? _activePostId;
+  final MomentService _service = MomentService();
+  final AudioPlayer _momentPlayer = AudioPlayer();
+  String? _activePostId;
   final List<_MomentPost> _posts = [];
   bool _loading = true;
   String _myName = 'Singer';
@@ -30,7 +33,26 @@ class _MomentScreenState extends State<MomentScreen> {
     _loadPosts();
   }
 
-  Future<void> _togglePostPlayback(_MomentPost post) async {\n    if (post.audioUrl == null || post.audioUrl!.isEmpty) { _notice('This Moment has no audio attached.'); return; }\n    try {\n      if (_activePostId == post.id && _momentPlayer.playing) {\n        await _momentPlayer.pause();\n        if (mounted) setState(() => _activePostId = null);\n        return;\n      }\n      await _momentPlayer.stop();\n      await _momentPlayer.setUrl(post.audioUrl!);\n      if (mounted) setState(() => _activePostId = post.id);\n      await _momentPlayer.play();\n      if (mounted) setState(() => _activePostId = null);\n    } catch (e) { if (mounted) { setState(() => _activePostId = null); _notice('Moment audio could not play: $e'); } }\n  }\n\n  @override\n  void dispose() { _momentPlayer.dispose(); super.dispose(); }\n\n  Future<void> _loadPosts() async {
+  Future<void> _togglePostPlayback(_MomentPost post) async {
+    if (post.audioUrl == null || post.audioUrl!.isEmpty) { _notice('This Moment has no audio attached.'); return; }
+    try {
+      if (_activePostId == post.id && _momentPlayer.playing) {
+        await _momentPlayer.pause();
+        if (mounted) setState(() => _activePostId = null);
+        return;
+      }
+      await _momentPlayer.stop();
+      await _momentPlayer.setUrl(post.audioUrl!);
+      if (mounted) setState(() => _activePostId = post.id);
+      await _momentPlayer.play();
+      if (mounted) setState(() => _activePostId = null);
+    } catch (e) { if (mounted) { setState(() => _activePostId = null); _notice('Moment audio could not play: $e'); } }
+  }
+
+  @override
+  void dispose() { _momentPlayer.dispose(); super.dispose(); }
+
+  Future<void> _loadPosts() async {
     try {
       final rows = await _service.loadPosts();
       final followingIds = await _service.loadFollowingIds();
@@ -188,7 +210,8 @@ class _MomentPost {
     return _MomentPost(id: row['id'] as String, authorId: row['user_id'] as String, name: name, handle: '@singer', song: 'Sargam Moment', artist: 'SargamStar', grade: 'NEW', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '', audioUrl: row['audio_url'] as String?);
   }
   final String id, authorId;
-  final String name, handle, song, artist, grade, avatar, caption;\n  final String? audioUrl;
+  final String name, handle, song, artist, grade, avatar, caption;
+  final String? audioUrl;
   final int level, wealth, likes, comments;
   final Color color;
 }
