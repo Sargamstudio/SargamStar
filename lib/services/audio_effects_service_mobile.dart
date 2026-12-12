@@ -1,4 +1,5 @@
-import 'dart:io';\nimport 'dart:typed_data';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_audio_fx/flutter_audio_fx.dart';
 import 'package:path_provider/path_provider.dart';
 
