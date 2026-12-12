@@ -48,11 +48,8 @@ class PartyService {
   }
 
   Future<void> joinRoom(String roomId) async {
-    await _client.from('party_room_members').upsert({
-      'room_id': roomId,
-      'user_id': _uid,
-      'member_role': 'singer',
-    }, onConflict: 'room_id,user_id', ignoreDuplicates: true);
+    // The server checks the room's persistent 10-minute kick ban before admitting a member.
+    await _client.rpc('join_party_room', params: {'p_room_id': roomId});
     final room = await _client.from('party_rooms').select('host_id')
         .eq('id', roomId).single();
     if (room['host_id'] == _uid) {
