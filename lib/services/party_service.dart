@@ -62,7 +62,7 @@ class PartyService {
         'display_name': name, 'muted': false,
       }, onConflict: 'room_id,seat_number', ignoreDuplicates: true);
     }
-    await _client.rpc('cleanup_stale_party_presence', params: {'p_room_id': roomId});
+    await _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId});
     await touchRoomPresence(roomId);
   }
 
