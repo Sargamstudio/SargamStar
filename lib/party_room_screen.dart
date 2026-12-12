@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
@@ -226,11 +227,9 @@ class LivePartyRoomScreen extends StatefulWidget {
 class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   late final List<_PartySeat?> _seats;
   final TextEditingController _chatController = TextEditingController();
-  final List<_ChatLine> _messages = [
-    _ChatLine('System', 'Welcome to the party room! Be kind and enjoy.', true),
-    _ChatLine('Riya', 'Hello everyone ❤️', false),
-    _ChatLine('Aarav', 'Aaj kaun sa gaana sunaye?', false),
-  ];
+  final PartyService _partyService = PartyService();
+  final List<_ChatLine> _messages = [];
+  StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
   final List<String> _songQueue = ['Kesariya — Arijit Singh', 'Heeriye — Jasleen Royal'];
   bool _micOn = false;
   bool _roomLocked = false;
@@ -251,12 +250,36 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _seats[0] = _PartySeat(name: widget.room.host, host: true, muted: false);
     _seats[2] = const _PartySeat(name: 'Riya', host: false, muted: false);
     _seats[4] = const _PartySeat(name: 'Aarav', host: false, muted: true);
+    _connectRoom();
+  }
+
+  Future<void> _connectRoom() async {
+    try {
+      await _partyService.joinRoom(widget.room.dbId);
+      final initial = await _partyService.loadMessages(widget.room.dbId);
+      if (mounted) setState(() {
+        _messages.clear();
+        _messages.addAll(initial.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
+      });
+      _messageSubscription = _partyService.watchMessages(widget.room.dbId).listen((rows) {
+        if (!mounted) return;
+        setState(() {
+          _messages.clear();
+          _messages.addAll(rows.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
+        });
+      }, onError: (Object error) { if (mounted) _info('Live chat update failed: ' + error.toString()); });
+    } catch (e) { if (mounted) _info('Could not join party room: ' + e.toString()); }
   }
 
   @override
-  void dispose() { _chatController.dispose(); super.dispose(); }
+  void dispose() {
+    _messageSubscription?.cancel();
+    _partyService.leaveRoom(widget.room.dbId);
+    _chatController.dispose();
+    super.dispose();
+  }
 
-  int get _onlineCount => widget.room.online + (_seats.where((s) => s != null).length - 3).clamp(0, 5).toInt();
+  int get _onlineCount => widget.room.online;
   double get _levelProgress => (_roomExp % 1000) / 1000;
 
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
@@ -364,10 +387,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   void _addSystemMessage(String text) => setState(() => _messages.add(_ChatLine('System', text, true)));
 
-  void _sendChat() {
+  Future<void> _sendChat() async {
     final text = _chatController.text.trim();
     if (text.isEmpty) return;
-    setState(() { _messages.add(_ChatLine('You', text, false)); _chatController.clear(); });
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      final author = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+      await _partyService.sendMessage(widget.room.dbId, author, text);
+      _chatController.clear();
+    } catch (e) { _info('Message not sent: ' + e.toString()); }
   }
 
   void _showQueue() {
