@@ -5,8 +5,7 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
-    branches: [main]
+  # APK builds are intentionally manual; the app is still in active development.
   workflow_dispatch:
 
 permissions:
