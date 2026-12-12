@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'services/direct_message_service.dart';
 
@@ -156,13 +157,22 @@ class _DirectChatPageState extends State<_DirectChatPage> {
   final DirectMessageService _service = DirectMessageService();
   final TextEditingController _controller = TextEditingController();
   List<Map<String, dynamic>> _messages = [];
+  StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   bool _loading = true;
   bool _sending = false;
 
   @override
-  void initState() { super.initState(); _loadMessages(); }
+  void initState() {
+    super.initState();
+    _loadMessages();
+    _subscription = _service.watchMessages(widget.userId).listen((rows) {
+      if (mounted) setState(() { _messages = rows; _loading = false; });
+    }, onError: (Object error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Live chat update failed: ' + error.toString())));
+    });
+  }
   @override
-  void dispose() { _controller.dispose(); super.dispose(); }
+  void dispose() { _subscription?.cancel(); _controller.dispose(); super.dispose(); }
 
   Future<void> _loadMessages() async {
     try {
