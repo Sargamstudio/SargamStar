@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'auth_screen.dart';
+import 'onboarding_auth_screen.dart';
 import 'recording_screen.dart';
 import 'party_room_screen.dart';
 import 'moment_screen.dart';
@@ -67,7 +68,7 @@ class SargamStarApp extends StatelessWidget {
           centerTitle: false,
         ),
       ),
-      home: const AuthGate(),
+      home: const OnboardingFlowScreen(),
     );
   }
 }
@@ -81,6 +82,22 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 2;
+
+  @override
+  void initState() {
+    super.initState();
+    AppLanguage.language.addListener(_onLanguageChanged);
+  }
+
+  void _onLanguageChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    AppLanguage.language.removeListener(_onLanguageChanged);
+    super.dispose();
+  }
 
   // Build tabs only when first opened. This avoids initializing the
   // Moment feed, Party room, chat and Profile together at app startup.
@@ -138,14 +155,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             _NavItem(
               icon: Icons.auto_awesome_outlined,
               activeIcon: Icons.auto_awesome,
-              label: 'Moment',
+              label: AppLanguage.text('Moment', 'मोमेंट'),
               selected: _selectedIndex == 0,
               onTap: () => _selectTab(0),
             ),
             _NavItem(
               icon: Icons.groups_outlined,
               activeIcon: Icons.groups,
-              label: 'Party',
+              label: AppLanguage.text('Party', 'पार्टी'),
               selected: _selectedIndex == 1,
               onTap: () => _selectTab(1),
             ),
@@ -178,7 +195,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Sing',
+                      AppLanguage.text('Sing', 'गाएं'),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -194,14 +211,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             _NavItem(
               icon: Icons.chat_bubble_outline_rounded,
               activeIcon: Icons.chat_bubble_rounded,
-              label: 'Message',
+              label: AppLanguage.text('Message', 'संदेश'),
               selected: _selectedIndex == 3,
               onTap: () => _selectTab(3),
             ),
             _NavItem(
               icon: Icons.person_outline_rounded,
               activeIcon: Icons.person_rounded,
-              label: 'Me',
+              label: AppLanguage.text('Me', 'मैं'),
               selected: _selectedIndex == 4,
               onTap: () => _selectTab(4),
             ),
