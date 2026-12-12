@@ -107,4 +107,40 @@ class ProfileService {
     await _client.rpc('complete_daily_singer_task', params: {'p_task': task});
     return loadProgress();
   }
+
+  Future<Map<String, dynamic>?> loadProfileDetails() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    return _client.from('profiles')
+        .select('sid,display_name,bio,gender,age,avatar_url,cover_url')
+        .eq('id', user.id)
+        .maybeSingle();
+  }
+
+  Future<void> saveProfileDetails({
+    required String displayName,
+    required String bio,
+    required String gender,
+    required int? age,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    final cleanName = displayName.trim();
+    if (cleanName.length < 2 || cleanName.length > 60) {
+      throw const FormatException('Name must be between 2 and 60 characters.');
+    }
+    if (bio.length > 160) throw const FormatException('Bio is too long.');
+    if (age != null && (age < 13 || age > 100)) {
+      throw const FormatException('Age must be between 13 and 100.');
+    }
+    await _client.from('profiles').upsert({
+      'id': user.id,
+      'display_name': cleanName,
+      'bio': bio.trim(),
+      'gender': gender,
+      'age': age,
+    }, onConflict: 'id');
+    await saveDisplayName(cleanName);
+  }
+
 }
