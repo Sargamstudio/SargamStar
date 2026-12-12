@@ -248,13 +248,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
-  bool _stagePlaying = true;
   int _roomExp = 680;
   int _roomLevel = 12;
   int _selectedSeat = -1;
   int _stageIndex = 0;
 
-  static const List<String> _scores = ['A', 'A+', 'S', 'SS', 'SSS'];
   static const List<String> _lyrics = ['Rang jo lagyo re...', 'Tere sang yaara...', 'Tu jo mila toh...', 'Dil se re, dil se re...'];
 
   @override
@@ -756,18 +754,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       const SizedBox(height: 15),
       AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: Text(_lyrics[_stageIndex % _lyrics.length], key: ValueKey(_stageIndex % _lyrics.length), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 19, height: 1.35, fontWeight: FontWeight.w900))),
       const SizedBox(height: 13),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Text('VOICE SCORE', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)),
-        const SizedBox(width: 10),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(20)), child: Text(_scores[_stageIndex % _scores.length], style: const TextStyle(color: Color(0xFF4B2500), fontSize: 14, fontWeight: FontWeight.w900))),
-      ]),
+      const Text('VOICE SCORE • NOT CONNECTED', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)),
       const SizedBox(height: 8),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(onPressed: () => setState(() { _stagePlaying = !_stagePlaying; if (_stagePlaying) _stageIndex++; }), icon: Icon(_stagePlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, color: Colors.white, size: 31)),
-        Text(_stagePlaying ? 'Stage preview playing' : 'Stage preview paused', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+        IconButton(onPressed: () => setState(() => _stageIndex = (_stageIndex + 1) % _lyrics.length),
+          icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 31)),
+        const Text('Preview next sample lyric', style: TextStyle(color: Colors.white54, fontSize: 10)),
       ]),
       const SizedBox(height: 4),
-      const Text('Demo lyrics and grade display • real audio scoring is not connected', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
+      const Text('Sample lyrics only • no backing track or live pitch score is connected yet', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
     ]),
   );
 
