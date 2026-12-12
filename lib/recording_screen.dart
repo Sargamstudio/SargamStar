@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'services/audio_recording_service.dart';
 
-/// Recording interface. Microphone capture, backing-track audio and camera
-/// recording need native media services; the controls here are UI scaffolding.
+/// Records the user's real microphone audio locally. Backing-track streaming,
+/// camera capture and server publishing require track URLs/backend configuration.
 class KaraokeRecordingScreen extends StatefulWidget {
   const KaraokeRecordingScreen({
     super.key,
@@ -25,10 +28,13 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   static const Color muted = Color(0xFF9A9AAC);
 
   final ScrollController _lyricsScroll = ScrollController();
+  final AudioRecordingService _audio = AudioRecordingService();
   Timer? _timer;
-  double _mic = .85, _music = .55, _score = 82;
+  double _mic = .85, _music = .55, _score = 0;
   int _seconds = 0;
-  bool _camera = false, _paused = false, _hook = true, _finished = false;
+  String? _recordingPath;
+  String? _recordingError;
+  bool _camera = false, _paused = false, _hook = true, _finished = false, _recording = false;
 
   final List<_LyricLine> _lyrics = const [
     _LyricLine('दिल की राहों में', _Part.a),
@@ -44,10 +50,23 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   @override
   void initState() {
     super.initState();
-    _startTimer();
+    _beginRecording();
   }
 
-  String get _grade => _score >= 98 ? 'SSS' : _score >= 94 ? 'SS' : _score >= 88 ? 'S' : 'A';
+  Future<void> _beginRecording() async {
+    try {
+      final path = await _audio.start();
+      if (!mounted) return;
+      setState(() { _recordingPath = path; _recording = true; _recordingError = null; });
+      _startTimer();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _recordingError = error.toString(); _recording = false; });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_recordingError!)));
+    }
+  }
+
+  String get _grade => '—';
   String get _time => '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
   Color get _gradeColor => _grade == 'SSS'
       ? const Color(0xFFFFD45C)
@@ -63,7 +82,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       if (!mounted || _paused || _finished) return;
       setState(() {
         _seconds++;
-        _score = (78 + ((_seconds * 7) % 21)).toDouble();
       });
       if (_lyricsScroll.hasClients && _seconds % 4 == 0) {
         final max = _lyricsScroll.position.maxScrollExtent;
@@ -76,24 +94,49 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     });
   }
 
-  void _restart() {
-    setState(() {
-      _seconds = 0;
-      _score = 82;
-      _paused = false;
-      _finished = false;
-    });
-    if (_lyricsScroll.hasClients) _lyricsScroll.jumpTo(0);
-    _startTimer();
+  Future<void> _togglePause() async {
+    try {
+      if (!_recording) {
+        await _beginRecording();
+      } else if (_paused) {
+        await _audio.resume();
+        if (!mounted) return;
+        setState(() => _paused = false);
+      } else {
+        await _audio.pause();
+        if (!mounted) return;
+        setState(() => _paused = true);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Recording control failed: $error')));
+    }
   }
 
-  void _finish() {
-    if (_finished) return;
-    setState(() {
-      _finished = true;
-      _paused = true;
-    });
+  Future<void> _restart() async {
     _timer?.cancel();
+    try { if (_recording) await _audio.stop(); } catch (_) {}
+    if (!mounted) return;
+    setState(() { _seconds = 0; _score = 0; _paused = false; _finished = false; _recording = false; _recordingPath = null; });
+    if (_lyricsScroll.hasClients) _lyricsScroll.jumpTo(0);
+    await _beginRecording();
+  }
+
+  Future<void> _finish() async {
+    if (_finished) return;
+    _timer?.cancel();
+    String? path;
+    try { if (_recording) path = await _audio.stop(); } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not finish recording: $error')));
+      return;
+    }
+    if (!mounted) return;
+    if (path == null || !await File(path).exists()) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No audio was recorded. Please check microphone permission and try again.')));
+      return;
+    }
+    setState(() { _finished = true; _paused = true; _recording = false; _recordingPath = path; });
+    await _audio.dispose();
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => VoiceEditorScreen(
         songName: widget.songName,
@@ -101,6 +144,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         score: _score,
         grade: _grade,
         duration: _time,
+        recordingPath: path!,
       ),
     ));
   }
@@ -109,6 +153,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   void dispose() {
     _timer?.cancel();
     _lyricsScroll.dispose();
+    _audio.dispose();
     super.dispose();
   }
 
@@ -144,6 +189,8 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         top: false,
         child: Column(
           children: [
+            if (_recordingError != null)
+              Padding(padding: const EdgeInsets.all(12), child: Text(_recordingError!, style: const TextStyle(color: Colors.redAccent))),
             _scorePanel(),
             Expanded(child: _lyricsPanel()),
             _volumePanel(),
@@ -169,14 +216,14 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
                 child: CircularProgressIndicator(value: _score / 100, strokeWidth: 5,
                     backgroundColor: Colors.white12, valueColor: AlwaysStoppedAnimation<Color>(_gradeColor))),
               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(_score.toInt().toString(), style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                const Text('--', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
                 const Text('SCORE', style: TextStyle(color: muted, fontSize: 7)),
               ]),
             ]),
           ),
           const SizedBox(width: 13),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('LIVE VOCAL GRADE', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+            const Text('VOCAL GRADE (NOT ANALYZED)', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
             const SizedBox(height: 3),
             Text(_grade, style: TextStyle(color: _gradeColor, fontSize: 27, height: 1, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
@@ -297,9 +344,9 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: OutlinedButton.icon(
-            onPressed: () => setState(() => _paused = !_paused),
-            icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
-            label: Text(_paused ? 'Play' : 'Pause'),
+            onPressed: _togglePause,
+            icon: Icon(_paused || !_recording ? Icons.play_arrow : Icons.pause),
+            label: Text(_paused || !_recording ? 'Resume' : 'Pause'),
             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24), padding: const EdgeInsets.symmetric(vertical: 13)),
           )),
           const SizedBox(width: 10),
@@ -337,8 +384,8 @@ class _LyricLine {
   final _Part part;
 }
 
-/// Finish opens this editor. Effect and slider selections are interactive UI;
-/// rendering/exporting the processed recording is added with the audio engine.
+/// Local audio preview and draft saving are supported. Effects remain UI
+/// settings until a DSP processing engine and cloud publishing backend are added.
 class VoiceEditorScreen extends StatefulWidget {
   const VoiceEditorScreen({
     super.key,
@@ -347,6 +394,7 @@ class VoiceEditorScreen extends StatefulWidget {
     required this.score,
     required this.grade,
     required this.duration,
+    required this.recordingPath,
   });
 
   final String songName;
@@ -354,6 +402,7 @@ class VoiceEditorScreen extends StatefulWidget {
   final double score;
   final String grade;
   final String duration;
+  final String recordingPath;
 
   @override
   State<VoiceEditorScreen> createState() => _VoiceEditorScreenState();
@@ -365,20 +414,43 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   static const Color muted = Color(0xFF9A9AAC);
   static const List<String> effects = ['None', 'Studio', 'Distant', 'Warm', 'Vinyl', 'Party', 'Supernatural'];
 
-  String _effect = 'Studio';
+  String _effect = 'None';
   double _reverb = .35;
   double _sync = 0;
+  final AudioPlayer _previewPlayer = AudioPlayer();
+  bool _previewing = false;
+  bool _saving = false;
 
   Color get _gradeColor => widget.grade == 'SSS' ? const Color(0xFFFFD45C)
       : widget.grade == 'SS' ? const Color(0xFFFF8B67)
       : widget.grade == 'S' ? const Color(0xFF72D8B5) : const Color(0xFF73B7FF);
 
-  void _result(String action) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('$action selected. Actual audio saving and posting need the audio-storage service.'),
-      behavior: SnackBarBehavior.floating,
-    ));
+  Future<void> _togglePreview() async {
+    try {
+      if (_previewing) { await _previewPlayer.pause(); setState(() => _previewing = false); }
+      else { await _previewPlayer.setFilePath(recordingPath); await _previewPlayer.play(); if (mounted) setState(() => _previewing = false); }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Audio preview failed: $error')));
+    }
   }
+
+  Future<void> _saveDraft() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await LocalRecordingDrafts.save(path: recordingPath, songName: widget.songName, artistName: widget.artistName, duration: widget.duration);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recording draft saved on this phone.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Draft save failed: $error')));
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Future<void> _postRecording() async {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your recording is saved locally. Online posting will work after the SargamStar account and storage backend are connected.')));
+  }
+
+  @override
+  void dispose() { _previewPlayer.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -404,7 +476,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
                 Text(widget.songName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                 Text('${widget.artistName} • ${widget.duration}', style: const TextStyle(color: muted, fontSize: 10)),
               ])),
-              const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF79A7), size: 25),
+              IconButton(onPressed: _togglePreview, icon: Icon(_previewing ? Icons.pause_circle_filled : Icons.play_circle_fill), color: const Color(0xFFFF79A7), iconSize: 30),
             ]),
           ),
         ])),
@@ -502,15 +574,15 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       decoration: const BoxDecoration(color: Color(0xFF171721), border: Border(top: BorderSide(color: Colors.white10))),
       child: SafeArea(top: false, child: Row(children: [
         Expanded(child: OutlinedButton.icon(
-          onPressed: () => _result('Save Draft'),
+          onPressed: _saving ? null : _saveDraft,
           icon: const Icon(Icons.save_outlined),
-          label: const Text('Save Draft'),
+          label: Text(_saving ? 'Saving…' : 'Save Draft'),
           style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30),
               padding: const EdgeInsets.symmetric(vertical: 14)),
         )),
         const SizedBox(width: 12),
         Expanded(child: ElevatedButton.icon(
-          onPressed: () => _result('Post'),
+          onPressed: _postRecording,
           icon: const Icon(Icons.publish_rounded),
           label: const Text('Post'),
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
