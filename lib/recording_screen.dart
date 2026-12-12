@@ -12,11 +12,13 @@ class KaraokeRecordingScreen extends StatefulWidget {
     required this.songName,
     this.artistName = 'SargamStar Artist',
     this.isDuet = false,
+    this.musicUrl,
   });
 
   final String songName;
   final String artistName;
   final bool isDuet;
+  final String? musicUrl;
 
   @override
   State<KaraokeRecordingScreen> createState() => _KaraokeRecordingScreenState();
@@ -29,8 +31,9 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
 
   final ScrollController _lyricsScroll = ScrollController();
   final AudioRecordingService _audio = AudioRecordingService();
+  final AudioPlayer _musicPlayer = AudioPlayer();
   Timer? _timer;
-  double _mic = .85, _music = .55, _score = 0;
+  double _music = .55, _score = 0;
   int _seconds = 0;
   String? _recordingPath;
   String? _recordingError;
@@ -51,6 +54,19 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   void initState() {
     super.initState();
     _beginRecording();
+    _startBackingTrack();
+  }
+
+  Future<void> _startBackingTrack() async {
+    final url = widget.musicUrl;
+    if (url == null || url.trim().isEmpty) return;
+    try {
+      await _musicPlayer.setUrl(url);
+      await _musicPlayer.setVolume(_music);
+      await _musicPlayer.play();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Backing track could not start: $error')));
+    }
   }
 
   Future<void> _beginRecording() async {
@@ -100,10 +116,12 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         await _beginRecording();
       } else if (_paused) {
         await _audio.resume();
+        await _musicPlayer.play();
         if (!mounted) return;
         setState(() => _paused = false);
       } else {
         await _audio.pause();
+        await _musicPlayer.pause();
         if (!mounted) return;
         setState(() => _paused = true);
       }
@@ -115,6 +133,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   Future<void> _restart() async {
     _timer?.cancel();
     try { if (_recording) await _audio.stop(); } catch (_) {}
+    try { await _musicPlayer.seek(Duration.zero); await _musicPlayer.play(); } catch (_) {}
     if (!mounted) return;
     setState(() { _seconds = 0; _score = 0; _paused = false; _finished = false; _recording = false; _recordingPath = null; });
     if (_lyricsScroll.hasClients) _lyricsScroll.jumpTo(0);
@@ -124,6 +143,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   Future<void> _finish() async {
     if (_finished) return;
     _timer?.cancel();
+    await _musicPlayer.stop();
     String? path;
     try { if (_recording) path = await _audio.stop(); } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not finish recording: $error')));
@@ -156,6 +176,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   void dispose() {
     _timer?.cancel();
     _lyricsScroll.dispose();
+    _musicPlayer.dispose();
     _audio.dispose();
     super.dispose();
   }
@@ -310,8 +331,15 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15)),
       child: Column(children: [
-        _volumeSlider(Icons.mic_rounded, 'Mic volume', _mic, (v) => setState(() => _mic = v)),
-        _volumeSlider(Icons.music_note_rounded, 'Music volume', _music, (v) => setState(() => _music = v)),
+        Row(children: [
+          const Icon(Icons.mic_rounded, color: muted, size: 17),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Microphone input is recorded at device level', style: TextStyle(color: muted, fontSize: 10))),
+        ]),
+        _volumeSlider(Icons.music_note_rounded, 'Music volume', _music, (v) {
+          setState(() => _music = v);
+          _musicPlayer.setVolume(v);
+        }),
       ]),
     );
   }
