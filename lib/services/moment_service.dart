@@ -37,6 +37,20 @@ class MomentService {
     }).toList();
   }
 
+  Future<Set<String>> loadFollowingIds() async {
+    final rows = await _client.from('singer_follows').select('following_id').eq('follower_id', _userId);
+    return rows.map((r) => r['following_id'] as String).toSet();
+  }
+
+  Future<void> toggleFollow(String targetUserId, bool currentlyFollowing) async {
+    if (targetUserId == _userId) return;
+    if (currentlyFollowing) {
+      await _client.from('singer_follows').delete().eq('follower_id', _userId).eq('following_id', targetUserId);
+    } else {
+      await _client.from('singer_follows').insert({'follower_id': _userId, 'following_id': targetUserId});
+    }
+  }
+
   Future<void> createPost(String caption, String authorName) async {
     final clean = caption.trim();
     if (clean.isEmpty || clean.length > 500) {
