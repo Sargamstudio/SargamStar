@@ -52,7 +52,7 @@ class PartyService {
     // Do not wait for stale-presence cleanup before showing the room.
     // The server-side join RPC has already created the membership atomically.
     _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId})
-        .catchError((_) => null);
+        .then((_) {}, onError: (_) {});
 
     // The room card already contains the authoritative host ID, so avoid an
     // extra round-trip just to discover whether this user owns the room.
