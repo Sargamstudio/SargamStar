@@ -176,9 +176,36 @@ class PartyService {
 
   Future<List<Map<String, dynamic>>> loadRoomMembers(String roomId) async {
     final rows = await _client.from('party_room_members')
-        .select('user_id,member_role,joined_at')
+        .select('user_id,member_role,is_muted,joined_at')
         .eq('room_id', roomId).order('joined_at');
     return rows.map((r) => Map<String, dynamic>.from(r)).toList();
+  }
+
+  Future<Map<String, dynamic>> loadPublicProfile(String userId) async {
+    final row = await _client.from('profiles')
+        .select('id,display_name,username,avatar_url,sid,gender,age')
+        .eq('id', userId).maybeSingle();
+    return row == null ? <String, dynamic>{'id': userId} : Map<String, dynamic>.from(row);
+  }
+
+  Future<void> followUser(String userId) async {
+    await _client.from('singer_follows').upsert({
+      'follower_id': _uid,
+      'following_id': userId,
+    }, onConflict: 'follower_id,following_id', ignoreDuplicates: true);
+  }
+
+  Future<void> unfollowUser(String userId) async {
+    await _client.from('singer_follows').delete()
+        .eq('follower_id', _uid).eq('following_id', userId);
+  }
+
+  Future<void> manageRoomMember(String roomId, String targetUserId, String action) async {
+    await _client.rpc('manage_party_room_member', params: {
+      'p_room_id': roomId,
+      'p_target_user_id': targetUserId,
+      'p_action': action,
+    });
   }
 
   Future<Map<String, dynamic>> sendVirtualGift(
