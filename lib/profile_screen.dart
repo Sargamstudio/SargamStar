@@ -671,7 +671,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           slivers: [
             SliverToBoxAdapter(child: profileHeader()),
             SliverToBoxAdapter(child: familyBanner()),
-            SliverToBoxAdapter(child: levelCard()),
             SliverToBoxAdapter(child: shortcutGrid()),
             SliverPersistentHeader(
               pinned: true,
@@ -1115,17 +1114,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget shortcutGrid() {
     final items = <_Shortcut>[
-      _Shortcut('Daily Task', Icons.calendar_month_rounded, const Color(0xFFFF668A), showLevelDetails),
-      _Shortcut('My Songs', Icons.library_music_rounded, const Color(0xFF8D6BDB), () {
-        setState(() => selectedTab = 3);
-        refreshDrafts();
-      }, count: drafts.length),
-      _Shortcut('Noble', Icons.workspace_premium_rounded, const Color(0xFFE5A12D), () => showNotice('Noble privileges are not connected yet.')),
-      _Shortcut('Badge', Icons.military_tech_rounded, const Color(0xFF35A9C2), () => showNotice('Badge collection is not connected yet.')),
+      _Shortcut('Drafts', Icons.mic_none_rounded, const Color(0xFFFF668A), () { setState(() => selectedTab = 3); refreshDrafts(); }, count: drafts.length),
+      _Shortcut('My Songs', Icons.library_music_rounded, const Color(0xFF8D6BDB), () { setState(() => selectedTab = 0); refreshDrafts(); }, count: cloudRecordings.length),
+      _Shortcut('Ringtones', Icons.notifications_active_outlined, const Color(0xFFE5A12D), () => showNotice('Ringtones are not connected yet.')),
+      _Shortcut('Daily Task', Icons.event_available_rounded, const Color(0xFF35A9C2), showLevelDetails),
       _Shortcut('Game', Icons.sports_esports_rounded, const Color(0xFF5D9DE5), () => showNotice('Games are not available yet.')),
-      _Shortcut('Recharge', Icons.account_balance_wallet_rounded, const Color(0xFFFF9B43), showWallet),
+      _Shortcut('Badge', Icons.workspace_premium_rounded, const Color(0xFFE5A12D), () => showNotice('Badge collection is not connected yet.')),
+      _Shortcut('Recharge', Icons.currency_exchange_rounded, const Color(0xFFFF9B43), showWallet),
       _Shortcut('Friendship', Icons.people_alt_rounded, const Color(0xFF4BB99A), () => showNotice('Friendship features are not connected yet.')),
-      _Shortcut('My Room', Icons.meeting_room_rounded, const Color(0xFF9A7AD8), () => showNotice('Open the Party tab to enter or create a room.')),
     ];
 
     return Padding(
@@ -1199,7 +1195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget profileTabs() {
-    const labels = ['Covers', 'Moments', 'Albums'];
+    const labels = ['Homepage', 'Moment', 'Playlist', 'Cover', 'Duet', 'Short'];
     return Container(
       color: const Color(0xFFF7F7FA),
       child: Row(
@@ -1237,8 +1233,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget selectedContent() {
-    if (selectedTab == 0) return coversContent();
-    if (selectedTab == 1) return momentsContent();
+    if (selectedTab == 0 || selectedTab == 3 || selectedTab == 4) return coversContent();
+    if (selectedTab == 1 || selectedTab == 5) return momentsContent();
     if (selectedTab == 2) return albumsContent();
     return draftsContent();
   }
