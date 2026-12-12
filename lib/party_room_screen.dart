@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/party_service.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -13,8 +15,9 @@ InputDecoration _partyInputDecoration(String hint) => InputDecoration(
 );
 
 class PartyRoomInfo {
-  PartyRoomInfo({required this.id, required this.name, required this.host, required this.online, required this.level, required this.tags});
+  PartyRoomInfo({required this.id, String? dbId, required this.name, required this.host, required this.online, required this.level, required this.tags}) : dbId = dbId ?? id;
   final String id;
+  final String dbId;
   final String name;
   final String host;
   final int online;
@@ -31,13 +34,29 @@ class PartyDiscoveryScreen extends StatefulWidget {
 
 class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
   int _tab = 0;
-  final List<PartyRoomInfo> _rooms = [
-    PartyRoomInfo(id: '82641052', name: '🎵 Hindi Music Lovers', host: 'Aarav', online: 68, level: 12, tags: 'Hindi • Karaoke'),
-    PartyRoomInfo(id: '82641053', name: '💖 Dil Se Dil Tak', host: 'Riya', online: 42, level: 8, tags: 'Friendship • Chat'),
-    PartyRoomInfo(id: '82641054', name: '🎤 Open Mic Night', host: 'Rahul', online: 91, level: 21, tags: 'Live • Open mic'),
-    PartyRoomInfo(id: '82641055', name: '🌙 Late Night Adda', host: 'Simran', online: 27, level: 5, tags: 'Chill • Friends'),
-    PartyRoomInfo(id: '82641056', name: '🎶 Old Songs Club', host: 'Vikram', online: 56, level: 16, tags: '90s • Evergreen'),
-  ];
+  final PartyService _service = PartyService();
+  final List<PartyRoomInfo> _rooms = [];
+  bool _loadingRooms = true;
+
+  @override
+  void initState() { super.initState(); _loadRooms(); }
+
+  Future<void> _loadRooms() async {
+    try {
+      final rows = await _service.loadOpenRooms();
+      if (!mounted) return;
+      setState(() {
+        _rooms.clear();
+        for (final r in rows) {
+          final hostId = r['host_id'] as String? ?? '';
+          _rooms.add(PartyRoomInfo(id: r['room_code'] as String? ?? '', dbId: r['id'] as String, name: r['room_name'] as String? ?? 'Sargam Party', host: hostId.length > 6 ? hostId.substring(0, 6) : 'Singer', online: r['online_count'] as int? ?? 0, level: r['room_level'] as int? ?? 1, tags: r['room_language'] as String? ?? 'Open mic'));
+        }
+        _loadingRooms = false;
+      });
+    } catch (e) {
+      if (mounted) { setState(() => _loadingRooms = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load rooms: ' + e.toString()))); }
+    }
+  }
 
   List<PartyRoomInfo> get _visibleRooms {
     if (_tab == 1) return _rooms.where((r) => r.host == 'Riya' || r.host == 'Vikram').toList();
@@ -57,7 +76,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
           title: const Text('Create Party Room', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, maxLength: 32, style: const TextStyle(color: Colors.white), decoration: _partyInputDecoration('Room name')),
-            SwitchListTile(contentPadding: EdgeInsets.zero, value: privateRoom, activeColor: _partyPink, title: const Text('Private room', style: TextStyle(color: Colors.white)), onChanged: (v) => setDialogState(() => privateRoom = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: privateRoom, activeColor: _partyPink, title: const Text('Followers only', style: TextStyle(color: Colors.white)), onChanged: (v) => setDialogState(() => privateRoom = v)),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
@@ -72,16 +91,15 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
     );
     name.dispose();
     if (!mounted || result == null) return;
-    final room = PartyRoomInfo(
-      id: DateTime.now().millisecondsSinceEpoch.toString().substring(5),
-      name: result['name'] as String,
-      host: 'You',
-      online: 1,
-      level: 1,
-      tags: result['private'] == true ? 'Private • Friends' : 'New room • Open mic',
-    );
-    setState(() => _rooms.insert(0, room));
-    _openRoom(room);
+    try {
+      final row = await _service.createRoom(result['name'] as String, roomLevel: 1, followersOnly: result['private'] == true);
+      final room = PartyRoomInfo(id: row['room_code'] as String, dbId: row['id'] as String, name: row['room_name'] as String, host: 'You', online: 1, level: row['room_level'] as int? ?? 1, tags: result['private'] == true ? 'Followers only • Open mic' : 'Open mic');
+      if (!mounted) return;
+      setState(() => _rooms.insert(0, room));
+      _openRoom(room);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Room creation failed: ' + e.toString())));
+    }
   }
 
   void _openRoom(PartyRoomInfo room) {
@@ -133,7 +151,9 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
               Text('${rooms.length} rooms', style: const TextStyle(color: Colors.white38, fontSize: 11)),
             ]),
           ),
-          Expanded(child: rooms.isEmpty
+          Expanded(child: _loadingRooms
+            ? const Center(child: CircularProgressIndicator(color: _partyPink))
+            : rooms.isEmpty
             ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.meeting_room_outlined, color: Colors.white30, size: 54),
                 const SizedBox(height: 12),
