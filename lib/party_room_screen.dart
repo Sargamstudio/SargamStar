@@ -268,6 +268,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _messages.addAll(rows.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
         });
       }, onError: (Object error) { if (mounted) _info('Live chat update failed: ' + error.toString()); });
+      try {
+        await _voiceService.connect(widget.room.dbId);
+      } catch (voiceError) {
+        if (mounted) _info('Voice is not configured yet: ' + voiceError.toString());
+      }
     } catch (e) { if (mounted) _info('Could not join party room: ' + e.toString()); }
   }
 
