@@ -10,8 +10,12 @@ class AudioEffectsService {
     required String inputPath,
     required String preset,
     required double reverbMix,
+    double voiceVolume = 1,
+    double syncMs = 0,
   }) async {
-    if (preset == 'None' && reverbMix <= 0.001) return inputPath;
+    if (preset == 'None' && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0) {
+      return inputPath;
+    }
     if (!inputPath.toLowerCase().endsWith('.wav')) {
       throw StateError('Audio effects need a WAV recording. Please record again in the latest app version.');
     }
@@ -23,6 +27,9 @@ class AudioEffectsService {
     final outputPath = '${directory.path}/sargam_recordings/processed_${DateTime.now().microsecondsSinceEpoch}.wav';
     final output = File(outputPath);
     await output.parent.create(recursive: true);
+    final preparedPath = await _preparePcm(inputPath, directory.path, voiceVolume, syncMs);
+
+    if (preset == 'None' && reverbMix <= 0.001) return preparedPath;
 
     final engine = AudioFxEngine(config: const EngineConfig(sampleRate: 48000, bufferSize: 512, channels: 1));
     try {
@@ -68,6 +75,9 @@ class AudioEffectsService {
             Reverb(roomSize: 1, damping: 0.25, mix: (reverbMix + 0.3).clamp(0, 1).toDouble()),
           ]);
           break;
+        case 'Hall':
+          effects.add(Reverb(roomSize: 0.72, damping: 0.48, mix: (reverbMix + 0.15).clamp(0, 1).toDouble()));
+          break;
         default:
           effects.add(Reverb(roomSize: 0.5, damping: 0.55, mix: reverbMix));
       }
@@ -80,5 +90,66 @@ class AudioEffectsService {
     } finally {
       engine.dispose();
     }
+  }
+
+  Future<String> _preparePcm(String inputPath, String directory, double gain, double syncMs) async {
+    if (gain == 1 && syncMs == 0) return inputPath;
+    final bytes = await File(inputPath).readAsBytes();
+    if (bytes.length < 44 || String.fromCharCodes(bytes.sublist(0, 4)) != 'RIFF') {
+      throw StateError('Volume and sync adjustments require a valid WAV recording.');
+    }
+    final data = ByteData.sublistView(bytes);
+    var offset = 12;
+    var dataOffset = -1;
+    var dataLength = 0;
+    var sampleRate = 0;
+    var channels = 0;
+    var bits = 0;
+    while (offset + 8 <= bytes.length) {
+      final id = String.fromCharCodes(bytes.sublist(offset, offset + 4));
+      final size = data.getUint32(offset + 4, Endian.little);
+      final start = offset + 8;
+      if (id == 'fmt ' && size >= 16) {
+        channels = data.getUint16(start + 2, Endian.little);
+        sampleRate = data.getUint32(start + 4, Endian.little);
+        bits = data.getUint16(start + 14, Endian.little);
+      } else if (id == 'data') {
+        dataOffset = start;
+        dataLength = size;
+        break;
+      }
+      offset = start + size + (size.isOdd ? 1 : 0);
+    }
+    if (dataOffset < 0 || bits != 16 || channels < 1 || sampleRate < 8000) {
+      throw StateError('Only 16-bit PCM WAV recordings can use volume and sync adjustment.');
+    }
+    final frameBytes = channels * 2;
+    final sourceFrames = dataLength ~/ frameBytes;
+    final shiftFrames = (sampleRate * syncMs / 1000).round();
+    final destinationFrames = shiftFrames >= 0
+        ? sourceFrames + shiftFrames
+        : (sourceFrames + shiftFrames).clamp(0, sourceFrames).toInt();
+    final outputDataLength = destinationFrames * frameBytes;
+    final outputBytes = Uint8List(dataOffset + outputDataLength + (outputDataLength.isOdd ? 1 : 0));
+    outputBytes.setRange(0, dataOffset, bytes);
+    final outputData = ByteData.sublistView(outputBytes);
+    outputData.setUint32(4, outputBytes.length - 8, Endian.little);
+    outputData.setUint32(dataOffset - 4, outputDataLength, Endian.little);
+    for (var frame = 0; frame < destinationFrames; frame++) {
+      final sourceFrame = shiftFrames > 0
+          ? frame - shiftFrames
+          : frame + (shiftFrames < 0 ? -shiftFrames : 0);
+      for (var channel = 0; channel < channels; channel++) {
+        var sample = 0;
+        if (sourceFrame >= 0 && sourceFrame < sourceFrames) {
+          sample = data.getInt16(dataOffset + sourceFrame * frameBytes + channel * 2, Endian.little);
+        }
+        final adjusted = (sample * gain).round().clamp(-32768, 32767).toInt();
+        outputData.setInt16(dataOffset + frame * frameBytes + channel * 2, adjusted, Endian.little);
+      }
+    }
+    final preparedPath = '$directory/sargam_adjusted_${DateTime.now().microsecondsSinceEpoch}.wav';
+    await File(preparedPath).writeAsBytes(outputBytes, flush: true);
+    return preparedPath;
   }
 }
