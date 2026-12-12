@@ -292,6 +292,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (diamondWallet) ...[
             const Text('Diamonds are credited when another singer sends you a gift. There is no manual diamond claim.',
               style: TextStyle(color: muted, fontSize: 11)),
+          ] else if (!_coinPayment.isSupported) ...[
+            const SizedBox(height: 14),
+            const Text('Coin recharge checkout is available in the Android app. The web preview cannot start a payment.',
+              style: TextStyle(color: muted, fontSize: 11)),
           ] else ...[
             const SizedBox(height: 14),
             const Text('Choose a recharge amount. Coins are credited only after the payment provider confirms the payment.',
