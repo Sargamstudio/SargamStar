@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'services/direct_message_service.dart';
 
 const _msgPink = Color(0xFFFF4D7D);
 const _msgInk = Color(0xFF242432);
@@ -12,6 +13,30 @@ class MessageScreen extends StatefulWidget {
 }
 
 class _MessageScreenState extends State<MessageScreen> {
+  final DirectMessageService _service = DirectMessageService();
+  List<_ChatDemo> _chats = [];
+  bool _loadingChats = true;
+
+  @override
+  void initState() { super.initState(); _loadChats(); }
+
+  Future<void> _loadChats() async {
+    try {
+      final rows = await _service.loadConversations();
+      if (!mounted) return;
+      setState(() {
+        _chats = rows.map((r) {
+          final name = r['name'] as String? ?? 'Sargam Singer';
+          final color = Color(0xFFFFD0DC + (name.hashCode.abs() % 3) * 0x000A0A0A);
+          return _ChatDemo(r['user_id'] as String, name, r['last'] as String? ?? '', r['time'] as String? ?? '', name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color, r['unread'] as int? ?? 0, false);
+        }).toList();
+        _loadingChats = false;
+      });
+    } catch (e) {
+      if (mounted) { setState(() => _loadingChats = false); _notice('Could not load messages: $e'); }
+    }
+  }
+
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   void _notice(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
 
@@ -33,10 +58,11 @@ class _MessageScreenState extends State<MessageScreen> {
       Text('All chats', style: TextStyle(color: _msgMuted, fontSize: 11)),
     ])),
     Expanded(child: ListView.separated(
-      itemCount: _demoChats.length,
+      itemCount: _loadingChats ? 1 : _chats.length,
       separatorBuilder: (_, __) => const Divider(height: 1, indent: 78, color: _msgLine),
       itemBuilder: (context, index) {
-        final chat = _demoChats[index];
+        if (_loadingChats) return const ListTile(title: Text('Loading messages...'));
+        final chat = _chats[index];
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
           leading: Stack(children: [
@@ -48,7 +74,7 @@ class _MessageScreenState extends State<MessageScreen> {
             Expanded(child: Text(chat.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _msgMuted, fontSize: 11))),
             if (chat.unread > 0) Container(width: 18, height: 18, alignment: Alignment.center, decoration: const BoxDecoration(color: _msgPink, shape: BoxShape.circle), child: Text('${chat.unread}', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
           ])),
-          onTap: () => _open(_DirectChatPage(name: chat.name, initial: chat.initial, color: chat.color)),
+          onTap: () => _open(_DirectChatPage(userId: chat.userId, name: chat.name, initial: chat.initial, color: chat.color)),
         );
       },
     )),
@@ -120,26 +146,63 @@ class _FamilyHubScreenState extends State<FamilyHubScreen> {
 }
 
 class _DirectChatPage extends StatefulWidget {
-  const _DirectChatPage({required this.name, required this.initial, required this.color});
-  final String name, initial; final Color color;
+  const _DirectChatPage({required this.userId, required this.name, required this.initial, required this.color});
+  final String userId, name, initial;
+  final Color color;
   @override
   State<_DirectChatPage> createState() => _DirectChatPageState();
 }
 class _DirectChatPageState extends State<_DirectChatPage> {
+  final DirectMessageService _service = DirectMessageService();
   final TextEditingController _controller = TextEditingController();
-  final List<String> _messages = ['Hi! How are you?', 'I loved your latest cover song 🎵'];
+  List<Map<String, dynamic>> _messages = [];
+  bool _loading = true;
+  bool _sending = false;
+
+  @override
+  void initState() { super.initState(); _loadMessages(); }
   @override
   void dispose() { _controller.dispose(); super.dispose(); }
-  void _send() { final v = _controller.text.trim(); if (v.isEmpty) return; setState(() { _messages.add(v); _controller.clear(); }); }
+
+  Future<void> _loadMessages() async {
+    try {
+      final rows = await _service.loadMessages(widget.userId);
+      if (mounted) setState(() { _messages = rows; _loading = false; });
+    } catch (e) {
+      if (mounted) { setState(() => _loading = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load chat: $e'))); }
+    }
+  }
+
+  Future<void> _send() async {
+    final value = _controller.text.trim();
+    if (value.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await _service.sendMessage(widget.userId, value);
+      _controller.clear();
+      await _loadMessages();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message failed: $e')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7F7FB),
     appBar: AppBar(backgroundColor: Colors.white, title: Row(children: [CircleAvatar(backgroundColor: widget.color, child: Text(widget.initial, style: const TextStyle(color: _msgInk))), const SizedBox(width: 9), Text(widget.name, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w800, fontSize: 15))])),
     body: Column(children: [
-      Expanded(child: ListView.builder(padding: const EdgeInsets.all(14), itemCount: _messages.length, itemBuilder: (_, i) => Align(alignment: i == _messages.length - 1 ? Alignment.centerRight : Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12), constraints: const BoxConstraints(maxWidth: 270), decoration: BoxDecoration(color: i == _messages.length - 1 ? const Color(0xFFFFE7EE) : Colors.white, borderRadius: BorderRadius.circular(14)), child: Text(_messages[i], style: const TextStyle(color: _msgInk, fontSize: 12)))))),
+      Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _messages.isEmpty
+        ? const Center(child: Text('No messages yet. Say hello!'))
+        : ListView.builder(padding: const EdgeInsets.all(14), itemCount: _messages.length, itemBuilder: (_, i) {
+            final message = _messages[i];
+            final mine = message['mine'] == true;
+            return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12), constraints: const BoxConstraints(maxWidth: 270), decoration: BoxDecoration(color: mine ? const Color(0xFFFFE7EE) : Colors.white, borderRadius: BorderRadius.circular(14)), child: Text(message['body'] as String? ?? '', style: const TextStyle(color: _msgInk, fontSize: 12))));
+          })),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
         Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: 'Type a message...', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
-        IconButton(onPressed: _send, icon: const Icon(Icons.send_rounded, color: _msgPink)),
+        IconButton(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded, color: _msgPink)),
       ]))),
     ]),
   );
@@ -171,16 +234,9 @@ class _EventTile extends StatelessWidget {
 }
 
 class _ChatDemo {
-  const _ChatDemo(this.name, this.last, this.time, this.initial, this.color, this.unread, this.online);
-  final String name, last, time, initial; final Color color; final int unread; final bool online;
+  const _ChatDemo(this.userId, this.name, this.last, this.time, this.initial, this.color, this.unread, this.online);
+  final String userId, name, last, time, initial; final Color color; final int unread; final bool online;
 }
-const _demoChats = [
-  _ChatDemo('Aarohi Sharma', 'Your voice is amazing! ❤️', '09:42', 'A', Color(0xFFFFD0DC), 2, true),
-  _ChatDemo('Rahul Verma', 'Let us sing a duet sometime.', 'Yesterday', 'R', Color(0xFFD6DFFF), 0, true),
-  _ChatDemo('Meera Joshi', 'Shared a song with you 🎵', 'Yesterday', 'M', Color(0xFFFFE0B8), 1, false),
-  _ChatDemo('Vikram Singh', 'Thanks for the gift!', 'Mon', 'V', Color(0xFFD1F0E2), 0, false),
-  _ChatDemo('Priya Das', 'See you in the party room!', 'Sun', 'P', Color(0xFFE8D8FF), 0, true),
-];
 class _FamilyMember {
   const _FamilyMember(this.name, this.role, this.initial, this.color, this.level);
   final String name, role, initial; final Color color; final int level;
