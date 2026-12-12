@@ -252,6 +252,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   int _roomLevel = 12;
   int _selectedSeat = -1;
   int _stageIndex = 0;
+  String? _activeSongTitle;
   bool get isOnMicSeat => _selectedSeat >= 0;
   bool get isCurrentSinger => _micOn;
   bool get _canPickSongs => isOnMicSeat || isCurrentSinger;
@@ -522,6 +523,113 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       await _partyService.sendMessage(widget.room.dbId, '$prefix$author', text);
       _chatController.clear();
     } catch (e) { _info('Message not sent: ' + e.toString()); }
+  }
+
+  Future<void> _showSongSelectionSheet() async {
+    final songController = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _partyPanel,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            18,
+            18,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 18,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Choose a song',
+                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Enter a song title to request it for this room. A synced karaoke track is needed for timed lyrics and backing music.',
+                style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: songController,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: _partyInputDecoration('Song name or singer'),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  final value = songController.text.trim();
+                  if (value.isNotEmpty) {
+                    Navigator.pop(sheetContext);
+                    _startSoloSong(value);
+                  }
+                },
+              ),
+              if (_songQueue.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('Room song requests', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
+                ..._songQueue.take(4).map(
+                  (title) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.music_note, color: _partyPink),
+                    title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _startSoloSong(title);
+                    },
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF2E63),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(46),
+                  ),
+                  onPressed: () {
+                    final value = songController.text.trim();
+                    if (value.isEmpty) return;
+                    Navigator.pop(sheetContext);
+                    _startSoloSong(value);
+                  },
+                  icon: const Icon(Icons.mic),
+                  label: const Text('Start singing'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    songController.dispose();
+  }
+
+  Future<void> _startSoloSong(String title) async {
+    if (title.trim().isEmpty) return;
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+      await _partyService.requestSong(widget.room.dbId, requester, title.trim());
+      await _voiceService.connect(widget.room.dbId);
+      await _voiceService.setMicrophoneEnabled(true);
+      if (!mounted) return;
+      setState(() {
+        _activeSongTitle = title.trim();
+        _micOn = true;
+      });
+      _info('Microphone is on. Timed lyrics and backing-track playback need a synced song source.');
+    } catch (e) {
+      if (mounted) _info('Could not start singing: ${e.toString()}');
+    }
   }
 
   void _showQueue() {
@@ -815,52 +923,160 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   @override
   Widget build(BuildContext context) => Theme(
-    data: ThemeData.dark().copyWith(scaffoldBackgroundColor: _partyBg, colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel)),
+    data: ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: _partyBg,
+      colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel),
+    ),
     child: Scaffold(
       backgroundColor: _partyBg,
-      body: SafeArea(child: Column(children: [
-        _buildHeader(),
-        Expanded(child: _roomMinimized
-          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 38),
-              const SizedBox(height: 8),
-              const Text('Party room minimized', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
-              TextButton.icon(onPressed: () => setState(() => _roomMinimized = false), icon: const Icon(Icons.keyboard_arrow_up), label: const Text('Restore room')),
-            ]))
-          : SingleChildScrollView(padding: const EdgeInsets.fromLTRB(13, 7, 13, 10), child: Column(children: [
-              _buildLevelProgress(),
-              const SizedBox(height: 15),
-              if (_isMultiMode) ...[_buildSeats(), const SizedBox(height: 15)],
-              _buildStage(),
-              const SizedBox(height: 13),
-              _buildChat(),
-            ]))),
-        _buildActions(),
-      ])),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(),
+            Expanded(
+              child: _roomMinimized
+                  ? Center(
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => _roomMinimized = false),
+                        icon: const Icon(Icons.keyboard_arrow_up),
+                        label: const Text('Restore room'),
+                      ),
+                    )
+                  : Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF171522), Color(0xFF101018), Color(0xFF171321)],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_isMultiMode)
+                          Positioned(
+                            top: 12,
+                            left: 10,
+                            right: 10,
+                            child: _buildSeats(),
+                          ),
+                        if (!_isMultiMode && _micOn && _activeSongTitle != null)
+                          Positioned(
+                            top: 28,
+                            left: 28,
+                            right: 82,
+                            child: IgnorePointer(
+                              child: Text(
+                                _activeSongTitle!,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: 12,
+                          right: 82,
+                          bottom: 12,
+                          height: 150,
+                          child: _buildChat(),
+                        ),
+                        Positioned(
+                          right: 16,
+                          bottom: 95,
+                          child: _buildSingButton(),
+                        ),
+                      ],
+                    ),
+            ),
+            _buildActions(),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildSingButton() => SizedBox(
+    width: 48,
+    height: 48,
+    child: Material(
+      color: const Color(0xFFFF2E63),
+      shape: const CircleBorder(),
+      elevation: 7,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _showSongSelectionSheet,
+        child: const Center(
+          child: Icon(Icons.mic, color: Colors.white, size: 25),
+        ),
+      ),
     ),
   );
 
   Widget _buildHeader() => Container(
-    padding: const EdgeInsets.fromLTRB(8, 7, 10, 10),
-    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.white10))),
-    child: Row(children: [
-      Container(width: 40, height: 40, decoration: BoxDecoration(gradient: const LinearGradient(colors: [_partyPink, Color(0xFF7654C8)]), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.graphic_eq, color: Colors.white)),
-      const SizedBox(width: 9),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.room.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
-        Text('ID: ${widget.room.id}', style: const TextStyle(color: Colors.white54, fontSize: 9)),
-        InkWell(onTap: _showLevelTasks, child: Row(children: [
-          Container(height: 15, padding: const EdgeInsets.symmetric(horizontal: 4), alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(4)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.workspace_premium_rounded, color: Color(0xFF4B2500), size: 12), const SizedBox(width: 2), Text('Lv.$_roomLevel', style: const TextStyle(color: Color(0xFF4B2500), fontSize: 9, fontWeight: FontWeight.w900))])),
-          const SizedBox(width: 4),
-          SizedBox(width: 58, child: ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: _levelProgress, minHeight: 3.5, backgroundColor: Colors.white12, color: const Color(0xFFFFC857)))),
-          const SizedBox(width: 3), Text('$_roomExp/$_expTarget', style: const TextStyle(color: Colors.white54, fontSize: 9)),
-        ])),
-      ])),
-      Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(20)), child: Text('👥 $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
-      if (_canSwitchMode) IconButton(tooltip: 'Switch room mode', onPressed: _showModeSelector, icon: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.swap_horiz, color: _partyPink, size: 18), Text(_isMultiMode ? 'Multi' : 'Solo', style: const TextStyle(color: Colors.white, fontSize: 9))])),
-      IconButton(onPressed: () => setState(() => _roomMinimized = !_roomMinimized), icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white70)),
-      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white70)),
-    ]),
+    height: 58,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    decoration: const BoxDecoration(
+      color: Color(0xCC101018),
+      border: Border(bottom: BorderSide(color: Colors.white10)),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sargam Party',
+                maxLines: 1,
+                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900),
+              ),
+              Text('ID: ${widget.room.id}', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            ],
+          ),
+        ),
+        InkWell(
+          onTap: _showLevelTasks,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(10)),
+            child: Text('Lv.$_roomLevel', style: const TextStyle(color: Color(0xFF4B2500), fontSize: 9, fontWeight: FontWeight.w900)),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(16)),
+          child: Text('● $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+        ),
+        const SizedBox(width: 3),
+        TextButton(
+          onPressed: _showModeSelector,
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          child: Text(_isMultiMode ? 'Multi' : 'Solo', style: const TextStyle(color: _partyPink, fontSize: 10, fontWeight: FontWeight.w900)),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _roomMinimized = !_roomMinimized),
+          icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 20),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+        ),
+      ],
+    ),
   );
 
   Widget _buildLevelProgress() => InkWell(
@@ -888,123 +1104,95 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ),
   );
 
-  Widget _buildSeats() => Container(
-    padding: const EdgeInsets.fromLTRB(10, 12, 10, 13),
-    decoration: BoxDecoration(color: _partyPanel, borderRadius: BorderRadius.circular(18)),
-    child: Column(children: [
-      Row(children: [
-        const Text('MIC SEATS', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
-        const Spacer(), Text('${_seats.where((s) => s != null).length}/8 occupied', style: const TextStyle(color: Colors.white38, fontSize: 10)),
-        IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _roomLocked = !_roomLocked), icon: Icon(_roomLocked ? Icons.lock : Icons.lock_open, color: _roomLocked ? Colors.orangeAccent : Colors.white54, size: 17)),
-      ]),
-      const SizedBox(height: 5),
-      Center(child: _SeatWidget(index: 0, seat: _seats[0], crown: true, selected: _selectedSeat == 0, onTap: () => _seatOptions(0))),
-      const SizedBox(height: 13),
-      GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: 7,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 12, crossAxisSpacing: 4, childAspectRatio: .88),
-        itemBuilder: (context, item) { final i = item + 1; return _SeatWidget(index: i, seat: _seats[i], selected: _selectedSeat == i, onTap: () => _seatOptions(i)); }),
-      const SizedBox(height: 5),
-      const Text('Tap an empty seat to join • Tap an occupied seat to view profile and manage', style: TextStyle(color: Colors.white30, fontSize: 9)),
-    ]),
+  Widget _buildSeats() => Wrap(
+    alignment: WrapAlignment.center,
+    spacing: 16,
+    runSpacing: 14,
+    children: List.generate(
+      8,
+      (index) => _SeatWidget(
+        index: index,
+        seat: _seats[index],
+        crown: index == 0,
+        selected: _selectedSeat == index,
+        onTap: () => _seatOptions(index),
+      ),
+    ),
   );
 
-  Widget _buildStage() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(14, 13, 14, 15),
-    decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF33213D), Color(0xFF1A263B)]), border: Border.all(color: Colors.white10)),
-    child: Column(children: [
-      Row(children: [
-        if (_isMultiMode) const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 18),
-        if (_isMultiMode) const SizedBox(width: 7),
-        Expanded(child: Text(_isMultiMode ? 'MULTI MODE • LIVE LYRICS' : 'SOLO KARAOKE STAGE', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1))),
-        if (!_isMultiMode && _micOn) Container(width: 27, height: 27, decoration: const BoxDecoration(color: _partyPink, shape: BoxShape.circle), child: const Icon(Icons.mic_rounded, color: Colors.white, size: 16)),
-        if (!_isMultiMode && !_micOn) const SizedBox(width: 27, height: 27),
-        const SizedBox(width: 7),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.red.withValues(alpha: .18), borderRadius: BorderRadius.circular(10)), child: const Text('● LIVE', style: TextStyle(color: Color(0xFFFF7373), fontSize: 9, fontWeight: FontWeight.w900))),
-      ]),
-      const SizedBox(height: 13),
-      if (!_isMultiMode) ...[
-        Text(_songQueue.isNotEmpty ? _songQueue.first : 'Waiting for a song', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
-        const SizedBox(height: 12),
-        Container(width: double.infinity, constraints: const BoxConstraints(minHeight: 76), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .055), borderRadius: BorderRadius.circular(12)),
-          child: Text(_songQueue.isEmpty ? 'Select a song to start karaoke' : 'Timed song lyrics will appear here when a lyric-synced karaoke track is loaded.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5, fontWeight: FontWeight.w700))),
-        const SizedBox(height: 12),
-        Row(children: [const Text('SINGING SCORE', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)), const Spacer(), const Text('--', style: TextStyle(color: Color(0xFFFFD166), fontSize: 12, fontWeight: FontWeight.w900))]),
-        const SizedBox(height: 7),
-        ClipRRect(borderRadius: BorderRadius.circular(8), child: const LinearProgressIndicator(value: 0, minHeight: 5, backgroundColor: Colors.white12, color: _partyPink)),
-        const SizedBox(height: 7),
-        Row(children: const [Expanded(child: Text('Song EXP', style: TextStyle(color: Colors.white54, fontSize: 10))), Text('-- EXP', style: TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900))]),
-        const SizedBox(height: 5),
-        const Text('Live pitch scoring and song EXP are not connected yet; no score is fabricated.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
-      ] else ...[
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [CircleAvatar(radius: 17, backgroundColor: _partyPink, child: const Icon(Icons.mic, color: Colors.white, size: 18)), const SizedBox(width: 8), const Text('Current singer', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFFFC857).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: const Text('SSS', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w900, fontSize: 10)))]),
-        AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: Text(_lyrics[_stageIndex % _lyrics.length], key: ValueKey(_stageIndex % _lyrics.length), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.4, fontWeight: FontWeight.w900))),
-        const SizedBox(height: 10),
-        Row(children: [const Text('VOCAL SCORE', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)), const Spacer(), const Text('Demo only', style: TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900))]),
-        const SizedBox(height: 6),
-        ClipRRect(borderRadius: BorderRadius.circular(8), child: const LinearProgressIndicator(value: 0, minHeight: 5, backgroundColor: Colors.white12, color: _partyPink)),
-        const SizedBox(height: 7),
-        if (_canPickSongs && _songQueue.isNotEmpty) Row(children: [Expanded(child: Text('♫ ${_songQueue.first}', style: const TextStyle(color: Colors.white70, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis)), TextButton(onPressed: _skipCurrentSong, child: const Text('Skip', style: TextStyle(color: _partyPink, fontWeight: FontWeight.w900)))]),
-        const Text('Pitch analysis is not connected', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
-      ],
-    ]),
-  );
-
-  Widget _buildChat() => Container(
-    height: 238,
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 9),
-    decoration: BoxDecoration(color: _partyPanel, borderRadius: BorderRadius.circular(17)),
-    child: Column(children: [
-      Row(children: [
-        const Icon(Icons.forum_rounded, color: _partyPink, size: 17),
-        const SizedBox(width: 7),
-        const Text('Room Chat', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-        const Spacer(),
-        Text('${_messages.length} messages', style: const TextStyle(color: Colors.white38, fontSize: 9)),
-      ]),
-      const Divider(color: Colors.white10, height: 15),
-      Expanded(child: ListView.builder(
-        reverse: true,
-        itemCount: _messages.length,
-        itemBuilder: (context, i) {
-          final m = _messages[_messages.length - 1 - i];
-          return Padding(padding: const EdgeInsets.only(bottom: 7), child: RichText(text: TextSpan(children: [
-            TextSpan(text: '${m.name}: ', style: TextStyle(color: m.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE), fontSize: 10, fontWeight: FontWeight.w900)),
-            TextSpan(text: m.text, style: TextStyle(color: m.system ? Colors.white54 : Colors.white.withValues(alpha: 0.9), fontSize: 10)),
-          ])));
-        },
-      )),
-      Row(children: [
-        Expanded(child: TextField(
-          controller: _chatController,
-          style: const TextStyle(color: Colors.white, fontSize: 11),
-          textInputAction: TextInputAction.send,
-          onSubmitted: (_) => _sendChat(),
-          decoration: InputDecoration(hintText: 'Say something...', hintStyle: const TextStyle(color: Colors.white30, fontSize: 10), filled: true, fillColor: Colors.black.withValues(alpha: 0.18), contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)),
-        )),
-        const SizedBox(width: 7),
-        InkWell(onTap: _sendChat, borderRadius: BorderRadius.circular(30), child: const CircleAvatar(radius: 18, backgroundColor: _partyPink, child: Icon(Icons.send_rounded, color: Colors.white, size: 16))),
-      ]),
-    ]),
+  Widget _buildChat() => ClipRect(
+    child: ListView.builder(
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+      itemCount: _messages.length,
+      itemBuilder: (context, index) {
+        final message = _messages[_messages.length - 1 - index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${message.name}: ',
+                    style: TextStyle(
+                      color: message.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  TextSpan(
+                    text: message.text,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
   );
 
   Widget _buildActions() => Container(
-    padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
-    decoration: const BoxDecoration(color: Color(0xFF191923), border: Border(top: BorderSide(color: Colors.white10))),
-    child: SafeArea(top: false, child: Row(children: [
-      Expanded(child: Container(height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(24)), child: TextField(controller: _chatController, style: const TextStyle(color: Colors.white, fontSize: 11), textInputAction: TextInputAction.send, onSubmitted: (_) => _sendChat(), decoration: const InputDecoration(hintText: 'Say something...', hintStyle: TextStyle(color: Colors.white38, fontSize: 10), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11), border: InputBorder.none)))),
-      if (!_isMultiMode && isOnMicSeat) ...[
-        const SizedBox(width: 5),
-        _dockButton(_micOn ? Icons.mic_rounded : Icons.mic_none_rounded, _togglePartyMic, active: _micOn, size: 36),
-      ],
-      if (_canPickSongs) ...[
-        const SizedBox(width: 5),
-        _dockButton(Icons.queue_music_rounded, _showQueue, badge: _songQueue.length, size: 36),
-      ],
-      const SizedBox(width: 4),
-      _dockButton(Icons.card_giftcard, _showGiftSheet, active: true),
-      _dockButton(Icons.more_horiz, _showRoomTools),
-    ])),
+    padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+    decoration: const BoxDecoration(
+      color: Color(0xFF191923),
+      border: Border(top: BorderSide(color: Colors.white10)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .07),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: TextField(
+                controller: _chatController,
+                style: const TextStyle(color: Colors.white, fontSize: 11),
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _sendChat(),
+                decoration: const InputDecoration(
+                  hintText: 'Say something...',
+                  hintStyle: TextStyle(color: Colors.white38, fontSize: 10),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  border: InputBorder.none,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 9),
+          _dockButton(Icons.card_giftcard, _showGiftSheet, active: true),
+          const SizedBox(width: 5),
+          _dockButton(Icons.more_horiz, _showRoomTools),
+        ],
+      ),
+    ),
   );
 
   Widget _dockButton(IconData icon, VoidCallback onTap, {int badge = 0, bool active = false, double size = 43}) => SizedBox(width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
