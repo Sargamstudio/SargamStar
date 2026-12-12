@@ -243,6 +243,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _songSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _seatSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _memberSubscription;
+  Timer? _presenceTimer;
   int _liveOnlineCount = 0;
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
@@ -267,6 +268,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _connectRoom() async {
     try {
       await _partyService.joinRoom(widget.room.dbId);
+      _presenceTimer?.cancel();
+      _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
+        try { await _partyService.touchRoomPresence(widget.room.dbId); } catch (_) {}
+      });
       final roomStats = await _partyService.loadRoomStats(widget.room.dbId);
       final initial = await _partyService.loadMessages(widget.room.dbId);
       final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
@@ -315,6 +320,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _songSubscription?.cancel();
     _seatSubscription?.cancel();
     _memberSubscription?.cancel();
+    _presenceTimer?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
     _chatController.dispose();
