@@ -9,9 +9,6 @@ class AudioRecordingService {
   final AudioRecorder _recorder = AudioRecorder();
 
   String? _currentPath;
-  bool get isRecording => _recorder.isRecording;
-  bool get isPaused => _recorder.isPaused;
-
   Future<String> start() async {
     if (!await _recorder.hasPermission()) {
       throw const AudioRecordingException(
