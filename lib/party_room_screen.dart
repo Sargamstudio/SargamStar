@@ -1036,7 +1036,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (!mounted) return;
       final rows = await _partyService.loadRoomMembers(widget.room.dbId);
       if (mounted) setState(() => _applyMemberRows(rows));
-      _info(action == 'kick' ? name + ' was removed from the room.' : 'Room member updated: ' + name);
+      _info(action == 'kick'
+          ? name + ' was kicked. Re-entry is blocked for 10 minutes.'
+          : 'Room member updated: ' + name);
     } catch (e) { if (mounted) _info('Room management failed: $e'); }
   }
 
@@ -1282,36 +1284,56 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         final role = roleMatch?.group(1);
         final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
         final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
+        final profileTap = message.userId == null
+            ? null
+            : () => _showUserProfile(message.userId!, fallbackName: displayName);
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: message.userId == null ? null : () => _showUserProfile(message.userId!, fallbackName: displayName),
-              child: RichText(
-                text: TextSpan(
-                  children: [
-                    if (liveRole != null)
-                      TextSpan(
-                        text: '[$liveRole] ',
-                        style: const TextStyle(color: Color(0xFFFFC857), fontSize: 9, fontWeight: FontWeight.w900),
-                      ),
-                    TextSpan(
-                      text: '$displayName: ',
-                      style: TextStyle(
-                        color: message.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    TextSpan(
-                      text: message.text,
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10),
-                    ),
-                  ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: profileTap,
+                customBorder: const CircleBorder(),
+                child: CircleAvatar(
+                  radius: 11,
+                  backgroundColor: message.system ? const Color(0xFF67552A) : const Color(0xFF49365F),
+                  child: message.system
+                      ? const Icon(Icons.campaign_rounded, size: 12, color: Color(0xFFFFD45C))
+                      : Text(displayName.isEmpty ? '?' : displayName[0].toUpperCase(),
+                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
                 ),
               ),
-            ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: InkWell(
+                  onTap: profileTap,
+                  child: RichText(
+                    text: TextSpan(
+                      children: [
+                        if (liveRole != null)
+                          TextSpan(
+                            text: '[$liveRole] ',
+                            style: const TextStyle(color: Color(0xFFFFC857), fontSize: 9, fontWeight: FontWeight.w900),
+                          ),
+                        TextSpan(
+                          text: '$displayName: ',
+                          style: TextStyle(
+                            color: message.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        TextSpan(
+                          text: message.text,
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
