@@ -341,7 +341,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _applySeatRows(initialSeats);
         _messages.clear();
         _messages.addAll(initial.map((r) => _ChatLine(
-          r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false,
+          r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', r['author_name'] == 'System',
           userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
         )));
         _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
@@ -1495,8 +1495,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ),
     child: Scaffold(
       backgroundColor: _partyBg,
-      body: SafeArea(
-        child: Column(
+      body: Stack(
+        children: [
+          Positioned.fill(child: _buildRoomBackground()),
+          SafeArea(
+            child: Column(
           children: [
             _buildHeader(),
             Expanded(
@@ -1510,17 +1513,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     )
                   : Stack(
                       children: [
-                        Positioned.fill(
-                          child: Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFF171522), Color(0xFF101018), Color(0xFF171321)],
-                              ),
-                            ),
-                          ),
-                        ),
                         if (_isMultiMode)
                           Positioned(
                             top: 12,
@@ -1567,6 +1559,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           ],
         ),
       ),
+        ],
+      ),
     ),
   );
 
@@ -1601,10 +1595,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Sargam Party',
+              Text(
+                _roomDisplayName.isEmpty ? widget.room.name : _roomDisplayName,
                 maxLines: 1,
-                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900),
               ),
               Text('ID: ${widget.room.id}', style: const TextStyle(color: Colors.white54, fontSize: 9)),
             ],
