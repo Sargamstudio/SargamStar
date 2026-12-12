@@ -370,9 +370,24 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
 
+  @override
+  void didUpdateWidget(covariant PartyRoomScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.room.dbId != widget.room.dbId) {
+      // Never carry another room's gift stars into this room.
+      _roomGiftCoinTotal = 0;
+      _refreshRoomGiftRanking();
+    }
+  }
+
   Future<List<Map<String, dynamic>>> _refreshRoomGiftRanking() async {
     try {
-      final rows = await _partyService.loadRoomGiftRanking(widget.room.dbId);
+      final loadedRows = await _partyService.loadRoomGiftRanking(widget.room.dbId);
+      // A room starts at zero. Only real, positive gift transactions count.
+      final rows = loadedRows.where((row) =>
+        ((row['gift_count'] as num?)?.toInt() ?? 0) > 0 &&
+        ((row['total_coins'] as num?)?.toInt() ?? 0) > 0
+      ).toList();
       final total = rows.fold<int>(0, (sum, row) => sum + ((row['total_coins'] as num?)?.toInt() ?? 0));
       if (mounted) setState(() => _roomGiftCoinTotal = total);
       return rows;
