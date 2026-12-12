@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'auth_screen.dart';
 import 'recording_screen.dart';
 import 'party_room_screen.dart';
 import 'moment_screen.dart';
@@ -26,8 +28,15 @@ class AppColors {
   );
 }
 
-void main() {
+const String sargamSupabaseUrl = 'https://grimmzdwfozmqnnehzqt.supabase.co';
+const String sargamSupabasePublishableKey = 'sb_publishable_92XC9o4aIegYM0prpgI8Rw_5P5N6q4y';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: sargamSupabaseUrl,
+    publishableKey: sargamSupabasePublishableKey,
+  );
   runApp(const SargamStarApp());
 }
 
@@ -56,7 +65,7 @@ class SargamStarApp extends StatelessWidget {
           centerTitle: false,
         ),
       ),
-      home: const MainNavigationScreen(),
+      home: const AuthGate(),
     );
   }
 }
