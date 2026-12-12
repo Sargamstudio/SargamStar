@@ -799,8 +799,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFF292933), fontSize: 17, fontWeight: FontWeight.w800)),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Color(0xFF292933), fontSize: 17, fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xFFF2F1F6), borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              '${gender == 'Male' ? '♂' : gender == 'Female' ? '♀' : '•'} ${age ?? '—'}',
+                              style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 4),
                       Row(children: [
                         Expanded(child: Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -820,12 +835,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  _profileBadge(Icons.verified, 'Verified Singer', const Color(0xFF2778D8), () => showBadgeSheet('verified')),
-                  _profileBadge(Icons.workspace_premium, 'VIP 0', const Color(0xFFB98225), () => showBadgeSheet('vip')),
-                  _profileBadge(Icons.music_note, 'Lv.$level', const Color(0xFF19AFC3), showLevelDetails),
-                  _profileBadge(Icons.diamond, 'Wealth ' + (coinsSpentOnGifts * 10).toString(), const Color(0xFFE27B32), () => showBadgeSheet('wealth')),
-                ]),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    _profileBadge(Icons.verified, 'Verified Singer', const Color(0xFF2778D8), () => showBadgeSheet('verified')),
+                    _profileBadge(Icons.workspace_premium, 'VIP 0', const Color(0xFFB98225), () => showBadgeSheet('vip')),
+                    _profileBadge(Icons.music_note, 'Lv.$level', const Color(0xFF19AFC3), showLevelDetails),
+                    _profileBadge(Icons.diamond, 'Wealth ' + (coinsSpentOnGifts * 10).toString(), const Color(0xFFE27B32), () => showBadgeSheet('wealth')),
+                  ]),
+                ),
                 const SizedBox(height: 10),
                 Text(bio.isEmpty ? 'Add a short bio about yourself.' : bio,
                   maxLines: 2, overflow: TextOverflow.ellipsis,
