@@ -155,7 +155,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> copyId() async {
     await Clipboard.setData(ClipboardData(text: userId));
-    notice('User ID copied');
+    notice('ID Copied');
   }
 
   Future<void> editProfile() async {
@@ -559,6 +559,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget selectedContent() {
+    if (tab == 3) return draftsContent();
     final title = tab == 0 ? 'No covers published yet' : tab == 1 ? 'No moments yet' : 'No albums yet';
     final subtitle = tab == 0 ? 'Your published solo and duet performances will appear here.'
       : tab == 1 ? 'Your photo and status timeline will appear here.'
