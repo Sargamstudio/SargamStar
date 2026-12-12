@@ -6,9 +6,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/profile_service.dart';
 import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
+import 'services/coin_payment_service.dart';
 
 /// Profile identity, follow counts, coin balance and cloud recordings load from Supabase.
-/// Level progression, daily tasks, diamonds and payment are still local/demo features.
+/// Level progression, daily tasks, coin and diamond balances are read from Supabase.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
   @override
@@ -32,6 +33,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<String> drafts = <String>[];
   List<Map<String, dynamic>> cloudRecordings = <Map<String, dynamic>>[];
   final AudioPlayer draftPlayer = AudioPlayer();
+  final CoinPaymentService _coinPayment = CoinPaymentService();
   String? playingPath;
 
   @override
@@ -43,6 +45,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     draftPlayer.dispose();
+    _coinPayment.dispose();
     super.dispose();
   }
 
@@ -265,6 +268,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     notice('Gift sending is not enabled yet. Coins will not be deducted.');
   }
 
+  Future<void> rechargeCoins(int amount) async {
+    try {
+      notice('Opening secure payment checkout…');
+      await _coinPayment.startRecharge(amount);
+      final stats = await ProfileService().loadAccountStats();
+      if (!mounted) return;
+      setState(() => coins = stats['coins'] ?? coins);
+      notice('Payment verified. Your coin balance has been updated.');
+    } catch (e) {
+      if (!mounted) return;
+      notice('Recharge not completed: ${e.toString()}');
+    }
+  }
+
   Future<void> showWallet(bool diamondWallet) async {
     await showModalBottomSheet<void>(context: context, backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
@@ -277,14 +294,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : 'Balance: ' + coins.toString() + ' coins',
             style: const TextStyle(color: muted)),
           if (diamondWallet) ...[
-            const ListTile(leading: Icon(Icons.emoji_events, color: Colors.amber),
-              title: Text('Daily reward'), subtitle: Text('Claim 5 demo diamonds')),
-            const Text('Diamonds are credited when another singer sends you a gift. Daily reward claims are not enabled yet.',
+            const Text('Diamonds are credited when another singer sends you a gift. There is no manual diamond claim.',
               style: TextStyle(color: muted, fontSize: 11)),
           ] else ...[
-            const Padding(padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('Coin recharge is not available yet. Your balance changes only after a verified payment; no demo coins are added.',
-                style: TextStyle(color: muted, fontSize: 11))),
+            const SizedBox(height: 14),
+            const Text('Choose a recharge amount. Coins are credited only after the payment provider confirms the payment.',
+              style: TextStyle(color: muted, fontSize: 11)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [10, 50, 100, 200, 500].map((amount) =>
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  rechargeCoins(amount);
+                },
+                child: Text('₹$amount · $amount coins'),
+              )).toList()),
+            const SizedBox(height: 6),
+            const Text('Secure checkout is enabled after the owner adds Razorpay test/live API keys to Supabase. Test keys do not charge real money.',
+              style: TextStyle(color: muted, fontSize: 10)),
           ],
         ]))));
   }
