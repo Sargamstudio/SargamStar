@@ -1,5 +1,7 @@
 name: SargamStar Web Preview
 
+# A fresh push creates a clean Pages artifact for each deployment run.
+
 on:
   push:
     branches: [main]
