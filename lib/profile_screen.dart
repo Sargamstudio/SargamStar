@@ -88,7 +88,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       progress = await service.loadProgress();
       recordings = await RecordingCloudService().loadMyRecordings();
     } catch (_) {}
-    var savedSid = profile?['sid'] as String?;
+    var savedSid = profile?['sid'] as String? ?? (UserSession.instance.userSid.isNotEmpty ? UserSession.instance.userSid : null);
     if (savedSid == null || !RegExp(r'^[0-9]{16}$').hasMatch(savedSid)) {
       savedSid = prefs.getString('sargam_profile_sid');
       if (savedSid == null || !RegExp(r'^[0-9]{16}$').hasMatch(savedSid)) {
@@ -101,21 +101,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
       sid = savedSid!;
       name = profile?['display_name'] as String? ??
           Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ??
-          'Sargam Singer';
+          UserSession.instance.userName.isNotEmpty ? UserSession.instance.userName : 'Sargam Singer';
       bio = profile?['bio'] as String? ?? bio;
-      avatarUrl = profile?['avatar_url'] as String?;
+      avatarUrl = profile?['avatar_url'] as String? ?? UserSession.instance.avatarUrl;
       coverUrl = profile?['cover_url'] as String?;
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
       gifts = stats?['gift_value'] ?? 0;
-      coins = stats?['coins'] ?? 0;
-      diamonds = stats?['diamonds'] ?? 0;
-      level = progress?['level'] ?? 1;
+      coins = stats?['coins'] ?? UserSession.instance.userCoins;
+      diamonds = stats?['diamonds'] ?? UserSession.instance.userDiamonds;
+      level = progress?['level'] ?? UserSession.instance.userLevel;
       exp = progress?['exp'] ?? 0;
       checkedIn = progress?['checkin'] == 1;
       songs = recordings ?? [];
       busy = false;
     });
+    if (UserSession.instance.isLoggedIn && sid.isNotEmpty) {
+      await UserSession.instance.save(name: name, method: UserSession.instance.loginMethod,
+        contact: UserSession.instance.contactInfo, sid: sid, avatar: avatarUrl,
+        level: level, coins: coins, diamonds: diamonds, phone: UserSession.instance.phoneNumber,
+        emailAddress: UserSession.instance.email, userGender: UserSession.instance.gender,
+        facebook: UserSession.instance.facebookConnected, emailLink: UserSession.instance.emailConnected,
+        phoneLink: UserSession.instance.phoneConnected);
+    }
   }
 
   void _notice(String value) {
