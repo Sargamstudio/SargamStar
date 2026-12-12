@@ -31,7 +31,7 @@ class ProfileService {
 
   Future<void> saveDisplayName(String displayName) async {
     final user = _client.auth.currentUser;
-    if (user == null) throw const AuthException('Please sign in again.');
+    if (user == null) throw StateError('Please sign in again.');
 
     final cleanName = displayName.trim();
     if (cleanName.length < 2 || cleanName.length > 60) {
