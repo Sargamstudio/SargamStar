@@ -36,6 +36,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int tab = 0;
   bool busy = true;
   List<Map<String, dynamic>> songs = [];
+  final List<Map<String, dynamic>> moments = [
+    {'caption':'Aaj dil se ek naya geet ❤️', 'time':'2 hours ago', 'likes':128, 'liked':false, 'comments':<String>[], 'tone':0},
+    {'caption':'Music makes every moment beautiful 🎶', 'time':'Yesterday', 'likes':86, 'liked':false, 'comments':<String>[], 'tone':1},
+  ];
+  final List<Map<String, dynamic>> playlists = [
+    {'title':'My Romantic Hits', 'count':14, 'plays':'8.2K', 'tone':0},
+    {'title':'90s Bollywood Classics', 'count':22, 'plays':'12.6K', 'tone':1},
+    {'title':'Best Duet Collabs', 'count':9, 'plays':'3.4K', 'tone':2},
+  ];
+  final List<Map<String, dynamic>> coverItems = [
+    {'title':'Tum Hi Ho','date':'12 Dec 2026','grade':'SSS','listeners':'4.8K','hearts':'326','solo':true},
+    {'title':'Kesariya','date':'10 Dec 2026','grade':'SS','listeners':'2.1K','hearts':'184','solo':true},
+    {'title':'Raabta','date':'08 Dec 2026','grade':'SSS','listeners':'6.3K','hearts':'512','solo':false},
+    {'title':'Tera Ban Jaunga','date':'05 Dec 2026','grade':'SSS','listeners':'3.7K','hearts':'291','solo':true},
+    {'title':'Pehla Nasha','date':'01 Dec 2026','grade':'SS','listeners':'1.9K','hearts':'147','solo':false},
+  ];
+  int coverFilter = 0;
+  String? playingTitle;
+  bool playerPlaying = true;
+  final List<Map<String, dynamic>> duetInvites = [
+    {'song':'Shayad','host':'Aarav Singer','joined':false},
+    {'song':'Tujh Mein Rab Dikhta Hai','host':'MelodyQueen','joined':false},
+  ];
+  final List<Map<String, String>> completedDuets = [
+    {'song':'Raataan Lambiyan','a':'You','b':'MelodyQueen','score':'98.6'},
+    {'song':'Dil Diyan Gallan','a':'You','b':'Aarav Singer','score':'96.2'},
+  ];
 
   @override
   void initState() {
@@ -354,13 +381,323 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _tabContent() {
     if (busy) return const Padding(padding: EdgeInsets.all(35), child: Center(child: CircularProgressIndicator()));
-    if (tab == 0 || tab == 3 || tab == 4) {
-      if (songs.isEmpty) return _empty('No covers yet', 'Your uploaded or published performances will appear here.');
-      return Column(children: songs.map((s) => ListTile(leading: const CircleAvatar(backgroundColor: Color(0xFFFFE5EB), child: Icon(Icons.music_note, color: coral)), title: Text((s['title'] ?? 'My song').toString()), subtitle: const Text('Private recording'), trailing: const Icon(Icons.lock_outline, color: muted))).toList());
+    switch (tab) {
+      case 0: return _homepageContent();
+      case 1: return _momentContent();
+      case 2: return _playlistContent();
+      case 3: return _coverContent();
+      case 4: return _duetContent();
+      case 5: return _shortContent();
+      default: return _empty('No content', 'Start by recording a song.');
     }
-    if (tab == 2) return _empty('No playlists yet', 'Create a playlist after adding songs.');
-    if (tab == 1 || tab == 5) return _empty('Nothing here yet', 'Your moments and short videos will appear here.');
-    return _empty('No content', 'Start by recording a song.');
+  }
+
+  BoxDecoration _sampleArt(int index) {
+    const palettes = [
+      [Color(0xFF542E58), Color(0xFFE18A9C)],
+      [Color(0xFF244B65), Color(0xFF75B9C8)],
+      [Color(0xFF9A5B35), Color(0xFFE8BE77)],
+      [Color(0xFF39365F), Color(0xFF8A82C8)],
+    ];
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(12),
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: palettes[index % palettes.length]),
+    );
+  }
+
+  Widget _sampleArtTile(int index, {double size = 64}) => Container(
+    width: size, height: size, decoration: _sampleArt(index),
+    child: Icon(Icons.music_note_rounded, color: Colors.white.withOpacity(.9), size: size * .42),
+  );
+
+  Widget _subHeading(String title, {String? action, VoidCallback? onAction}) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 17, 16, 10),
+    child: Row(children: [
+      Expanded(child: Text(title, style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900))),
+      if (action != null) InkWell(onTap: onAction, child: Text(action, style: const TextStyle(color: coral, fontSize: 11, fontWeight: FontWeight.w800))),
+    ]),
+  );
+
+  Widget _homepageContent() => Container(color: Colors.white, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _subHeading('Pinned Best Cover', action: 'View all', onAction: () => setState(() => tab = 3)),
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 15), child: InkWell(
+      onTap: () => _playCover('Tum Hi Ho'),
+      child: Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFFFFF6F8), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFFE1E7))),
+        child: Row(children: [
+          Stack(children: [_sampleArtTile(0, size: 84), const Positioned.fill(child: Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 30)))]),
+          const SizedBox(width: 11),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Tum Hi Ho', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
+            SizedBox(height: 4), Text('Arijit Singh • Best Cover', style: TextStyle(color: muted, fontSize: 10)),
+            SizedBox(height: 8), Row(children: [
+              _gradeTag('SSS'), SizedBox(width: 8), Icon(Icons.play_arrow, size: 14, color: muted), Text('12.4K', style: TextStyle(color: muted, fontSize: 10)),
+            ]),
+          ])),
+          IconButton(onPressed: () {
+            if (playingTitle == 'Tum Hi Ho') { setState(() => playerPlaying = !playerPlaying); } else { _playCover('Tum Hi Ho'); }
+          }, icon: Icon(playingTitle == 'Tum Hi Ho' && playerPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill, color: coral, size: 32)),
+        ]),
+      ),
+    )),
+    _subHeading('Gift Wall', action: 'See all', onAction: () => _sheet('Gift Wall', 'Sports Car ×2 • Diamond Ring ×5 • Golden Mic ×14 • Rose ×240. Gift counts are sample display data until linked to gift transactions.')),
+    SizedBox(height: 104, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+      _giftPreview('🏎️','Sports Car','×2','120K'), _giftPreview('💍','Diamond Ring','×5','50K'),
+      _giftPreview('🎤','Golden Mic','×14','28K'), _giftPreview('🌹','Rose','×240','2.4K'),
+    ])),
+    _subHeading('Photo Gallery', action: 'View All', onAction: () => _sheet('Albums', 'Your uploaded profile albums will appear here when photo storage is connected.')),
+    Padding(padding: const EdgeInsets.fromLTRB(15, 0, 15, 22), child: Row(children: [
+      Expanded(child: _photoPreview(0,'Studio')), const SizedBox(width: 8),
+      Expanded(child: _photoPreview(1,'Stage')), const SizedBox(width: 8),
+      Expanded(child: _photoPreview(2,'Moments')),
+    ])),
+  ]));
+
+  Widget _gradeTag(String grade) => Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFFFD76A), borderRadius: BorderRadius.circular(5)), child: Text(grade, style: const TextStyle(color: Color(0xFF704600), fontSize: 9, fontWeight: FontWeight.w900)));
+
+  Widget _giftPreview(String emoji, String title, String count, String value) => Container(
+    width: 88, margin: const EdgeInsets.symmetric(horizontal: 4), padding: const EdgeInsets.all(7),
+    decoration: BoxDecoration(color: const Color(0xFFFFF7F8), borderRadius: BorderRadius.circular(11)),
+    child: Column(children: [Text(emoji, style: const TextStyle(fontSize: 25)), Text(count, style: const TextStyle(color: coral, fontSize: 10, fontWeight: FontWeight.w900)), Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 9, fontWeight: FontWeight.w700)), Text(value, style: const TextStyle(color: muted, fontSize: 8))]),
+  );
+
+  Widget _photoPreview(int index, String label) => InkWell(
+    onTap: () => _sheet('Photo album', label + ' album is a preview; uploaded photos will appear here.'),
+    child: AspectRatio(aspectRatio: 1, child: Container(decoration: _sampleArt(index), child: Stack(children: [
+      const Center(child: Icon(Icons.photo_camera_outlined, color: Colors.white, size: 28)),
+      Positioned(left: 6, bottom: 6, child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+    ]))),
+  );
+
+  Widget _momentContent() => Container(color: const Color(0xFFF7F7F9), child: Column(children: [
+    _subHeading('Moments', action: '+ Create', onAction: _createMoment),
+    if (moments.isEmpty) _empty('No moments yet', 'Share a photo or a thought with your followers.')
+    else ...List.generate(moments.length, (i) => _momentCard(i)),
+    const SizedBox(height: 20),
+  ]));
+
+  Widget _momentCard(int index) {
+    final post = moments[index];
+    final liked = post['liked'] == true;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12), padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [_avatar(18), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
+          Text(post['time'].toString(), style: const TextStyle(color: muted, fontSize: 10)),
+        ])), const Icon(Icons.more_horiz, color: muted)]),
+        const SizedBox(height: 10), Text(post['caption'].toString(), style: const TextStyle(color: ink, fontSize: 12, height: 1.35)),
+        const SizedBox(height: 10), Container(height: 168, width: double.infinity, decoration: _sampleArt(post['tone'] as int), child: const Center(child: Icon(Icons.photo_library_outlined, color: Colors.white, size: 42))),
+        const SizedBox(height: 7), Row(children: [
+          InkWell(onTap: () => setState(() {
+            post['liked'] = !liked;
+            post['likes'] = (post['likes'] as int) + (liked ? -1 : 1);
+          }), child: Row(children: [
+            Icon(liked ? Icons.favorite : Icons.favorite_border, color: liked ? coral : muted, size: 19),
+            const SizedBox(width: 4), Text(post['likes'].toString(), style: const TextStyle(color: muted, fontSize: 11)),
+          ])),
+          const SizedBox(width: 20),
+          InkWell(onTap: () => _showMomentComments(index), child: const Row(children: [
+            Icon(Icons.mode_comment_outlined, color: muted, size: 18), SizedBox(width: 4), Text('Comment', style: TextStyle(color: muted, fontSize: 11)),
+          ])),
+          const Spacer(),
+          IconButton(onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: post['caption'].toString()));
+            _notice('Moment caption copied.');
+          }, icon: const Icon(Icons.share_outlined, color: muted, size: 19)),
+        ]),
+      ]),
+    );
+  }
+
+  Future<void> _createMoment() async {
+    final controller = TextEditingController();
+    final value = await showModalBottomSheet<String>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(18, 20, 18, MediaQuery.of(c).viewInsets.bottom + 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Create Moment', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          TextField(controller: controller, minLines: 3, maxLines: 5, maxLength: 300, decoration: const InputDecoration(hintText: 'What is on your mind?', border: OutlineInputBorder())),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: coral), onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('Publish Moment'))),
+        ]),
+      ),
+    );
+    if (value != null && value.isNotEmpty && mounted) {
+      setState(() => moments.insert(0, {'caption':value, 'time':'Just now', 'likes':0, 'liked':false, 'comments':<String>[], 'tone':moments.length % 4}));
+      _notice('Moment added to timeline.');
+    }
+    controller.dispose();
+  }
+
+  Future<void> _showMomentComments(int index) async {
+    final controller = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => StatefulBuilder(builder: (c, refresh) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 18, 16, MediaQuery.of(c).viewInsets.bottom + 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Comments', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          if ((moments[index]['comments'] as List).isEmpty) const Text('Be the first to comment.', style: TextStyle(color: muted))
+          else ...((moments[index]['comments'] as List).map((v) => ListTile(dense: true, leading: _avatar(14), title: Text(v.toString(), style: const TextStyle(fontSize: 12))))),
+          Row(children: [
+            Expanded(child: TextField(controller: controller, decoration: const InputDecoration(hintText: 'Write a comment'))),
+            IconButton(onPressed: () {
+              final value = controller.text.trim();
+              if (value.isEmpty) return;
+              setState(() => (moments[index]['comments'] as List).add(value));
+              controller.clear(); refresh(() {});
+            }, icon: const Icon(Icons.send, color: coral)),
+          ]),
+        ]),
+      )),
+    );
+    controller.dispose();
+  }
+
+  Widget _playlistContent() => Container(color: Colors.white, child: Column(children: [
+    Padding(padding: const EdgeInsets.fromLTRB(16, 17, 16, 12), child: Row(children: [
+      const Expanded(child: Text('My Playlists', style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900))),
+      FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: coral, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+        onPressed: _createPlaylist, icon: const Icon(Icons.add, size: 16), label: const Text('Create Playlist', style: TextStyle(fontSize: 10))),
+    ])),
+    ...playlists.map((p) => ListTile(
+      onTap: () => _sheet(p['title'].toString(), p['count'].toString() + ' songs • ' + p['plays'].toString() + ' plays. Playlist editing will manage real tracks when connected.'),
+      leading: SizedBox(width: 58, height: 48, child: Stack(children: [
+        Positioned(left: 0, top: 0, child: _sampleArtTile(p['tone'] as int, size: 42)),
+        Positioned(left: 14, top: 5, child: _sampleArtTile((p['tone'] as int) + 1, size: 42)),
+      ])),
+      title: Text(p['title'].toString() + ' (' + p['count'].toString() + ' songs)', style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
+      subtitle: Text(p['plays'].toString() + ' plays', style: const TextStyle(color: muted, fontSize: 10)),
+      trailing: const Icon(Icons.chevron_right, color: muted),
+    )),
+    const SizedBox(height: 18),
+  ]));
+
+  Future<void> _createPlaylist() async {
+    final controller = TextEditingController();
+    final title = await showDialog<String>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Create Playlist'), content: TextField(controller: controller, maxLength: 40, decoration: const InputDecoration(hintText: 'Playlist name')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('Create'))],
+    ));
+    if (title != null && title.isNotEmpty && mounted) {
+      setState(() => playlists.add({'title':title, 'count':0, 'plays':'0', 'tone':playlists.length % 4}));
+      _notice('Playlist created.');
+    }
+    controller.dispose();
+  }
+
+  Widget _coverContent() {
+    final filtered = coverItems.where((s) {
+      if (coverFilter == 1) return s['solo'] == true;
+      if (coverFilter == 2) return s['grade'] == 'SSS';
+      return true;
+    }).toList();
+    return Container(color: Colors.white, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Row(children: [
+        _coverFilterPill('All (28)', 0), const SizedBox(width: 7), _coverFilterPill('Solo (19)', 1), const SizedBox(width: 7), _coverFilterPill('SSS Rank (12)', 2),
+      ])),
+      if (songs.isNotEmpty)
+        ...songs.map((s) => ListTile(
+          onTap: () => _playCover((s['title'] ?? 'My recording').toString()),
+          leading: _sampleArtTile(1, size: 54),
+          title: Text((s['title'] ?? 'My recording').toString(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          subtitle: const Text('Cloud recording', style: TextStyle(fontSize: 10, color: muted)),
+          trailing: const Icon(Icons.play_circle_outline, color: coral),
+        ))
+      else
+        ...filtered.map((s) => ListTile(
+          onTap: () => _playCover(s['title'].toString()),
+          leading: Stack(children: [_sampleArtTile(s['grade'] == 'SSS' ? 0 : 2, size: 54), const Positioned.fill(child: Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 22)))]),
+          title: Text(s['title'].toString(), style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
+          subtitle: Text(s['date'].toString() + ' • ' + s['listeners'].toString() + ' listeners', style: const TextStyle(color: muted, fontSize: 10)),
+          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            _gradeTag(s['grade'].toString()), const SizedBox(height: 4), Text('♥ ' + s['hearts'].toString(), style: const TextStyle(color: coral, fontSize: 9)),
+          ]),
+        )),
+      const SizedBox(height: 15),
+    ]));
+  }
+
+  Widget _coverFilterPill(String label, int index) => InkWell(
+    onTap: () => setState(() => coverFilter = index), borderRadius: BorderRadius.circular(18),
+    child: Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(color: coverFilter == index ? coral : const Color(0xFFF4F2F4), borderRadius: BorderRadius.circular(18)),
+      child: Text(label, style: TextStyle(color: coverFilter == index ? Colors.white : muted, fontSize: 10, fontWeight: FontWeight.w800))),
+  );
+
+  void _playCover(String title) => setState(() { playingTitle = title; playerPlaying = true; });
+
+  Widget _duetContent() => Container(color: Colors.white, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _subHeading('Open Duet Invites'),
+    ...duetInvites.map((invite) => Container(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 9), padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(color: const Color(0xFFFFF7F8), borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        _sampleArtTile(2, size: 48), const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(invite['song'].toString(), style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
+          Text('Invited by ' + invite['host'].toString(), style: const TextStyle(color: muted, fontSize: 10)),
+        ])),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: coral, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7)),
+          onPressed: () { setState(() => invite['joined'] = invite['joined'] != true); _notice(invite['joined'] == true ? 'Duet invite accepted locally.' : 'Duet invite changed.'); },
+          child: Text(invite['joined'] == true ? 'Joined' : 'Join Duet', style: const TextStyle(fontSize: 10))),
+      ]),
+    )),
+    _subHeading('Completed Duets'),
+    ...completedDuets.map((d) => ListTile(
+      leading: SizedBox(width: 54, child: Stack(children: [
+        const Positioned(left: 0, child: CircleAvatar(radius: 18, backgroundColor: Color(0xFFFFC5D3), child: Icon(Icons.person, color: Colors.white, size: 19))),
+        const Positioned(left: 22, child: CircleAvatar(radius: 18, backgroundColor: Color(0xFF91C9E8), child: Icon(Icons.person, color: Colors.white, size: 19))),
+      ])),
+      title: Text(d['song']!, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
+      subtitle: Text(d['a']! + ' + ' + d['b']!, style: const TextStyle(color: muted, fontSize: 10)),
+      trailing: Text(d['score']! + ' pts', style: const TextStyle(color: coral, fontSize: 10, fontWeight: FontWeight.w900)),
+      onTap: () => _sheet('Duet details', d['song']! + ' • duet score ' + d['score']!),
+    )),
+    const SizedBox(height: 16),
+  ]));
+
+  Widget _shortContent() {
+    const titles = ['Kesariya Hook','Tum Hi Ho','Heeriye','Apna Bana Le','Channa Mereya','Raabta','O Maahi','Pehla Nasha'];
+    const views = ['4.8K','3.2K','2.7K','6.1K','1.9K','5.4K','2.2K','1.6K'];
+    return Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(10, 14, 10, 24), child: GridView.builder(
+      shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: titles.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 9 / 16, crossAxisSpacing: 9, mainAxisSpacing: 9),
+      itemBuilder: (context, index) => InkWell(
+        onTap: () => _sheet(titles[index], '15–30 sec hook cover • ' + views[index] + ' views. Actual video playback requires uploaded video media.'),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(decoration: _sampleArt(index), child: Stack(fit: StackFit.expand, children: [
+          Center(child: Icon(Icons.graphic_eq_rounded, color: Colors.white.withOpacity(.55), size: 58)),
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87], stops: [0.48, 1]))),
+          Positioned(left: 9, right: 8, bottom: 9, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titles[index], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5), Row(children: [
+              const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 17), Text(views[index], style: const TextStyle(color: Colors.white, fontSize: 10)),
+              const Spacer(), const Text('0:22', style: TextStyle(color: Colors.white70, fontSize: 9)),
+            ]),
+          ])),
+        ])),
+      ),
+    ));
+  }
+
+  Widget _miniPlayer() {
+    if (playingTitle == null) return const SizedBox.shrink();
+    return Positioned(left: 10, right: 10, bottom: 82, child: Material(
+      elevation: 8, color: Colors.white, borderRadius: BorderRadius.circular(14),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), child: Row(children: [
+        _sampleArtTile(0, size: 38), const SizedBox(width: 9),
+        Expanded(child: Text(playingTitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 12))),
+        IconButton(onPressed: () => setState(() => playerPlaying = !playerPlaying), icon: Icon(playerPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill, color: coral, size: 28)),
+        IconButton(onPressed: () => setState(() => playingTitle = null), icon: const Icon(Icons.close, color: muted, size: 18)),
+      ])),
+    ));
   }
 
   Widget _empty(String title, String subtitle) => Container(width: double.infinity, color: Colors.white, padding: const EdgeInsets.fromLTRB(20, 28, 20, 40), child: Column(children: [
@@ -396,8 +733,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SliverPersistentHeader(pinned: true, delegate: _TabDelegate(_tabs())),
         SliverToBoxAdapter(child: _tabContent()),
       ]),
+      _miniPlayer(),
       Positioned(right: 17, bottom: 22, child: FloatingActionButton(
-        heroTag: 'profileCreatePost', backgroundColor: coral, elevation: 5, onPressed: () => _sheet('Create', 'Choose a post, moment or cover type after publishing tools are connected.'),
+        heroTag: 'profileCreatePost', backgroundColor: coral, elevation: 5, onPressed: _createMoment,
         child: const Icon(Icons.add, color: Colors.white, size: 29),
       )),
     ]));
