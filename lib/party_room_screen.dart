@@ -874,7 +874,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8))),
           const SizedBox(height: 16),
           const Align(alignment: Alignment.centerLeft, child: Text('Room Tools', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
-          ListTile(leading: const Icon(Icons.swap_horizontal_circle_outlined, color: _partyPink), title: const Text('Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), subtitle: Text(_isMultiMode ? 'Currently Multi Mode' : 'Currently Solo Mode', style: const TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showModeSelector(); }),
+          if (_canSwitchMode)
+            ListTile(leading: const Icon(Icons.swap_horizontal_circle_outlined, color: _partyPink), title: const Text('Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), subtitle: Text(_isMultiMode ? 'Currently Multi Mode' : 'Currently Solo Mode', style: const TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showModeSelector(); }),
           if (_canManageRoles)
             ListTile(
               leading: const Icon(Icons.settings_outlined, color: Color(0xFF8BCBFF)),
@@ -1824,6 +1825,7 @@ class _SeatWidget extends StatelessWidget {
     required this.seat,
     required this.onTap,
     required this.locked,
+    required this.size,
     this.avatarUrl,
     this.selected = false,
   });
@@ -1832,104 +1834,88 @@ class _SeatWidget extends StatelessWidget {
   final _PartySeat? seat;
   final VoidCallback onTap;
   final bool locked;
+  final double size;
   final String? avatarUrl;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final occupied = seat != null;
+    final avatarSize = size * 0.72;
     final validAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
     return SizedBox(
-      width: 58,
+      width: size + 10,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withOpacity(0.12),
-                    border: Border.all(
-                      color: selected
-                          ? Colors.white
-                          : occupied
-                              ? const Color(0xFF8EDBFF)
-                              : Colors.white24,
-                      width: selected ? 2.1 : occupied ? 1.8 : 1,
-                    ),
-                    boxShadow: occupied
-                        ? const [
-                            BoxShadow(color: Color(0x6671CFFF), blurRadius: 9, spreadRadius: 1),
-                            BoxShadow(color: Color(0x668EA9C8), blurRadius: 3),
-                          ]
-                        : const [],
-                  ),
-                  child: ClipOval(
-                    child: occupied
-                        ? validAvatar
-                            ? Image.network(avatarUrl!, width: 46, height: 46, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _avatarFallback(seat!.name))
-                            : _avatarFallback(seat!.name)
-                        : Icon(
-                            locked ? Icons.lock : Icons.workspace_premium,
-                            color: Colors.white38,
-                            size: locked ? 17 : 18,
-                          ),
-                  ),
-                ),
-                if (occupied)
-                  Positioned(
-                    left: -5,
-                    top: 14,
-                    child: Icon(Icons.air, color: const Color(0xFF8BCBEE).withOpacity(0.85), size: 13),
-                  ),
-                if (occupied)
-                  Positioned(
-                    right: -5,
-                    top: 14,
-                    child: Icon(Icons.air, color: const Color(0xFFB7C8D8).withOpacity(0.85), size: 13),
-                  ),
-                if (occupied)
-                  Positioned(
-                    right: -1,
-                    bottom: -1,
-                    child: Container(
-                      width: 13,
-                      height: 13,
-                      decoration: BoxDecoration(
-                        color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF171522), width: 1),
-                      ),
-                      child: Icon(seat!.muted ? Icons.mic_off : Icons.mic,
-                          color: Colors.white, size: 8),
-                    ),
-                  ),
+        borderRadius: BorderRadius.circular(18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(
+            width: size + 8,
+            height: size,
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+              if (occupied) ...[
+                Positioned(left: 0, child: Icon(Icons.air, size: size * .52, color: const Color(0xFF69BFFF))),
+                Positioned(right: 0, child: Transform.flip(
+                  flipX: true,
+                  child: Icon(Icons.air, size: size * .52, color: const Color(0xFF9ADFFF)),
+                )),
               ],
-            ),
-            const SizedBox(height: 3),
-            if (occupied)
-              Text(seat!.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700))
-            else
-              const SizedBox(height: 9),
-            if (occupied)
-              const Text('★ 5', style: TextStyle(color: Color(0xFFFFD45C), fontSize: 7, height: 1.05, fontWeight: FontWeight.w800))
-            else
-              const SizedBox(height: 7),
-            const SizedBox(height: 2),
-            Text('NO.${index + 1}', style: const TextStyle(
-              color: Colors.white60, fontSize: 8.5, height: 1, fontWeight: FontWeight.w600)),
-          ],
-        ),
+              Container(
+                width: avatarSize,
+                height: avatarSize,
+                padding: EdgeInsets.all(size * .045),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: occupied
+                      ? const LinearGradient(colors: [Color(0xFFBDEEFF), Color(0xFF2365A9), Color(0xFFE4F7FF)])
+                      : null,
+                  color: occupied ? null : Colors.white.withOpacity(0.12),
+                  border: Border.all(
+                    color: selected ? Colors.white : occupied ? const Color(0xFF8EDBFF) : Colors.white24,
+                    width: selected ? 2 : 1,
+                  ),
+                  boxShadow: occupied
+                      ? const [BoxShadow(color: Color(0x8871CFFF), blurRadius: 13, spreadRadius: 2)]
+                      : const [],
+                ),
+                child: ClipOval(
+                  child: occupied
+                      ? validAvatar
+                          ? Image.network(avatarUrl!, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _avatarFallback(seat!.name))
+                          : _avatarFallback(seat!.name)
+                      : Icon(locked ? Icons.lock : Icons.workspace_premium,
+                          color: Colors.white54, size: size * .30),
+                ),
+              ),
+              if (occupied)
+                Positioned(right: 1, bottom: size * .10,
+                  child: Container(
+                    width: 14, height: 14,
+                    decoration: BoxDecoration(
+                      color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF171522), width: 1),
+                    ),
+                    child: Icon(seat!.muted ? Icons.mic_off : Icons.mic, color: Colors.white, size: 8),
+                  )),
+            ]),
+          ),
+          const SizedBox(height: 2),
+          if (occupied)
+            Text(seat!.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700))
+          else
+            const SizedBox(height: 9),
+          if (occupied)
+            const Text('★ 5', style: TextStyle(color: Color(0xFFFF496D), fontSize: 8, height: 1.05, fontWeight: FontWeight.w900))
+          else
+            const SizedBox(height: 7),
+          const SizedBox(height: 3),
+          Text('NO.${index + 1}', style: const TextStyle(
+            color: Colors.white60, fontSize: 8.5, height: 1, fontWeight: FontWeight.w600)),
+        ]),
       ),
     );
   }
@@ -1937,10 +1923,8 @@ class _SeatWidget extends StatelessWidget {
   Widget _avatarFallback(String name) => Container(
     color: const Color(0xFF49365F),
     alignment: Alignment.center,
-    child: Text(
-      name.isEmpty ? '?' : name[0].toUpperCase(),
-      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
-    ),
+    child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
   );
 }
 
