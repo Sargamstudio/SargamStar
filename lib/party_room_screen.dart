@@ -252,7 +252,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   int _roomExp = 0;
   int _roomLevel = 1;
   int _selectedSeat = -1;
-  int _stageIndex = 0;
   String? _activeSongTitle;
   bool get isOnMicSeat => _selectedSeat >= 0;
   bool get isCurrentSinger => _micOn;
@@ -307,8 +306,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _addSystemMessage(message);
     }
   }
-
-  static const List<String> _lyrics = ['Rang jo lagyo re...', 'Tere sang yaara...', 'Tu jo mila toh...', 'Dil se re, dil se re...'];
 
   @override
   void initState() {
@@ -1029,21 +1026,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 _showUserProfile(rows[i]['user_id'] as String);
               },
             ),
-        ]))),
+        ])),
       );
     } catch (e) { if (mounted) _info('Could not load viewers: $e'); }
   }
 
-  void _showMemberRoleOptions(_PartySeat member) {
-    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
-      builder: (sheetContext) => SafeArea(child: Wrap(children: [
-        const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 4), child: Text('Manage member role', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16))),
-        for (final role in const ['Co-owner', 'Admin', 'Lead Singer'])
-          ListTile(title: Text('Assign $role', style: const TextStyle(color: Colors.white)), onTap: () { setState(() => _memberRoles[member.userId] = role); Navigator.pop(sheetContext); _addSystemMessage('${member.name} is now $role.'); }),
-        ListTile(leading: const Icon(Icons.remove_circle_outline, color: Colors.redAccent), title: const Text('Remove elevated role', style: TextStyle(color: Colors.white)), onTap: () { setState(() => _memberRoles.remove(member.userId)); Navigator.pop(sheetContext); _addSystemMessage('${member.name} role removed.'); }),
-      ])),
-    );
-  }
 
   void _showGiftSheet() => _showGifts();
 
