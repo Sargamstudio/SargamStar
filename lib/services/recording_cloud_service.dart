@@ -14,8 +14,9 @@ class RecordingCloudService {
     final bytes = await readRecordingBytes(localPath);
     if (bytes.isEmpty) throw StateError('The recording is empty.');
     final isWebm = localPath.startsWith('blob:');
-    final extension = isWebm ? 'webm' : 'm4a';
-    final mimeType = isWebm ? 'audio/webm' : 'audio/mp4';
+    final isWav = !isWebm && localPath.toLowerCase().endsWith('.wav');
+    final extension = isWebm ? 'webm' : isWav ? 'wav' : 'm4a';
+    final mimeType = isWebm ? 'audio/webm' : isWav ? 'audio/wav' : 'audio/mp4';
     final safeTitle = title.trim().isEmpty ? 'My song recording' : title.trim();
     if (safeTitle.length > 100) throw const FormatException('Song title must be 100 characters or fewer.');
     final seconds = _durationSeconds(duration);
