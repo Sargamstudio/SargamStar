@@ -1661,22 +1661,22 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     Positioned(left: 16, top: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Material(color: const Color(0xAA07101F), borderRadius: BorderRadius.circular(24),
         child: InkWell(borderRadius: BorderRadius.circular(24), onTap: _showRoomSettings,
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.star, color: Color(0xFFFF4D87), size: 22), const SizedBox(width: 8),
+              const Icon(Icons.star, color: Color(0xFFFF4D87), size: 12), const SizedBox(width: 5),
               Text(_roomDisplayName.isEmpty ? widget.room.id : _roomDisplayName,
-                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-              const SizedBox(width: 7), const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+                style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+              const SizedBox(width: 4), const Icon(Icons.chevron_right, color: Colors.white, size: 12),
             ])))),
       const SizedBox(height: 14),
       InkWell(onTap: () => _info('Room publishing tools will be available soon.'),
-        child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Container(height: 22, padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B12)]),
             borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0xFFFFE6A0), width: 1.5)),
           child: const Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.bolt, color: Colors.white, size: 21), SizedBox(width: 5),
-            Text('Publish', style: TextStyle(color: Color(0xFFFFF0BD), fontSize: 16, fontStyle: FontStyle.italic, fontWeight: FontWeight.w900)),
+            Icon(Icons.bolt, color: Colors.white, size: 12), SizedBox(width: 4),
+            Text('Publish', style: TextStyle(color: Color(0xFFFFF0BD), fontSize: 10, fontStyle: FontStyle.italic, fontWeight: FontWeight.w900)),
           ]))),
       const SizedBox(height: 24),
       InkWell(onTap: _showLevelTasks, child: const Icon(Icons.emoji_events, color: Color(0xFFE8C46B), size: 29)),
@@ -1684,7 +1684,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8))),
     ])),
     Positioned(top: 9, right: 14, child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 56, height: 56, padding: const EdgeInsets.all(3),
+      Container(width: 36, height: 36, padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFD77D), width: 3),
           boxShadow: const [BoxShadow(color: Color(0x99FFD36B), blurRadius: 12)],
           gradient: const LinearGradient(colors: [Color(0xFFFFE6A0), Color(0xFF8E5A12)])),
@@ -1703,27 +1703,27 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         ])),
       const SizedBox(width: 12),
       InkWell(onTap: _showOnlineViewers, child: Row(children: [
-        const Icon(Icons.visibility, color: Colors.white, size: 22), const SizedBox(width: 5),
-        Text('${activeUsers.length}', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+        const Icon(Icons.visibility, color: Colors.white, size: 13), const SizedBox(width: 4),
+        Text('${activeUsers.length}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
       ])),
-      const SizedBox(width: 14),
-      InkWell(onTap: () => Navigator.pop(context), child: const Icon(Icons.power_settings_new, color: Colors.white, size: 31)),
+      const SizedBox(width: 8),
+      InkWell(onTap: () => Navigator.pop(context), child: const Icon(Icons.power_settings_new, color: Colors.white, size: 18)),
     ])),
     Positioned(top: 94, right: 17, child: InkWell(onTap: _showLevelTasks,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 38, height: 45,
+        Container(width: 20, height: 22,
           decoration: const BoxDecoration(color: Color(0xFF147F7B),
             borderRadius: BorderRadius.only(topLeft: Radius.circular(7), bottomRight: Radius.circular(7))),
-          child: Center(child: Text('$_roomLevel', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)))),
+          child: Center(child: Text('$_roomLevel', style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900)))),
         const SizedBox(width: 7),
-        SizedBox(width: 160, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 105, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Text("Today's EXP", style: TextStyle(color: Colors.white70, fontSize: 11))),
             Text('$_roomExp/$_expTarget', style: const TextStyle(color: Color(0xFFFFE6A0), fontSize: 10, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 7),
           ClipRRect(borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(value: _levelProgress, minHeight: 5, backgroundColor: Colors.black54, color: const Color(0xFF00E5FF))),
+            child: LinearProgressIndicator(value: _levelProgress, minHeight: 3, backgroundColor: Colors.black54, color: const Color(0xFF00E5FF))),
         ])),
       ]))),
     Positioned(top: 150, right: 20, child: Text('ID: ${widget.room.id}',
@@ -1830,29 +1830,44 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   ));
 
   Widget _buildActions() => Container(
-    padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+    padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
     decoration: const BoxDecoration(color: Color(0x5510182B), border: Border(top: BorderSide(color: Colors.white10))),
-    child: SafeArea(top: false, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      _dockButton(Icons.chat_bubble, _showChatComposer, size: 43),
+    child: SafeArea(top: false, child: Row(children: [
+      Expanded(child: Container(height: 34,
+        decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(17)),
+        padding: const EdgeInsets.only(left: 12, right: 5),
+        child: Row(children: [
+          Expanded(child: TextField(controller: _chatController, enabled: !_myMuted,
+            textInputAction: TextInputAction.send, onSubmitted: (_) => _sendChat(),
+            style: const TextStyle(color: Colors.white, fontSize: 11.5),
+            decoration: InputDecoration(
+              hintText: _myMuted ? 'You are muted' : 'Say something...',
+              hintStyle: const TextStyle(color: Colors.white54, fontSize: 11.5),
+              border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero,
+            ))),
+          InkWell(onTap: _myMuted ? null : _sendChat, customBorder: const CircleBorder(),
+            child: const SizedBox(width: 25, height: 28, child: Center(
+              child: Icon(Icons.send, color: Colors.white70, size: 15)))),
+        ]))),
+      const SizedBox(width: 7),
       _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
-      _dockButton(Icons.emoji_emotions_rounded, _showReactionPicker),
-      _dockButton(Icons.back_hand_rounded, _raiseHand),
-      _dockButton(Icons.sports_esports_rounded, _showMiniGames, active: true),
-      _dockButton(Icons.menu_rounded, _showRoomTools, badge: 74),
-      _dockButton(Icons.card_giftcard, _showGiftSheet, active: true, gift: true),
+      const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
+      const SizedBox(width: 6), _dockButton(Icons.pan_tool_outlined, _raiseHand),
+      const SizedBox(width: 6), _dockButton(Icons.videogame_asset, _showMiniGames, active: true),
+      const SizedBox(width: 6), _dockButton(Icons.menu, _showRoomTools, badge: 1),
+      const SizedBox(width: 6), _dockButton(Icons.card_giftcard, _showGiftSheet, gift: true),
     ])),
   );
 
   Widget _dockButton(IconData icon, VoidCallback onTap, {
-    int badge = 0, bool active = false, bool gift = false, double size = 39,
+    int badge = 0, bool active = false, bool gift = false, double size = 32,
   }) => SizedBox(width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
     Material(color: gift ? const Color(0xFFFF3D78) : active ? const Color(0xFF43C9C2) : const Color(0xFF20202D),
       shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap,
-        child: Center(child: Icon(icon, color: Colors.white, size: size >= 43 ? 22 : 19)))),
+        child: Center(child: Icon(icon, color: Colors.white, size: 16)))),
     if (badge > 0) Positioned(right: -2, top: -4, child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-      decoration: const BoxDecoration(color: Color(0xFFE52F42), shape: BoxShape.circle),
-      child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))),
+      width: 11, height: 11,
+      decoration: const BoxDecoration(color: Color(0xFFE52F42), shape: BoxShape.circle),)),
   ]));
 
 }
