@@ -933,9 +933,22 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 _rolePill(role),
               ]),
               const SizedBox(height: 8),
-              InkWell(onTap: () {
-                final sid = (profile['sid'] as String?) ?? '';
-                if (!RegExp(r'^\\d{16}
+              InkWell(
+                onTap: () {
+                  final sid = (profile['sid'] as String?) ?? '';
+                  if (sid.length != 16 || int.tryParse(sid) == null) {
+                    _info('A valid 16-digit SID is not available.');
+                    return;
+                  }
+                  Clipboard.setData(ClipboardData(text: sid));
+                  _info('16-digit SID copied.');
+                },
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('SID: ' + ((profile['sid'] as String?) ?? 'Not set'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                  const SizedBox(width: 5),
+                  const Icon(Icons.copy, size: 13, color: Colors.white54),
+                ]),
+              ),
               const SizedBox(height: 17),
               Row(children: [
                 Expanded(child: OutlinedButton(onPressed: role == 'Owner' ? null : () async {
