@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/profile_service.dart';
 import 'services/audio_file_access.dart';
+import 'services/recording_cloud_service.dart';
 
 /// Profile screen. Account stats, tasks and wallet are device-local demo data
 /// until a SargamStar backend and payment provider are connected.
@@ -29,6 +30,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String name = 'Sargam Singer';
   String bio = 'Music is my passion 🎵 Keep singing, keep smiling!';
   List<String> drafts = <String>[];
+  List<Map<String, dynamic>> cloudRecordings = <Map<String, dynamic>>[];
   final AudioPlayer draftPlayer = AudioPlayer();
   String? playingPath;
 
@@ -48,10 +50,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final p = await SharedPreferences.getInstance();
     String? remoteName;
     Map<String, int>? accountStats;
+    List<Map<String, dynamic>>? remoteRecordings;
     try {
       final service = ProfileService();
       remoteName = await service.loadDisplayName();
       accountStats = await service.loadAccountStats();
+      remoteRecordings = await RecordingCloudService().loadMyRecordings();
     } catch (_) {
       // Keep the locally saved profile available if the network is offline.
     }
@@ -80,6 +84,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       recorded = p.getBool('profile_record_done') ?? false;
       gifted = p.getBool('profile_gift_done') ?? false;
       drafts = p.getStringList('sargam_star_recording_drafts') ?? <String>[];
+      cloudRecordings = remoteRecordings ?? <Map<String, dynamic>>[];
       loading = false;
     });
   }
@@ -299,7 +304,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> refreshDrafts() async {
     final p = await SharedPreferences.getInstance();
-    if (mounted) setState(() => drafts = p.getStringList('sargam_star_recording_drafts') ?? <String>[]);
+    List<Map<String, dynamic>> remote = cloudRecordings;
+    try { remote = await RecordingCloudService().loadMyRecordings(); } catch (_) {}
+    if (mounted) setState(() {
+      drafts = p.getStringList('sargam_star_recording_drafts') ?? <String>[];
+      cloudRecordings = remote;
+    });
+  }
+
+  Future<void> playCloudRecording(Map<String, dynamic> row) async {
+    final key = 'cloud:' + (row['id'] as String);
+    try {
+      if (playingPath == key) {
+        await draftPlayer.pause();
+        if (mounted) setState(() => playingPath = null);
+      } else {
+        final url = await RecordingCloudService().createPlaybackUrl(row['audio_path'] as String);
+        await draftPlayer.setUrl(url);
+        if (mounted) setState(() => playingPath = key);
+        await draftPlayer.play();
+      }
+    } catch (e) { notice('Cloud recording playback failed: ' + e.toString()); }
+  }
+
+  Future<void> deleteCloudRecording(Map<String, dynamic> row) async {
+    try {
+      await RecordingCloudService().deleteRecording(row);
+      if (!mounted) return;
+      setState(() => cloudRecordings.removeWhere((item) => item['id'] == row['id']));
+      notice('Cloud recording deleted.');
+    } catch (e) { notice('Could not delete cloud recording: ' + e.toString()); }
   }
 
   List<_Draft> get parsedDrafts => drafts.map((entry) {
@@ -529,42 +563,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget draftsContent() {
     final list = parsedDrafts;
-    if (list.isEmpty) return Container(width: double.infinity, color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(24, 38, 24, 44),
-      child: Column(children: [
-        const Icon(Icons.drafts_outlined, size: 48, color: Color(0xFFD0CFD9)),
-        const SizedBox(height: 12),
-        const Text('No local drafts found', style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 5),
-        const Text('Finish a recording and save it as a draft to see it here.',
-          textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: refreshDrafts, icon: const Icon(Icons.refresh),
-          label: const Text('Refresh drafts')),
-      ]));
-    return Container(color: Colors.white, child: Column(children: [
+    if (list.isEmpty && cloudRecordings.isEmpty) {
+      return Container(width: double.infinity, color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(24, 38, 24, 44),
+        child: Column(children: [
+          const Icon(Icons.drafts_outlined, size: 48, color: Color(0xFFD0CFD9)),
+          const SizedBox(height: 12),
+          const Text('No recordings found', style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          const Text('Save a draft on this device or upload a recording to your private cloud library.',
+            textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(onPressed: refreshDrafts, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
+        ]));
+    }
+    return Container(color: Colors.white, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Row(children: [
-          const Expanded(child: Text('Saved on this device', style: TextStyle(color: muted, fontSize: 10))),
-          Text(list.length.toString() + ' drafts', style: const TextStyle(color: muted, fontSize: 10)),
+          const Expanded(child: Text('My cloud recordings (private)', style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w900))),
+          Text(cloudRecordings.length.toString(), style: const TextStyle(color: muted, fontSize: 10)),
           IconButton(onPressed: refreshDrafts, icon: const Icon(Icons.refresh, size: 18, color: muted)),
         ])),
+      if (cloudRecordings.isEmpty)
+        const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 12), child: Text('No cloud recordings uploaded yet.', style: TextStyle(color: muted, fontSize: 11))),
+      ...cloudRecordings.map((row) {
+        final id = row['id'] as String;
+        final key = 'cloud:' + id;
+        final title = row['title'] as String? ?? 'My recording';
+        final duration = (row['duration_seconds'] as num?)?.toInt() ?? 0;
+        return ListTile(
+          leading: Container(width: 42, height: 42, decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFFFF789D), Color(0xFF8D70D9)]),
+            borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.cloud_done, color: Colors.white)),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          subtitle: Text('${duration ~/ 60}:${(duration % 60).toString().padLeft(2, '0')} • Private cloud', style: const TextStyle(fontSize: 10, color: muted)),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(onPressed: () => playCloudRecording(row), icon: Icon(playingPath == key ? Icons.pause_circle : Icons.play_circle, color: pink, size: 27)),
+            IconButton(onPressed: () => deleteCloudRecording(row), icon: const Icon(Icons.delete_outline, color: muted, size: 21)),
+          ]),
+        );
+      }),
+      const Divider(height: 1),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text('Saved on this device • ${list.length} drafts', style: const TextStyle(color: muted, fontSize: 10))),
       ...list.map((draft) => ListTile(
-        leading: Container(width: 44, height: 44,
-          decoration: BoxDecoration(gradient: const LinearGradient(
-            colors: [Color(0xFFFF789D), Color(0xFF8D70D9)]), borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.music_note, color: Colors.white)),
-        title: Text(draft.song, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-        subtitle: Text(draft.artist + ' • ' + draft.duration,
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: muted)),
+        leading: Container(width: 42, height: 42, decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFFFF789D), Color(0xFF8D70D9)]),
+          borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.music_note, color: Colors.white)),
+        title: Text(draft.song, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        subtitle: Text(draft.artist + ' • ' + draft.duration, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: muted)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(onPressed: () => playDraft(draft),
-            icon: Icon(playingPath == draft.path ? Icons.pause_circle : Icons.play_circle,
-              color: pink, size: 27)),
-          IconButton(onPressed: () => deleteDraft(draft),
-            icon: const Icon(Icons.delete_outline, color: muted, size: 21)),
-        ]))),
+          IconButton(onPressed: () => playDraft(draft), icon: Icon(playingPath == draft.path ? Icons.pause_circle : Icons.play_circle, color: pink, size: 27)),
+          IconButton(onPressed: () => deleteDraft(draft), icon: const Icon(Icons.delete_outline, color: muted, size: 21)),
+        ]),
+      )),
     ]));
   }
 }
