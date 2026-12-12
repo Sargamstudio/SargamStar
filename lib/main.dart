@@ -357,7 +357,14 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
                 const SizedBox(height: 4),
                 Text(song.artist,
                     style: const TextStyle(color: AppColors.muted)),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(10)),
+                  child: const Text('Backing track is not loaded for this sample song. Recording currently captures your microphone only.', style: TextStyle(color: Color(0xFF8A5A13), fontSize: 11)),
+                ),
+                const SizedBox(height: 12),
                 _SingOptionTile(
                   icon: Icons.mic_rounded,
                   title: 'Solo',
