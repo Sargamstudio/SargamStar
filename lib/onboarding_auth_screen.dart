@@ -214,16 +214,32 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   @override
   void dispose() { UserSession.instance.removeListener(_sessionChanged); super.dispose(); }
   Future<void> _start() async {
-    await AppLanguage.load();
-    await UserSession.instance.restore();
-    final existing = Supabase.instance.client.auth.currentUser;
-    if (existing != null) await UserSession.instance.loadFromSupabaseUser(existing);
-    Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-      final u = state.session?.user;
-      if (u != null) UserSession.instance.loadFromSupabaseUser(u);
-    });
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    if (mounted) setState(() => splash = false);
+    try {
+      try {
+        await AppLanguage.load();
+      } catch (_) {}
+      try {
+        await UserSession.instance.restore();
+      } catch (_) {}
+      try {
+        final client = Supabase.instance.client;
+        final existing = client.auth.currentUser;
+        if (existing != null) {
+          await UserSession.instance.loadFromSupabaseUser(existing);
+        }
+        client.auth.onAuthStateChange.listen((state) {
+          final user = state.session?.user;
+          if (user != null) {
+            UserSession.instance.loadFromSupabaseUser(user);
+          }
+        });
+      } catch (_) {
+        // Keep the app launchable even if auth restoration or the network fails.
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+    } finally {
+      if (mounted) setState(() => splash = false);
+    }
   }
   @override
   Widget build(BuildContext context) {
