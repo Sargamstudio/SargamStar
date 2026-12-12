@@ -386,18 +386,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
-  Widget _task(IconData icon, String title, String progress, String reward) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Row(children: [
-      CircleAvatar(radius: 17, backgroundColor: Colors.white10, child: Icon(icon, color: _partyPink, size: 17)),
-      const SizedBox(width: 10),
-      Expanded(child: Text(title, style: const TextStyle(color: Colors.white70, fontSize: 12))),
-      Text(progress, style: const TextStyle(color: Colors.white54, fontSize: 10)),
-      const SizedBox(width: 9),
-      Text(reward, style: const TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w800, fontSize: 10)),
-    ]),
-  );
-
   Widget _levelBadge() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
     decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFC857), Color(0xFFFF8A3D)]), borderRadius: BorderRadius.circular(12)),
