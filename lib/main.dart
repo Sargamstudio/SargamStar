@@ -68,7 +68,12 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
 
   void _retry() {
     setState(() {
-      _initialization = _initializeBackend();
+      _initialization = _initializeBackend().timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException(
+          'Supabase startup timed out after 15 seconds.',
+        ),
+      );
     });
   }
 
