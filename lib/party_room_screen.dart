@@ -1664,16 +1664,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             gradient: const LinearGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B12)]),
             borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0xFFFFE6A0), width: 1.5)),
           child: const Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.bolt, color: Colors.white, size: 25), SizedBox(width: 5),
+            Icon(Icons.bolt, color: Colors.white, size: 21), SizedBox(width: 5),
             Text('Publish', style: TextStyle(color: Color(0xFFFFF0BD), fontSize: 16, fontStyle: FontStyle.italic, fontWeight: FontWeight.w900)),
           ]))),
       const SizedBox(height: 24),
-      InkWell(onTap: _showLevelTasks, child: const Icon(Icons.emoji_events, color: Color(0xFFE8C46B), size: 37)),
+      InkWell(onTap: _showLevelTasks, child: const Icon(Icons.emoji_events, color: Color(0xFFE8C46B), size: 29)),
       Container(width: 47, height: 5, margin: const EdgeInsets.only(left: 3, top: 3),
         decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8))),
     ])),
     Positioned(top: 9, right: 14, child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 64, height: 64, padding: const EdgeInsets.all(4),
+      Container(width: 56, height: 56, padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFD77D), width: 3),
           boxShadow: const [BoxShadow(color: Color(0x99FFD36B), blurRadius: 12)],
           gradient: const LinearGradient(colors: [Color(0xFFFFE6A0), Color(0xFF8E5A12)])),
@@ -1686,9 +1686,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900))
                 : null,
           ),
-          const Positioned(top: -13, child: Icon(Icons.workspace_premium, color: Color(0xFFFFE7A0), size: 22)),
-          const Positioned(left: -12, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 20)),
-          const Positioned(right: -12, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 20)),
+          const Positioned(top: -13, child: Icon(Icons.workspace_premium, color: Color(0xFFFFE7A0), size: 18)),
+          const Positioned(left: -10, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 16)),
+          const Positioned(right: -10, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 16)),
         ])),
       const SizedBox(width: 12),
       InkWell(onTap: _showOnlineViewers, child: Row(children: [
@@ -1729,7 +1729,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Widget _buildSeats() {
     final width = MediaQuery.sizeOf(context).width;
-    final seatSize = (width * 0.125).clamp(48.0, 108.0);
+    final seatSize = (width * 0.105).clamp(42.0, 92.0);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       _buildHostSeat(),
       SizedBox(height: width * 0.075),
@@ -1744,9 +1744,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Widget _buildHostSeat() => Column(mainAxisSize: MainAxisSize.min, children: [
-    Container(width: 66, height: 66,
+    Container(width: 56, height: 56,
       decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12, border: Border.all(color: Colors.white10)),
-      child: const Icon(Icons.person, color: Colors.white70, size: 39)),
+      child: const Icon(Icons.person, color: Colors.white70, size: 31)),
     const SizedBox(height: 3),
     const Text('Host', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
     const SizedBox(height: 9),
@@ -1803,7 +1803,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       return Padding(padding: const EdgeInsets.only(bottom: 7),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           InkWell(onTap: profileTap, customBorder: const CircleBorder(),
-            child: CircleAvatar(radius: 12, backgroundColor: const Color(0xFF365B87),
+            child: CircleAvatar(radius: 10, backgroundColor: const Color(0xFF365B87),
               child: message.system ? const Icon(Icons.campaign_rounded, size: 13, color: Colors.white)
                 : Text(displayName.isEmpty ? '?' : displayName[0].toUpperCase(),
                   style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))),
@@ -1822,7 +1822,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
     decoration: const BoxDecoration(color: Color(0x5510182B), border: Border(top: BorderSide(color: Colors.white10))),
     child: SafeArea(top: false, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      _dockButton(Icons.chat_bubble, _showChatComposer, size: 48),
+      _dockButton(Icons.chat_bubble, _showChatComposer, size: 43),
       _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
       _dockButton(Icons.emoji_emotions_rounded, _showReactionPicker),
       _dockButton(Icons.back_hand_rounded, _raiseHand),
@@ -1833,11 +1833,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   );
 
   Widget _dockButton(IconData icon, VoidCallback onTap, {
-    int badge = 0, bool active = false, bool gift = false, double size = 43,
+    int badge = 0, bool active = false, bool gift = false, double size = 39,
   }) => SizedBox(width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
     Material(color: gift ? const Color(0xFFFF3D78) : active ? const Color(0xFF43C9C2) : const Color(0xFF20202D),
       shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap,
-        child: Center(child: Icon(icon, color: Colors.white, size: size >= 48 ? 25 : 23)))),
+        child: Center(child: Icon(icon, color: Colors.white, size: size >= 43 ? 22 : 19)))),
     if (badge > 0) Positioned(right: -2, top: -4, child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
       decoration: const BoxDecoration(color: Color(0xFFE52F42), shape: BoxShape.circle),
@@ -1881,7 +1881,7 @@ class _SeatWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final occupied = seat != null;
-    final avatarSize = size * 0.72;
+    final avatarSize = size * 0.64;
     final validAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
     return SizedBox(
       width: size + 10,
@@ -1894,7 +1894,7 @@ class _SeatWidget extends StatelessWidget {
             height: size,
             child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
               if (occupied) ...[
-                Positioned(left: 0, child: Icon(Icons.air, size: size * .52, color: const Color(0xFF69BFFF))),
+                Positioned(left: 0, child: Icon(Icons.air, size: size * .40, color: const Color(0xFF69BFFF))),
                 Positioned(right: 0, child: Transform.flip(
                   flipX: true,
                   child: Icon(Icons.air, size: size * .52, color: const Color(0xFF9ADFFF)),
@@ -1925,19 +1925,19 @@ class _SeatWidget extends StatelessWidget {
                               errorBuilder: (_, __, ___) => _avatarFallback(seat!.name))
                           : _avatarFallback(seat!.name)
                       : Icon(locked ? Icons.lock : Icons.workspace_premium,
-                          color: Colors.white54, size: size * .30),
+                          color: Colors.white54, size: size * .25),
                 ),
               ),
               if (occupied)
                 Positioned(right: 1, bottom: size * .10,
                   child: Container(
-                    width: 14, height: 14,
+                    width: 12, height: 12,
                     decoration: BoxDecoration(
                       color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFF171522), width: 1),
                     ),
-                    child: Icon(seat!.muted ? Icons.mic_off : Icons.mic, color: Colors.white, size: 8),
+                    child: Icon(seat!.muted ? Icons.mic_off : Icons.mic, color: Colors.white, size: 7),
                   )),
             ]),
           ),
