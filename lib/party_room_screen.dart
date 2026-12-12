@@ -273,9 +273,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   List<Map<String, dynamic>> _pendingMicRequests = <Map<String, dynamic>>[];
   String? _floatingReaction;
   String? _floatingGiftBanner;
+  Map<String, dynamic>? _angelWingEntry;
   String? _activeGame;
   Timer? _reactionTimer;
   Timer? _giftTimer;
+  Timer? _angelWingTimer;
   String _roomDisplayName = '';
   String _roomBackgroundTheme = 'neon_laser_stage';
   String? _roomBackgroundUrl;
@@ -512,9 +514,48 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     } catch (_) {}
   }
 
+  Future<bool> _confirmRoomGuardPayment() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return false;
+    final profile = await _partyService.loadPublicProfile(userId);
+    final sid = profile['sid'] as String? ?? '';
+    // Only the server-side profile SID is trusted for free official entry.
+    if (sid == '8946081878631159') return true;
+    final wallet = await _partyService.loadWallet();
+    final balance = (wallet['coin_balance'] as num?)?.toInt() ?? 0;
+    if (!mounted) return false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _partyPanel,
+        title: const Text('Activate Room Guard', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+        content: Text(
+          'Room entry requires 200 Coins. Your balance: $balance Coins.\n\nRoom Owner, Co-owner and Admin also need to pay.',
+          style: const TextStyle(color: Colors.white70, height: 1.4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel')),
+          FilledButton(
+            onPressed: balance >= 200 ? () => Navigator.pop(dialogContext, true) : null,
+            child: const Text('Activate Room Guard (200 Coins)'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<void> _connectRoom() async {
     try {
-      await _partyService.joinRoom(widget.room.dbId);
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in required');
+      final profile = await _partyService.loadPublicProfile(userId);
+      final isOfficialDeveloper = (profile['sid'] as String? ?? '') == '8946081878631159';
+      final activateGuard = isOfficialDeveloper ? false : await _confirmRoomGuardPayment();
+      if (!isOfficialDeveloper && !activateGuard) return;
+      await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard);
       await _refreshRoomGiftRanking();
       _presenceTimer?.cancel();
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
@@ -614,6 +655,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             if (mounted) setState(() => _floatingGiftBanner = null);
           });
           _refreshRoomGiftRanking();
+        } else if (type == 'angel_wing_entry') {
+          setState(() => _angelWingEntry = payload);
+          _angelWingTimer?.cancel();
+          _angelWingTimer = Timer(const Duration(seconds: 7), () {
+            if (mounted) setState(() => _angelWingEntry = null);
+          });
         }
       }, onError: (Object error) { if (mounted) _info('Room event updates failed: $error'); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
@@ -651,6 +698,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _micRequestsSubscription?.cancel();
     _reactionTimer?.cancel();
     _giftTimer?.cancel();
+    _angelWingTimer?.cancel();
     _presenceTimer?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
@@ -1929,6 +1977,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel)),
     child: Scaffold(backgroundColor: _partyBg, body: Stack(children: [
       Positioned.fill(child: _buildRoomBackground()),
+      if (_angelWingEntry != null)
+        Positioned(top: 170, left: 12, right: 12, child: _buildAngelWingEntry()),
       SafeArea(child: Column(children: [
         _buildHeader(),
         Expanded(child: _roomMinimized
@@ -2271,6 +2321,58 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         // Keep the initials fallback when a public avatar is unavailable.
       }
     }
+  }
+
+  Widget _buildAngelWingEntry() {
+    final entry = _angelWingEntry ?? const <String, dynamic>{};
+    final name = entry['display_name'] as String? ?? 'App Developer';
+    final avatar = entry['avatar_url'] as String? ?? '';
+    return IgnorePointer(child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.72, end: 1.0),
+      duration: const Duration(milliseconds: 850),
+      curve: Curves.easeOutBack,
+      builder: (context, scale, child) => Opacity(
+        opacity: scale.clamp(0.0, 1.0),
+        child: Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()..setEntry(3, 2, 0.0015)..rotateY((1 - scale) * 0.55)..scale(scale),
+          child: child,
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFFFDE9A8), Color(0xFFB97818), Color(0xFF4A2A0A)],
+          ),
+          border: Border.all(color: const Color(0xFFFFE9A8), width: 1.8),
+          boxShadow: const [BoxShadow(color: Color(0x99FFC857), blurRadius: 26, spreadRadius: 3)],
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Text('🪽', style: TextStyle(fontSize: 32)),
+          const SizedBox(width: 9),
+          CircleAvatar(
+            radius: 25,
+            backgroundColor: const Color(0xFFFFE8A3),
+            backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+            child: avatar.isEmpty ? const Icon(Icons.person, color: Color(0xFF6A4311), size: 27) : null,
+          ),
+          const SizedBox(width: 9),
+          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            const Text('OFFICIAL APP DEVELOPER', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Color(0xFF3B2108), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+            const Text('GOLDEN ROYAL ANGEL WING ENTRY',
+              style: TextStyle(color: Color(0xFFFFF4D2), fontSize: 8, fontWeight: FontWeight.w900)),
+          ])),
+          const SizedBox(width: 8),
+          const Text('🪽', style: TextStyle(fontSize: 32)),
+        ]),
+      ),
+    ));
   }
 
   Widget _buildChat() => ClipRect(child: ListView.builder(
