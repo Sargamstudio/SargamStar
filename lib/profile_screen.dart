@@ -83,15 +83,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> loadProfile() async {
     final prefs = await SharedPreferences.getInstance();
     String? remoteName;
+    Map<String, dynamic>? profileDetails;
     Map<String, int>? stats;
     Map<String, int>? progress;
     List<Map<String, dynamic>>? recordings;
-    var storedSid = prefs.getString('sargamstar_profile_sid');
-
-    if (storedSid == null || !RegExp(r'^\\d{16}$').hasMatch(storedSid)) {
-      storedSid = generate16DigitSid();
-      await prefs.setString('sargamstar_profile_sid', storedSid);
-    }
 
     try {
       final service = ProfileService();
@@ -101,7 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       progress = await service.loadProgress();
       recordings = await RecordingCloudService().loadMyRecordings();
     } catch (_) {
-      // Offline mode: keep the locally cached profile visible.
+      // Keep cached display values if the network is temporarily unavailable.
     }
 
     if (!mounted) return;
@@ -116,7 +111,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           (Supabase.instance.client.auth.currentUser?.userMetadata?['display_name']
                   as String? ??
               'Sargam Singer');
-      bio = profileDetails?['bio'] as String? ?? prefs.getString('profile_bio') ?? bio;
+      bio = profileDetails?['bio'] as String? ??
+          prefs.getString('profile_bio') ??
+          bio;
       level = progress?['level'] ?? prefs.getInt('profile_user_level') ?? 1;
       exp = progress?['exp'] ?? prefs.getInt('profile_user_exp') ?? 0;
       coins = stats?['coins'] ?? 0;
