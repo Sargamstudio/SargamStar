@@ -909,37 +909,43 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   );
 
   Widget _buildStage() => Container(
-    width: double.infinity, padding: const EdgeInsets.fromLTRB(14, 13, 14, 15),
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(14, 13, 14, 15),
     decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF33213D), Color(0xFF1A263B)]), border: Border.all(color: Colors.white10)),
     child: Column(children: [
       Row(children: [
-        const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 18), const SizedBox(width: 7),
+        const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 18),
+        const SizedBox(width: 7),
         Expanded(child: Text(_isMultiMode ? 'MULTI MODE • LIVE LYRICS' : 'SOLO KARAOKE STAGE', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1))),
+        if (!_isMultiMode && _micOn) Container(width: 27, height: 27, decoration: const BoxDecoration(color: _partyPink, shape: BoxShape.circle), child: const Icon(Icons.mic_rounded, color: Colors.white, size: 16)),
+        const SizedBox(width: 7),
         Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.red.withValues(alpha: .18), borderRadius: BorderRadius.circular(10)), child: const Text('● LIVE', style: TextStyle(color: Color(0xFFFF7373), fontSize: 9, fontWeight: FontWeight.w900))),
       ]),
       const SizedBox(height: 13),
       if (!_isMultiMode) ...[
-        if (_canPickSongs) Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: _partyPink), child: const Icon(Icons.mic, color: Colors.white, size: 20)),
-        const SizedBox(height: 8), const Text('Now Singing', style: TextStyle(color: Colors.white54, fontSize: 10)),
-        Text(_songQueue.isNotEmpty ? _songQueue.first : 'Waiting for a song', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
-        const SizedBox(height: 8),
-      ] else
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          CircleAvatar(radius: 17, backgroundColor: _partyPink, child: const Icon(Icons.mic, color: Colors.white, size: 18)),
-          const SizedBox(width: 8), const Text('Current singer', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
-          const SizedBox(width: 8), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFFFC857).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: const Text('SSS', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w900, fontSize: 10))),
-        ]),
-      AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: Text(_lyrics[_stageIndex % _lyrics.length], key: ValueKey(_stageIndex % _lyrics.length), textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: _isMultiMode ? 17 : 21, height: 1.4, fontWeight: FontWeight.w900))),
-      const SizedBox(height: 10),
-      Row(children: [const Text('VOCAL SCORE', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)), const Spacer(), Text(_isMultiMode ? 'SS' : 'A  •  S  •  SS  •  SSS', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900))]),
-      const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: .78, minHeight: 5, backgroundColor: Colors.white12, color: _partyPink)),
-      const SizedBox(height: 7),
-      if (!_isMultiMode) Container(width: double.infinity, padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(10)), child: Text('Next in Queue  •  ${_songQueue.length > 1 ? _songQueue[1] : 'No next song'}', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
-      if (_canPickSongs && _isMultiMode && _songQueue.isNotEmpty) Row(children: [
-        Expanded(child: Text('♫ ${_songQueue.first}', style: const TextStyle(color: Colors.white70, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis)),
-        TextButton(onPressed: _skipCurrentSong, child: const Text('Skip', style: TextStyle(color: _partyPink, fontWeight: FontWeight.w900))),
-      ]),
-      const SizedBox(height: 3), const Text('Demo lyric and vocal grade display • pitch analysis is not connected', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
+        Text(_songQueue.isNotEmpty ? _songQueue.first : 'Waiting for a song', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+        const SizedBox(height: 12),
+        Container(width: double.infinity, constraints: const BoxConstraints(minHeight: 76), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .055), borderRadius: BorderRadius.circular(12)),
+          child: Text(_songQueue.isEmpty ? 'Select a song to start karaoke' : 'Timed song lyrics will appear here when a lyric-synced karaoke track is loaded.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5, fontWeight: FontWeight.w700))),
+        const SizedBox(height: 12),
+        Row(children: [const Text('SINGING SCORE', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)), const Spacer(), const Text('--', style: TextStyle(color: Color(0xFFFFD166), fontSize: 12, fontWeight: FontWeight.w900))]),
+        const SizedBox(height: 7),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: const LinearProgressIndicator(value: 0, minHeight: 5, backgroundColor: Colors.white12, color: _partyPink)),
+        const SizedBox(height: 7),
+        Row(children: const [Expanded(child: Text('Song EXP', style: TextStyle(color: Colors.white54, fontSize: 10))), Text('-- EXP', style: TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900))]),
+        const SizedBox(height: 5),
+        const Text('Live pitch scoring and song EXP are not connected yet; no score is fabricated.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
+      ] else ...[
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [CircleAvatar(radius: 17, backgroundColor: _partyPink, child: const Icon(Icons.mic, color: Colors.white, size: 18)), const SizedBox(width: 8), const Text('Current singer', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFFFC857).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: const Text('SSS', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w900, fontSize: 10)))]),
+        AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: Text(_lyrics[_stageIndex % _lyrics.length], key: ValueKey(_stageIndex % _lyrics.length), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.4, fontWeight: FontWeight.w900))),
+        const SizedBox(height: 10),
+        Row(children: [const Text('VOCAL SCORE', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)), const Spacer(), const Text('Demo only', style: TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900))]),
+        const SizedBox(height: 6),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: const LinearProgressIndicator(value: 0, minHeight: 5, backgroundColor: Colors.white12, color: _partyPink)),
+        const SizedBox(height: 7),
+        if (_canPickSongs && _songQueue.isNotEmpty) Row(children: [Expanded(child: Text('♫ ${_songQueue.first}', style: const TextStyle(color: Colors.white70, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis)), TextButton(onPressed: _skipCurrentSong, child: const Text('Skip', style: TextStyle(color: _partyPink, fontWeight: FontWeight.w900)))]),
+        const Text('Pitch analysis is not connected', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
+      ],
     ]),
   );
 
@@ -986,6 +992,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     decoration: const BoxDecoration(color: Color(0xFF191923), border: Border(top: BorderSide(color: Colors.white10))),
     child: SafeArea(top: false, child: Row(children: [
       Expanded(child: Container(height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(24)), child: TextField(controller: _chatController, style: const TextStyle(color: Colors.white, fontSize: 11), textInputAction: TextInputAction.send, onSubmitted: (_) => _sendChat(), decoration: const InputDecoration(hintText: 'Say something...', hintStyle: TextStyle(color: Colors.white38, fontSize: 10), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11), border: InputBorder.none)))),
+      if (!_isMultiMode && isOnMicSeat) ...[
+        const SizedBox(width: 5),
+        _dockButton(_micOn ? Icons.mic_rounded : Icons.mic_none_rounded, _togglePartyMic, active: _micOn, size: 36),
+      ],
       if (_canPickSongs) ...[
         const SizedBox(width: 5),
         _dockButton(Icons.queue_music_rounded, _showQueue, badge: _songQueue.length, size: 36),
