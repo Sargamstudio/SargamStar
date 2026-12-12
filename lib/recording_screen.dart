@@ -484,10 +484,6 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     } finally { if (mounted) setState(() => _saving = false); }
   }
 
-  Future<void> _postRecording() async {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your recording is saved locally. Online posting will work after the SargamStar account and storage backend are connected.')));
-  }
-
   @override
   void dispose() { _previewPlayer.dispose(); super.dispose(); }
 
@@ -555,13 +551,15 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('VOICE EFFECTS', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 5),
+        const Text('Audio effects are shown as a preview only; processing is not enabled in this build.', style: TextStyle(color: muted, fontSize: 10)),
         const SizedBox(height: 13),
         Wrap(spacing: 8, runSpacing: 9, children: effects.map((name) {
           final selected = _effect == name;
           return ChoiceChip(
             label: Text(name),
             selected: selected,
-            onSelected: (_) => setState(() => _effect = name),
+            onSelected: null,
             selectedColor: const Color(0xFFFF5C91),
             backgroundColor: const Color(0xFF292938),
             labelStyle: TextStyle(color: selected ? Colors.white : muted, fontSize: 11, fontWeight: FontWeight.w700),
@@ -586,7 +584,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           const Expanded(child: Text('Reverb / Echo', style: TextStyle(color: Colors.white, fontSize: 11))),
           Text('${(_reverb * 100).round()}%', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
-        Slider(value: _reverb, onChanged: (v) => setState(() => _reverb = v),
+        Slider(value: _reverb, onChanged: null,
             activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
         const SizedBox(height: 5),
         Row(children: [
@@ -596,7 +594,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           Text('${_sync >= 0 ? '+' : ''}${_sync.round()} ms', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
         Slider(value: _sync, min: -500, max: 500, divisions: 100,
-            onChanged: (v) => setState(() => _sync = v),
+            onChanged: null,
             activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
         const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('-500 ms', style: TextStyle(color: muted, fontSize: 9)),
@@ -621,9 +619,9 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         )),
         const SizedBox(width: 12),
         Expanded(child: ElevatedButton.icon(
-          onPressed: _postRecording,
-          icon: const Icon(Icons.publish_rounded),
-          label: const Text('Post'),
+          onPressed: null,
+          icon: const Icon(Icons.cloud_upload_outlined),
+          label: const Text('Post (backend needed)'),
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
         )),
