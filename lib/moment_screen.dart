@@ -233,12 +233,15 @@ class _MomentVideoPreviewState extends State<_MomentVideoPreview> {
   void initState() {
     super.initState();
     _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..addListener(_refreshVideoState)
       ..initialize().then((_) { if (mounted) setState(() {}); })
         .catchError((_) { if (mounted) setState(() => _failed = true); });
   }
 
+  void _refreshVideoState() { if (mounted) setState(() {}); }
+
   @override
-  void dispose() { _controller.dispose(); super.dispose(); }
+  void dispose() { _controller.removeListener(_refreshVideoState); _controller.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
