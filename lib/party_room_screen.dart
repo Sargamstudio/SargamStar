@@ -283,6 +283,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   bool _micOn = false;
   bool _roomLocked = false;
   int _roomExp = 0;
+  int _roomGiftCoinTotal = 0;
   int _roomLevel = 1;
   int _selectedSeat = -1;
   String? _activeSongTitle;
@@ -366,6 +367,126 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _seats = List<_PartySeat?>.filled(8, null);
     _connectRoom();
     _loadHostAvatar();
+    _refreshRoomGiftRanking();
+  }
+
+
+  Future<List<Map<String, dynamic>>> _refreshRoomGiftRanking() async {
+    try {
+      final rows = await _partyService.loadRoomGiftRanking(widget.room.dbId);
+      final total = rows.fold<int>(0, (sum, row) => sum + ((row['total_coins'] as num?)?.toInt() ?? 0));
+      if (mounted) setState(() => _roomGiftCoinTotal = total);
+      return rows;
+    } catch (e) {
+      if (mounted) _info('Could not load room gift ranking: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> _showRoomGiftRanking() async {
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await _refreshRoomGiftRanking();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _partyPanel,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheet) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          minChildSize: 0.4,
+          maxChildSize: 0.94,
+          builder: (context, controller) => Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+              child: Row(children: [
+                const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD36B), size: 22),
+                const SizedBox(width: 9),
+                const Expanded(child: Text('This Room · Gift Ranking',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0x22FFD36B),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0x55FFD36B)),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.star_rounded, color: Color(0xFFFFD36B), size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('Total gift coins in this room',
+                    style: TextStyle(color: Colors.white70, fontSize: 11))),
+                  Text('$_roomGiftCoinTotal',
+                    style: const TextStyle(color: Color(0xFFFFD36B), fontSize: 18, fontWeight: FontWeight.w900)),
+                ]),
+              ),
+            ),
+            Expanded(child: rows.isEmpty
+              ? const Center(child: Text('No gifts sent in this room yet.',
+                  style: TextStyle(color: Colors.white54, fontSize: 12)))
+              : ListView.separated(
+                  controller: controller,
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(color: Colors.white10, height: 1),
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    final name = (row['display_name'] as String?)?.trim().isNotEmpty == true
+                      ? (row['display_name'] as String).trim()
+                      : (row['username'] as String? ?? 'Singer');
+                    final avatar = row['avatar_url'] as String?;
+                    final sid = row['sid']?.toString() ?? '—';
+                    final coins = (row['total_coins'] as num?)?.toInt() ?? 0;
+                    final gifts = (row['gift_count'] as num?)?.toInt() ?? 0;
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                      leading: SizedBox(width: 48, child: Stack(clipBehavior: Clip.none, children: [
+                        CircleAvatar(radius: 22, backgroundColor: const Color(0xFF42334D),
+                          backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                          child: avatar == null || avatar.isEmpty
+                            ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))
+                            : null),
+                        Positioned(left: -3, top: -5, child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: index == 0 ? const Color(0xFFFFC94A) : const Color(0xFF454252),
+                            borderRadius: BorderRadius.circular(9)),
+                          child: Text('${index + 1}', style: TextStyle(
+                            color: index == 0 ? Colors.black : Colors.white,
+                            fontSize: 9, fontWeight: FontWeight.w900)),
+                        )),
+                      ])),
+                      title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                      subtitle: Text('ID: $sid  ·  $gifts gifts',
+                        style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text('$coins', style: const TextStyle(color: Color(0xFFFFD36B), fontSize: 14, fontWeight: FontWeight.w900)),
+                        const Text('Coins', style: TextStyle(color: Colors.white54, fontSize: 9)),
+                      ]),
+                      onTap: () {
+                        Navigator.pop(sheet);
+                        _showUserProfile(row['sender_id'] as String, fallbackName: name);
+                      },
+                    );
+                  },
+                )),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadHostAvatar() async {
@@ -1967,7 +2088,20 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         child: InkWell(borderRadius: BorderRadius.circular(24), onTap: _showRoomSettings,
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.star, color: Color(0xFFFF4D87), size: 12), const SizedBox(width: 5),
+              InkWell(
+                onTap: _showRoomGiftRanking,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.star, color: Color(0xFFFFD36B), size: 14),
+                    const SizedBox(width: 3),
+                    Text('$_roomGiftCoinTotal', style: const TextStyle(
+                      color: Color(0xFFFFE6A0), fontSize: 10, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 7),
               Text(_roomDisplayName.isEmpty ? widget.room.id : _roomDisplayName,
                 style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
               const SizedBox(width: 4), const Icon(Icons.chevron_right, color: Colors.white, size: 12),
