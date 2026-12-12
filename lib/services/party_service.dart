@@ -324,6 +324,11 @@ class PartyService {
     return {'coin_balance': (row?['coin_balance'] as num?)?.toInt() ?? 0};
   }
 
+  Future<String?> loadRoomStaffRole() async {
+    final role = await _client.rpc('get_party_room_staff_role');
+    return role as String?;
+  }
+
   Future<void> publishRoomAnnouncement(String roomId, String announcement) async {
     await _client.rpc('update_party_room_announcement', params: {
       'p_room_id': roomId, 'p_announcement': announcement,
