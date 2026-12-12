@@ -33,8 +33,10 @@ class _MomentScreenState extends State<MomentScreen> {
   Future<void> _loadPosts() async {
     try {
       final rows = await _service.loadPosts();
+      final followingIds = await _service.loadFollowingIds();
       if (!mounted) return;
       setState(() {
+        _following..clear()..addAll(followingIds);
         _posts..clear()..addAll(rows.map(_MomentPost.fromMap));
         _liked..clear()..addAll(rows.where((r) => r['liked_by_me'] == true).map((r) => r['id'] as String));
         _loading = false;
@@ -161,7 +163,7 @@ class _MomentScreenState extends State<MomentScreen> {
           final id = post.id;
           return _MomentPostCard(
             post: post, liked: _liked.contains(id), following: _following.contains(id), playing: _playing.contains(id),
-            onFollow: () => _notice('Follow is being connected next.'),
+            onFollow: () async { final wasFollowing = _following.contains(post.authorId); try { await _service.toggleFollow(post.authorId, wasFollowing); final ids = await _service.loadFollowingIds(); if (mounted) setState(() { _following..clear()..addAll(ids); }); } catch (e) { _notice('Follow update failed: ' + e.toString()); } },
             onLike: () async { final wasLiked = _liked.contains(id); try { await _service.toggleLike(id, wasLiked); await _loadPosts(); } catch (e) { _notice('Like failed: $e'); } },
             onPlay: () => _notice('Audio playback is not connected to Moment posts yet.'),
             onComment: () => _comments(post), onGift: () => _gift(post),
@@ -175,14 +177,14 @@ class _MomentScreenState extends State<MomentScreen> {
 }
 
 class _MomentPost {
-  const _MomentPost({required this.id, required this.name, required this.handle, required this.song, required this.artist, required this.grade, required this.level, required this.wealth, required this.likes, required this.comments, required this.avatar, required this.color, required this.caption});
+  const _MomentPost({required this.id, required this.authorId, required this.name, required this.handle, required this.song, required this.artist, required this.grade, required this.level, required this.wealth, required this.likes, required this.comments, required this.avatar, required this.color, required this.caption});
   factory _MomentPost.fromMap(Map<String, dynamic> row) {
     final name = row['author_name'] as String? ?? 'Singer';
     final palette = [const Color(0xFFFFB4C8), const Color(0xFFB8C9FF), const Color(0xFFFFD6A5)];
     final color = palette[name.hashCode.abs() % palette.length];
-    return _MomentPost(id: row['id'] as String, name: name, handle: '@singer', song: 'Sargam Moment', artist: 'SargamStar', grade: 'NEW', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '');
+    return _MomentPost(id: row['id'] as String, authorId: row['user_id'] as String, name: name, handle: '@singer', song: 'Sargam Moment', artist: 'SargamStar', grade: 'NEW', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '');
   }
-  final String id;
+  final String id, authorId;
   final String name, handle, song, artist, grade, avatar, caption;
   final int level, wealth, likes, comments;
   final Color color;
