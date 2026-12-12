@@ -248,8 +248,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
-  int _roomExp = 680;
-  int _roomLevel = 12;
+  int _roomExp = 0;
+  int _roomLevel = 1;
   int _selectedSeat = -1;
   int _stageIndex = 0;
   String? _activeSongTitle;
@@ -265,14 +265,40 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
   bool get _canSwitchMode => _myRole == 'Owner' || _myRole == 'Co-owner';
   bool get _canManageRoles => _myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin';
-  int get _expTarget => 3000;
+  int get _expTarget => getTargetExpForLevel(_roomLevel);
+
+  int getTargetExpForLevel(int level) {
+    final safeLevel = level < 1 ? 1 : level;
+    final offset = safeLevel - 1;
+    return 20000 + (offset * 25000) + (offset * offset * 5000);
+  }
+
+  void _addRoomExp(int amount) {
+    if (amount <= 0 || !mounted) return;
+    var nextExp = _roomExp + amount;
+    var nextLevel = _roomLevel;
+    final messages = <String>[];
+    while (nextExp >= getTargetExpForLevel(nextLevel)) {
+      nextExp -= getTargetExpForLevel(nextLevel);
+      nextLevel++;
+      messages.add('Room Leveled Up to Lv.$nextLevel!');
+    }
+    setState(() {
+      _roomExp = nextExp;
+      _roomLevel = nextLevel;
+    });
+    for (final message in messages) {
+      _addSystemMessage(message);
+    }
+  }
 
   static const List<String> _lyrics = ['Rang jo lagyo re...', 'Tere sang yaara...', 'Tu jo mila toh...', 'Dil se re, dil se re...'];
 
   @override
   void initState() {
     super.initState();
-    _roomLevel = widget.room.level;
+    _roomLevel = 1;
+    _roomExp = 0;
     _seats = List<_PartySeat?>.filled(8, null);
     _connectRoom();
   }
@@ -284,14 +310,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
         try { await _partyService.touchRoomPresence(widget.room.dbId); } catch (_) {}
       });
-      final roomStats = await _partyService.loadRoomStats(widget.room.dbId);
       final initial = await _partyService.loadMessages(widget.room.dbId);
       final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
       final initialSeats = await _partyService.loadSeats(widget.room.dbId);
       final initialMembers = await _partyService.loadRoomMembers(widget.room.dbId);
       if (mounted) setState(() {
-        _roomLevel = roomStats['level'] ?? 1;
-        _roomExp = roomStats['points'] ?? 0;
         _liveOnlineCount = initialMembers.length;
         _applySeatRows(initialSeats);
         _messages.clear();
@@ -340,7 +363,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   int get _onlineCount => _liveOnlineCount;
-  double get _levelProgress => (_roomExp % _expTarget) / _expTarget;
+  double get _levelProgress => (_roomExp / _expTarget).clamp(0.0, 1.0);
 
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
 
@@ -368,7 +391,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   void _showLevelTasks() {
-    final remaining = _expTarget - (_roomExp % _expTarget);
+    final remaining = _expTarget - _roomExp;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _partyPanel,
@@ -401,12 +424,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Widget _levelBadge() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFC857), Color(0xFFFF8A3D)]), borderRadius: BorderRadius.circular(12)),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(color: const Color(0xFF167D78), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF66E4D0), width: 1)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.workspace_premium_rounded, color: Color(0xFF4B2500), size: 18),
+      const Icon(Icons.shield_rounded, color: Color(0xFFB9FFF2), size: 18),
       const SizedBox(width: 4),
-      Text('Lv.$_roomLevel', style: const TextStyle(color: Color(0xFF4B2500), fontWeight: FontWeight.w900, fontSize: 13)),
+      Text('$_roomLevel', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
     ]),
   );
 
@@ -625,6 +648,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _activeSongTitle = title.trim();
         _micOn = true;
       });
+      _addRoomExp(100);
       _info('Microphone is on. Timed lyrics and backing-track playback need a synced song source.');
     } catch (e) {
       if (mounted) _info('Could not start singing: ${e.toString()}');
@@ -684,12 +708,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                                 widget.room.dbId, recipientId,
                                 gift.name.toLowerCase(),
                               );
-                              final roomStats = await _partyService.loadRoomStats(widget.room.dbId);
                               if (!mounted) return;
-                              setState(() {
-                                _roomLevel = roomStats['level'] ?? _roomLevel;
-                                _roomExp = roomStats['points'] ?? _roomExp;
-                              });
+                              _addRoomExp(gift.exp);
                               _addSystemMessage('Gift sent: ${gift.name} ${gift.emoji} to singer ${recipientId.substring(0, 8)}.');
                               _info('${gift.name} sent! Remaining coins: ${result['remaining_coins']}.');
                             } catch (e) {
@@ -1003,11 +1023,24 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         ),
         InkWell(
           onTap: _showLevelTasks,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(10)),
-            child: Text('Lv.$_roomLevel', style: const TextStyle(color: Color(0xFF4B2500), fontSize: 9, fontWeight: FontWeight.w900)),
+          borderRadius: BorderRadius.circular(10),
+          child: _levelBadge(),
+        ),
+        const SizedBox(width: 7),
+        SizedBox(
+          width: 112,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text("Today's EXP", style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w700)),
+              Text('$_roomExp / $_expTarget', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: _levelProgress, minHeight: 3.5, backgroundColor: Colors.white12, color: const Color(0xFF35D9F2)),
+              ),
+            ],
           ),
         ),
         const SizedBox(width: 7),
@@ -1059,6 +1092,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       itemCount: _messages.length,
       itemBuilder: (context, index) {
         final message = _messages[_messages.length - 1 - index];
+        final roleMatch = RegExp(r'^\\[(Owner|Co-owner|Admin|Lead Singer)\\]\\s*').firstMatch(message.name);
+        final role = roleMatch?.group(1);
+        final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Align(
@@ -1066,8 +1102,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             child: RichText(
               text: TextSpan(
                 children: [
+                  if (role != null)
+                    TextSpan(
+                      text: '[$role] ',
+                      style: const TextStyle(color: Color(0xFFFFC857), fontSize: 9, fontWeight: FontWeight.w900),
+                    ),
                   TextSpan(
-                    text: '${message.name}: ',
+                    text: '$displayName: ',
                     style: TextStyle(
                       color: message.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE),
                       fontSize: 10,
