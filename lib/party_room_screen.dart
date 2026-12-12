@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -562,9 +563,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           setState(() => _angelWingEntry = {
             'display_name': profile['display_name'] as String? ?? 'App Developer',
             'avatar_url': profile['avatar_url'] as String? ?? '',
+            'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 OFFICIAL DEVELOPER',
           });
           _angelWingTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(seconds: 7), () {
+          _angelWingTimer = Timer(const Duration(milliseconds: 3900), () {
             if (mounted) setState(() => _angelWingEntry = null);
           });
         }).catchError((_) {});
@@ -680,9 +682,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           });
           _refreshRoomGiftRanking();
         } else if (type == 'angel_wing_entry') {
-          setState(() => _angelWingEntry = payload);
+          setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
           _angelWingTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(seconds: 7), () {
+          _angelWingTimer = Timer(const Duration(milliseconds: 3900), () {
             if (mounted) setState(() => _angelWingEntry = null);
           });
         }
@@ -2052,7 +2054,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _buildActions(),
       ])),
       if (_angelWingEntry != null)
-        Positioned(top: 170, left: 12, right: 12, child: _buildAngelWingEntry()),
+        Positioned.fill(child: _buildAngelWingEntry()),
     ])),
   );
 
@@ -2349,54 +2351,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Widget _buildAngelWingEntry() {
     final entry = _angelWingEntry ?? const <String, dynamic>{};
-    final name = entry['display_name'] as String? ?? 'App Developer';
-    final avatar = entry['avatar_url'] as String? ?? '';
-    return IgnorePointer(child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.72, end: 1.0),
-      duration: const Duration(milliseconds: 850),
-      curve: Curves.easeOutBack,
-      builder: (context, scale, child) => Opacity(
-        opacity: scale.clamp(0.0, 1.0).toDouble(),
-        child: Transform(
-          alignment: Alignment.center,
-          transform: Matrix4.identity()..setEntry(3, 2, 0.0015)..rotateY((1 - scale) * 0.55)..scale(scale),
-          child: child,
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFFFDE9A8), Color(0xFFB97818), Color(0xFF4A2A0A)],
-          ),
-          border: Border.all(color: const Color(0xFFFFE9A8), width: 1.8),
-          boxShadow: const [BoxShadow(color: Color(0x99FFC857), blurRadius: 26, spreadRadius: 3)],
-        ),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Text('🪽', style: TextStyle(fontSize: 32)),
-          const SizedBox(width: 9),
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: const Color(0xFFFFE8A3),
-            backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-            child: avatar.isEmpty ? const Icon(Icons.person, color: Color(0xFF6A4311), size: 27) : null,
-          ),
-          const SizedBox(width: 9),
-          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            const Text('OFFICIAL APP DEVELOPER', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Color(0xFF3B2108), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
-            const Text('GOLDEN ROYAL ANGEL WING ENTRY',
-              style: TextStyle(color: Color(0xFFFFF4D2), fontSize: 8, fontWeight: FontWeight.w900)),
-          ])),
-          const SizedBox(width: 8),
-          const Text('🪽', style: TextStyle(fontSize: 32)),
-        ]),
-      ),
-    ));
+    return AngelWingEntryOverlay(
+      name: entry['display_name'] as String? ?? entry['displayName'] as String? ?? 'Angel Guest',
+      avatarUrl: entry['avatar_url'] as String? ?? entry['avatarUrl'] as String? ?? '',
+      roleTag: entry['role_tag'] as String? ?? entry['role'] as String? ?? '🛡️ ROOM GUARD',
+    );
   }
 
   Widget _buildChat() => ClipRect(child: ListView.builder(
@@ -2467,6 +2426,119 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       decoration: const BoxDecoration(color: Color(0xFFE52F42), shape: BoxShape.circle),)),
   ]));
 
+}
+
+class AngelWingEntryOverlay extends StatefulWidget {
+  const AngelWingEntryOverlay({super.key, required this.name, required this.avatarUrl, required this.roleTag});
+  final String name, avatarUrl, roleTag;
+  @override
+  State<AngelWingEntryOverlay> createState() => _AngelWingEntryOverlayState();
+}
+
+class _AngelWingEntryOverlayState extends State<AngelWingEntryOverlay> with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600))..forward();
+  @override
+  void dispose() { _animation.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
+    animation: _animation,
+    builder: (context, _) {
+      final t = _animation.value;
+      final flight = Curves.easeOutCubic.transform((t / .23).clamp(0.0, 1.0));
+      final fade = Curves.easeInCubic.transform(((t - .78) / .22).clamp(0.0, 1.0));
+      final opacity = t < .78 ? flight : 1.0 - fade;
+      final scale = t < .23 ? .08 + .92 * flight : 1.0 + .15 * fade;
+      final align = Alignment.lerp(const Alignment(.85, -.88), Alignment.center, flight)!;
+      final pulse = 1 + math.sin(t * math.pi * 8) * .025;
+      return Align(alignment: align, child: Opacity(opacity: opacity.clamp(0.0, 1.0),
+        child: Transform.scale(scale: scale, child: SizedBox(
+          width: math.min(MediaQuery.sizeOf(context).width - 12, 440.0), height: 292,
+          child: Transform(alignment: Alignment.center, transform: Matrix4.identity()..scale(pulse, 1.0),
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+              Positioned(left: 0, right: 0, top: 48, height: 174,
+                child: CustomPaint(painter: AngelWingsPainter(), size: const Size(320, 174))),
+              Positioned(top: 56, child: _jewelRing()),
+              Positioned(top: 192, left: 5, right: 5, child: _ribbon()),
+            ]),
+          ),
+        )),
+      ));
+    },
+  ));
+
+  Widget _jewelRing() {
+    final url = widget.avatarUrl.trim();
+    return SizedBox(width: 144, height: 144, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+      Container(width: 132, height: 132, padding: const EdgeInsets.all(5),
+        decoration: const BoxDecoration(shape: BoxShape.circle,
+          gradient: SweepGradient(colors: [Color(0xFFFFD700), Color(0xFF00E5FF), Colors.white, Color(0xFF00B8D4), Color(0xFFFFD700)]),
+          boxShadow: [BoxShadow(color: Color(0xAA00E5FF), blurRadius: 28, spreadRadius: 5), BoxShadow(color: Color(0x99FFD700), blurRadius: 22, spreadRadius: 2)]),
+        child: Container(padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(shape: BoxShape.circle,
+            gradient: const LinearGradient(colors: [Colors.white, Color(0xFF70DFFF), Color(0xFF8B5B12)]),
+            border: Border.all(color: const Color(0xFFFFF4C2), width: 2)),
+          child: CircleAvatar(radius: 48, backgroundColor: const Color(0xFF172A46),
+            backgroundImage: url.isEmpty ? null : NetworkImage(url),
+            child: url.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 43) : null))),
+      const Positioned(top: -10, child: Icon(Icons.workspace_premium, color: Color(0xFFFFE7A0), size: 34,
+        shadows: [Shadow(color: Color(0xFFFFD700), blurRadius: 16), Shadow(color: Color(0xFF8B5A00), blurRadius: 5, offset: Offset(1, 3))])),
+      Positioned(bottom: -7, child: Transform.rotate(angle: math.pi / 4, child: Container(width: 17, height: 17,
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Colors.white, Color(0xFF00E5FF), Color(0xFF1266A5)]),
+          borderRadius: BorderRadius.circular(3), border: Border.all(color: Colors.white, width: 1.2),
+          boxShadow: const [BoxShadow(color: Color(0xFF00E5FF), blurRadius: 14, spreadRadius: 2)])))),
+    ]));
+  }
+
+  Widget _ribbon() => Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
+      gradient: const LinearGradient(colors: [Color(0xFF7A180E), Color(0xFFD83B22), Color(0xFF7A180E)]),
+      border: Border.all(color: const Color(0xFFFFD76A), width: 2),
+      boxShadow: const [BoxShadow(color: Color(0xCCFFD700), blurRadius: 20, spreadRadius: 2), BoxShadow(color: Colors.black87, blurRadius: 12, offset: Offset(0, 6))]),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text('✨ ${widget.name} entered the room ✨', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+        style: const TextStyle(color: Color(0xFFFFF5D5), fontSize: 13, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 5)])),
+      const SizedBox(height: 4),
+      Text(widget.roleTag.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+        style: const TextStyle(color: Color(0xFFFFE28A), fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
+    ]));
+
+}
+
+class AngelWingsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * .55);
+    final outline = Paint()..color = const Color(0xFFEAFBFF)..style = PaintingStyle.stroke..strokeWidth = 1;
+    canvas.save();
+    for (var side=0; side<2; side++) {
+      canvas.save();
+      if (side==1) { canvas.translate(size.width, 0); canvas.scale(-1, 1); }
+      final wing = Path()..moveTo(c.dx, c.dy+8)..cubicTo(c.dx-40,c.dy-42,18,0,4,7)..cubicTo(18,48,42,92,c.dx-5,c.dy+34)..close();
+      canvas.drawShadow(wing, const Color(0xCC00BDEB), 17, true);
+      canvas.drawPath(wing, Paint()..shader=const LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Colors.white,Color(0xFF80D8FF),Color(0xFFFFD700)]).createShader(Offset.zero&size));
+      canvas.drawPath(wing, outline);
+      for (var i=0;i<8;i++) {
+        final x=8.0+i*13, y=5.0+i*6;
+        final feather=Path()..moveTo(c.dx-5,c.dy+18)..cubicTo(x+35,y+70,x-4,y+20,x,y)..cubicTo(x+20,y+12,x+43,y+54,c.dx+5,c.dy+24)..close();
+        final p=Paint()..shader=LinearGradient(begin: Alignment.topLeft,end: Alignment.bottomRight,
+          colors:[Colors.white.withOpacity(.98-i*.035),const Color(0xFF80D8FF),const Color(0xFFFFD700)]).createShader(Rect.fromLTWH(x,y,70,90));
+        canvas.drawShadow(feather,const Color(0x8800CFFF),6,true); canvas.drawPath(feather,p); canvas.drawPath(feather,outline);
+      }
+      for (var row=0;row<3;row++) {
+        for (var i=0;i<6;i++) {
+          final x=24.0+i*13, y=48.0+row*15;
+          final f=Path()..moveTo(c.dx-9,c.dy+5+row*4)..quadraticBezierTo(x+22,y-12,x+27,y+9)..quadraticBezierTo(x+8,y+19,c.dx-3,c.dy+22)..close();
+          canvas.drawPath(f,Paint()..shader=const LinearGradient(colors:[Colors.white,Color(0xFFB8ECFF),Color(0xFF4CAED8)]).createShader(Rect.fromLTWH(x,y,42,28)));
+          canvas.drawPath(f,outline);
+        }
+      }
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant AngelWingsPainter oldDelegate)=>false;
 }
 
 class _PartySeat {
