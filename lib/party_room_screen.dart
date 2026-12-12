@@ -67,7 +67,6 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
   int currentUserLevel = 1;
   bool hasCreatedRoom = false;
   PartyRoomInfo? _myRoom;
-  final ImagePicker _coverPicker = ImagePicker();
 
   int _asInt(dynamic value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
 
@@ -213,30 +212,6 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
     }
   }
 
-  Future<void> _changeCover(PartyRoomInfo room) async {
-    final file = await _coverPicker.pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1200);
-    if (file == null) return;
-    try {
-      final bytes = await file.readAsBytes();
-      final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
-      final path = room.hostUserId + '/' + room.dbId + '/cover_' + DateTime.now().millisecondsSinceEpoch.toString() + '.' + ext;
-      final bucket = Supabase.instance.client.storage.from('party-room-covers');
-      await bucket.uploadBinary(path, bytes, fileOptions: const FileOptions(upsert: true));
-      final url = bucket.getPublicUrl(path);
-      await Supabase.instance.client.from('party_rooms').update({'room_background_url': url}).eq('id', room.dbId);
-      if (!mounted) return;
-      final updated = room.copyWith(coverUrl: url);
-      setState(() {
-        final index = _rooms.indexWhere((r) => r.dbId == room.dbId);
-        if (index >= 0) _rooms[index] = updated;
-        if (_myRoom?.dbId == room.dbId) _myRoom = updated;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Room cover photo updated.')));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cover update failed: ' + e.toString())));
-    }
-  }
-
   void _openRoom(PartyRoomInfo room) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivePartyRoomScreen(room: room)));
   }
@@ -257,9 +232,6 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
                 SizedBox(height: 3),
                 Text('Meet people • Sing together • Have fun', style: TextStyle(color: Colors.white54, fontSize: 11)),
               ])),
-              if (!hasCreatedRoom) TextButton.icon(onPressed: _createRoom, icon: const Icon(Icons.add_rounded, size: 17),
-                label: const Text('Create Room', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                style: TextButton.styleFrom(foregroundColor: _partyPink)),
             ]),
           ),
           SizedBox(height: 46, child: ListView(
