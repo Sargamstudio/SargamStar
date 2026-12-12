@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'services/direct_message_service.dart';
 import 'services/notification_service.dart';
+import 'community_screens.dart';
 
 const _msgPink = Color(0xFFFF4D7D);
 const _msgInk = Color(0xFF242432);
@@ -52,7 +53,7 @@ class _MessageScreenState extends State<MessageScreen> {
     Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: [
       _Shortcut(icon: Icons.notifications_active_rounded, title: 'Notifications', color: const Color(0xFFFF7798), onTap: () => _open(const _NoticePage())),
       _Shortcut(icon: Icons.family_restroom_rounded, title: 'Family Hub', color: const Color(0xFF8B70D6), onTap: () => _open(const FamilyHubScreen())),
-      _Shortcut(icon: Icons.emoji_events_rounded, title: 'Official Events', color: const Color(0xFFE7A93C), onTap: () => _open(const _EventsPage())),
+      _Shortcut(icon: Icons.emoji_events_rounded, title: 'Official Events', color: const Color(0xFFE7A93C), onTap: () => _open(const OfficialEventsScreen())),
     ])),
     const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 8), child: Row(children: [
       Text('Direct Messages', style: TextStyle(color: _msgInk, fontSize: 16, fontWeight: FontWeight.w900)),
@@ -95,56 +96,6 @@ class _Shortcut extends StatelessWidget {
       const SizedBox(height: 8), Text(title, textAlign: TextAlign.center, style: const TextStyle(color: _msgInk, fontSize: 10, fontWeight: FontWeight.w800)),
     ]),
   )));
-}
-
-class FamilyHubScreen extends StatefulWidget {
-  const FamilyHubScreen({super.key});
-  @override
-  State<FamilyHubScreen> createState() => _FamilyHubScreenState();
-}
-
-class _FamilyHubScreenState extends State<FamilyHubScreen> {
-  final List<String> _messages = ['Welcome to our family! 🎉', 'Let us support each other and sing together.', 'Tonight family karaoke at 8 PM ❤️'];
-  final TextEditingController _controller = TextEditingController();
-  @override
-  void dispose() { _controller.dispose(); super.dispose(); }
-  void _send() { final value = _controller.text.trim(); if (value.isEmpty) return; setState(() { _messages.add('You: $value'); _controller.clear(); }); }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF7F7FB),
-    appBar: AppBar(title: const Text('Family Hub', style: TextStyle(fontWeight: FontWeight.w900)), backgroundColor: Colors.white),
-    body: ListView(padding: const EdgeInsets.all(15), children: [
-      Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF6D56B5), Color(0xFFB36AAE)]), borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [const Icon(Icons.family_restroom_rounded, color: Colors.white, size: 27), const SizedBox(width: 9), const Expanded(child: Text('Sargam Stars Family', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))), Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(15)), child: const Text('LEVEL 8', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10)))]),
-        const SizedBox(height: 18),
-        Row(children: [const Expanded(child: Text('Family EXP', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700))), Text('6,400 / 10,000', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11))]),
-        const SizedBox(height: 8),
-        ClipRRect(borderRadius: BorderRadius.circular(8), child: const LinearProgressIndicator(value: .64, minHeight: 9, backgroundColor: Colors.white30, color: Color(0xFFFFD166))),
-        const SizedBox(height: 7), const Text('3,600 EXP to Family Level 9', style: TextStyle(color: Colors.white70, fontSize: 10)),
-      ])),
-      const SizedBox(height: 18),
-      Row(children: [const Text('Family Members', style: TextStyle(color: _msgInk, fontSize: 16, fontWeight: FontWeight.w900)), const Spacer(), const Text('12 members', style: TextStyle(color: _msgMuted, fontSize: 11))]),
-      const SizedBox(height: 8),
-      Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: _msgLine)), child: Column(children: List.generate(_familyMembers.length, (i) {
-        final m = _familyMembers[i];
-        return Column(children: [
-          ListTile(dense: true, leading: CircleAvatar(backgroundColor: m.color, child: Text(m.initial, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w900))), title: Text(m.name, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w800, fontSize: 12)), subtitle: Text(m.role, style: const TextStyle(color: _msgMuted, fontSize: 10)), trailing: i == 0 ? const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE7A93C)) : Text('Lv.${m.level}', style: const TextStyle(color: _msgMuted, fontSize: 10))),
-          if (i != _familyMembers.length - 1) const Divider(height: 1, indent: 70, color: _msgLine),
-        ]);
-      }))),
-      const SizedBox(height: 18),
-      const Text('Family Group Chat', style: TextStyle(color: _msgInk, fontSize: 16, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 8),
-      Container(height: 300, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: _msgLine)), child: Column(children: [
-        Expanded(child: ListView.builder(itemCount: _messages.length, itemBuilder: (_, i) => Align(alignment: _messages[i].startsWith('You:') ? Alignment.centerRight : Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), constraints: const BoxConstraints(maxWidth: 260), decoration: BoxDecoration(color: _messages[i].startsWith('You:') ? const Color(0xFFFFE7EE) : const Color(0xFFF1F1F6), borderRadius: BorderRadius.circular(13)), child: Text(_messages[i], style: const TextStyle(color: _msgInk, fontSize: 11)))))),
-        Row(children: [
-          Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: 'Message family...', contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10), filled: true, fillColor: const Color(0xFFF5F5F8), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
-          IconButton(onPressed: _send, icon: const Icon(Icons.send_rounded, color: _msgPink)),
-        ]),
-      ])),
-    ]),
-  );
 }
 
 class _DirectChatPage extends StatefulWidget {
@@ -283,34 +234,7 @@ class _NoticePageState extends State<_NoticePage> {
   );
 }
 
-class _EventsPage extends StatelessWidget {
-  const _EventsPage();
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Official Events')), body: ListView(padding: const EdgeInsets.all(15), children: const [
-    _EventTile(icon: Icons.mic, title: 'Open Mic Challenge', detail: 'Share your best live performance.'),
-    _EventTile(icon: Icons.favorite, title: 'Duet Festival', detail: 'Find a partner and sing together.'),
-    _EventTile(icon: Icons.emoji_events, title: 'Weekly Star Contest', detail: 'Earn points and climb the leaderboard.'),
-  ]));
-}
-class _EventTile extends StatelessWidget {
-  const _EventTile({required this.icon, required this.title, required this.detail});
-  final IconData icon; final String title, detail;
-  @override
-  Widget build(BuildContext context) => Card(color: Colors.white, child: ListTile(leading: Icon(icon, color: _msgPink), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(detail), trailing: const Icon(Icons.chevron_right)));
-}
-
 class _ChatDemo {
   const _ChatDemo(this.userId, this.name, this.last, this.time, this.initial, this.color, this.unread, this.online);
   final String userId, name, last, time, initial; final Color color; final int unread; final bool online;
 }
-class _FamilyMember {
-  const _FamilyMember(this.name, this.role, this.initial, this.color, this.level);
-  final String name, role, initial; final Color color; final int level;
-}
-const _familyMembers = [
-  _FamilyMember('Aarohi Sharma', 'Family Leader', 'A', Color(0xFFFFD0DC), 35),
-  _FamilyMember('Rahul Verma', 'Co-Leader', 'R', Color(0xFFD6DFFF), 28),
-  _FamilyMember('Meera Joshi', 'Elder', 'M', Color(0xFFFFE0B8), 22),
-  _FamilyMember('Vikram Singh', 'Member', 'V', Color(0xFFD1F0E2), 18),
-  _FamilyMember('Priya Das', 'Member', 'P', Color(0xFFE8D8FF), 16),
-];
