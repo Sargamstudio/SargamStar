@@ -26,7 +26,7 @@ class MomentService {
       final id = comment['post_id'] as String;
       commentCounts[id] = (commentCounts[id] ?? 0) + 1;
     }
-    return rows.map((row) {
+    final enrichedRows = await Future.wait(rows.map((row) async {
       final id = row['id'] as String;
       return <String, dynamic>{
         ...row,
