@@ -53,6 +53,46 @@ class PartyService {
       'user_id': _uid,
       'member_role': 'singer',
     }, onConflict: 'room_id,user_id', ignoreDuplicates: true);
+    final room = await _client.from('party_rooms').select('host_id')
+        .eq('id', roomId).single();
+    if (room['host_id'] == _uid) {
+      final name = _client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Host';
+      await _client.from('party_room_seats').upsert({
+        'room_id': roomId, 'seat_number': 1, 'user_id': _uid,
+        'display_name': name, 'muted': false,
+      }, onConflict: 'room_id,seat_number', ignoreDuplicates: true);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> loadSeats(String roomId) async {
+    final rows = await _client.from('party_room_seats').select()
+        .eq('room_id', roomId).order('seat_number');
+    return rows.map((r) => Map<String, dynamic>.from(r)).toList();
+  }
+
+  Stream<List<Map<String, dynamic>>> watchSeats(String roomId) {
+    return _client.from('party_room_seats').stream(primaryKey: ['room_id','seat_number'])
+        .eq('room_id', roomId).order('seat_number')
+        .map((rows) => rows.map((r) => Map<String, dynamic>.from(r)).toList());
+  }
+
+  Future<void> joinSeat(String roomId, int seatNumber) async {
+    final name = _client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Singer';
+    await _client.from('party_room_seats').insert({
+      'room_id': roomId, 'seat_number': seatNumber, 'user_id': _uid,
+      'display_name': name.trim().isEmpty ? 'Singer' : name.trim().substring(0, name.trim().length > 60 ? 60 : name.trim().length),
+      'muted': true,
+    });
+  }
+
+  Future<void> setSeatMuted(String roomId, bool muted) async {
+    await _client.from('party_room_seats').update({'muted': muted})
+        .eq('room_id', roomId).eq('user_id', _uid);
+  }
+
+  Future<void> leaveSeat(String roomId) async {
+    await _client.from('party_room_seats').delete()
+        .eq('room_id', roomId).eq('user_id', _uid);
   }
 
   Future<void> leaveRoom(String roomId) async {
