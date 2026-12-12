@@ -33,11 +33,105 @@ const String sargamSupabasePublishableKey = 'sb_publishable_92XC9o4aIegYM0prpgI8
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(
-    url: sargamSupabaseUrl,
-    publishableKey: sargamSupabasePublishableKey,
-  );
-  runApp(const SargamStarApp());
+  // Render Flutter immediately. Supabase initialization must not hold the
+  // browser on the generated HTML loading screen indefinitely.
+  runApp(const SargamStarBootstrap());
+}
+
+class SargamStarBootstrap extends StatefulWidget {
+  const SargamStarBootstrap({super.key});
+
+  @override
+  State<SargamStarBootstrap> createState() => _SargamStarBootstrapState();
+}
+
+class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
+  late Future<void> _initialization;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialization = _initializeBackend();
+  }
+
+  Future<void> _initializeBackend() async {
+    await Supabase.initialize(
+      url: sargamSupabaseUrl,
+      publishableKey: sargamSupabasePublishableKey,
+    );
+  }
+
+  void _retry() {
+    setState(() {
+      _initialization = _initializeBackend();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _initialization,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done) {
+          if (snapshot.hasError) {
+            return MaterialApp(
+              debugShowCheckedModeBanner: false,
+              home: Scaffold(
+                backgroundColor: const Color(0xFF171329),
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.graphic_eq_rounded,
+                            color: Color(0xFFFF2E63), size: 72),
+                        const SizedBox(height: 14),
+                        const Text('SargamStar',
+                            style: TextStyle(color: Colors.white, fontSize: 28,
+                                fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 16),
+                        const Text('Unable to start secure sign-in. Check your internet connection and try again.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white70)),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: _retry,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+          return const SargamStarApp();
+        }
+        return const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            backgroundColor: Color(0xFF171329),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.graphic_eq_rounded,
+                      color: Color(0xFFFF2E63), size: 72),
+                  SizedBox(height: 14),
+                  Text('SargamStar',
+                      style: TextStyle(color: Colors.white, fontSize: 28,
+                          fontWeight: FontWeight.w900)),
+                  SizedBox(height: 18),
+                  CircularProgressIndicator(color: Color(0xFFFF2E63)),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class SargamStarApp extends StatelessWidget {
