@@ -54,7 +54,7 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
     super.initState();
     _initialization = _initializeBackend().timeout(
       const Duration(seconds: 15),
-      onTimeout: () => throw TimeoutException(
+      onTimeout: () => throw StateError(
         'Supabase startup timed out after 15 seconds.',
       ),
     );
@@ -71,7 +71,7 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
     setState(() {
       _initialization = _initializeBackend().timeout(
         const Duration(seconds: 15),
-        onTimeout: () => throw TimeoutException(
+        onTimeout: () => throw StateError(
           'Supabase startup timed out after 15 seconds.',
         ),
       );
