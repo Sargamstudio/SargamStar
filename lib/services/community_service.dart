@@ -32,13 +32,7 @@ class CommunityService {
   Future<void> joinFamily(String inviteCode) async {
     final code = inviteCode.trim().toUpperCase();
     if (code.length != 8) throw const FormatException('Enter the 8-character family invite code.');
-    final family = await _db.from('families').select('id')
-        .eq('invite_code', code).maybeSingle();
-    if (family == null) throw StateError('Family invite code not found.');
-    await _db.from('family_members').insert({
-      'family_id': family['id'], 'user_id': _uid,
-      'role': 'member', 'invite_code_used': code,
-    });
+    await _db.rpc('join_family_by_code', params: {'p_code': code});
   }
 
   Future<List<Map<String, dynamic>>> familyMembers(String familyId) async {
