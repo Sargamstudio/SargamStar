@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:just_audio/just_audio.dart';\nimport 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/audio_recording_service.dart';
 import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
@@ -542,22 +542,57 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
 
   Future<void> _publishRecording() async {
     if (_saving || _uploaded) return;
+    final captionController = TextEditingController(text: 'Singing ${widget.songName} on SargamStar!');
+    final caption = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Publish to Moment', style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: captionController,
+          maxLength: 500,
+          maxLines: 3,
+          style: const TextStyle(color: Colors.white),
+          decoration: const InputDecoration(
+            hintText: 'Write a caption...',
+            hintStyle: TextStyle(color: muted),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, captionController.text.trim()), child: const Text('Publish')),
+        ],
+      ),
+    );
+    captionController.dispose();
+    if (caption == null || caption.trim().isEmpty || !mounted) return;
     setState(() => _saving = true);
     try {
-      await RecordingCloudService().publish(
+      final recording = await RecordingCloudService().publish(
         localPath: _activeRecordingPath,
         title: widget.songName,
         duration: widget.duration,
       );
+      final user = Supabase.instance.client.auth.currentUser;
+      final result = await RecordingCloudService().publishAsMoment(
+        recordingId: recording['id'] as String,
+        caption: caption,
+        authorName: user?.userMetadata?['display_name'] as String? ?? user?.email?.split('@').first ?? 'Singer',
+        score: widget.score.round(),
+      );
       if (mounted) {
         setState(() => _uploaded = true);
+        final exp = result['exp_awarded'] as int? ?? 0;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Audio uploaded to your private recordings. Moment feed posting and EXP rewards are not connected yet.')),
+          SnackBar(content: Text(exp > 0
+              ? 'Moment published successfully! +$exp EXP added.'
+              : 'Moment published successfully! EXP was already claimed for this recording.')),
         );
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Cloud upload failed: $error')),
+        SnackBar(content: Text('Moment publish failed: $error')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
