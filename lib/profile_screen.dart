@@ -121,7 +121,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> copyId() async {
-    await Clipboard.setData(const ClipboardData(text: userId));
+    await Clipboard.setData(ClipboardData(text: userId));
     notice('User ID copied');
   }
 
@@ -382,7 +382,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Text('ID: ', style: TextStyle(color: muted, fontSize: 11)),
-          const Text(userId, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text(userId, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
           const SizedBox(width: 4),
           InkWell(onTap: copyId, child: const Icon(Icons.copy, size: 14, color: muted)),
           const Spacer(),
