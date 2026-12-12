@@ -233,10 +233,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             taskTile('Record a song', 'Earn 150 EXP', Icons.mic, recorded, () async {
               await completeTask('record'); refresh(() {});
             }),
-            taskTile('Send a gift', 'Earn 150 EXP', Icons.card_giftcard, gifted, () async {
-              Navigator.pop(sheet);
-              await showGiftSheet();
-            }),
             const Text('Daily check-in and recording rewards are saved to your account. Recording reward requires a cloud upload.',
               style: TextStyle(color: muted, fontSize: 11)),
           ])))));
