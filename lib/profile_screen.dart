@@ -391,7 +391,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _pill('💎 17', const Color(0xFF00BCD4), Colors.white, _wealthSheet),
           _pill('🔥 FB ✨', const Color(0xFF673AB7), Colors.white, () => _sheet('Event tag', 'Event and clan labels are decorative until connected to events.')),
         ])),
-        const SizedBox(height: 8),
+        const SizedBox(height: 5),
+        InkWell(onTap: _levelSheet, borderRadius: BorderRadius.circular(8), child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.track_changes_rounded, color: Colors.white, size: 13),
+            const SizedBox(width: 4),
+            SizedBox(width: 72, child: ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: (exp / 2000).clamp(0.0, 1.0), minHeight: 4, color: gold, backgroundColor: Colors.white30))),
+            const SizedBox(width: 5),
+            Text('$exp / 2000 EXP', style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w700)),
+          ]),
+        )),
+        const SizedBox(height: 6),
         InkWell(onTap: _verifiedSheet, borderRadius: BorderRadius.circular(20), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFFF6B4A), borderRadius: BorderRadius.circular(20)), child: const Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.verified_user, color: Colors.white, size: 15), SizedBox(width: 6),
           Flexible(child: Text('Verified Singer ; Party Guru of Room 1264095', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
@@ -461,12 +472,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ]),
   ));
 
-  Widget _gridItem(String label, IconData icon, VoidCallback action) => InkWell(
+  Widget _gridItem(String label, IconData icon, VoidCallback action, {bool compact = false}) => InkWell(
     onTap: action, borderRadius: BorderRadius.circular(12),
     child: SizedBox(height: 78, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(icon, color: coral, size: 26),
-      const SizedBox(height: 7),
-      Text(label, maxLines: 1, style: const TextStyle(color: Color(0xFF77747C), fontSize: 10, letterSpacing: .3, fontWeight: FontWeight.w700)),
+      Icon(icon, color: coral, size: compact ? 18 : 26),
+      SizedBox(height: compact ? 4 : 7),
+      Text(label, maxLines: 1, style: TextStyle(color: const Color(0xFF77747C), fontSize: compact ? 9 : 10, letterSpacing: .3, fontWeight: FontWeight.w700)),
     ])),
   );
 
@@ -475,7 +486,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _gridItem('DRAFTS', Icons.mic_none_outlined, () => _sheet('Drafts', 'Local unfinished recordings saved on this device will appear here.')),
       _gridItem('MY SONGS', Icons.audio_file_outlined, () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\n'))),
       _gridItem('RINGTONES', Icons.notifications_active_outlined, () => _sheet('Ringtones', 'Ringtone trimming and setting as a phone ringtone require audio editing and device permissions; this feature is not enabled yet.')),
-      _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask),
+      _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask, compact: true),
       _gridItem('GAME', Icons.sports_esports_outlined, () => _sheet('Mini-Games', 'Mini-games are not connected yet.')),
       _gridItem('BADGE', Icons.military_tech_outlined, () => _sheet('Achievement Badges', 'Badges will be awarded from verified SargamStar achievements. No unearned badges are shown.')),
       _gridItem('RECHARGE', Icons.monetization_on_outlined, () => _sheet('Coins & Diamonds Wallet', 'Coins: ' + coins.toString() + '\nDiamonds: ' + diamonds.toString() + '\nRecharge payment is not started from this preview.')),
