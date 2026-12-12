@@ -44,6 +44,23 @@ class RecordingCloudService {
     }
   }
 
+  Future<Map<String, dynamic>> publishAsMoment({
+    required String recordingId,
+    required String caption,
+    required String authorName,
+    required int score,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in before publishing a Moment.');
+    final result = await _client.rpc('publish_recording_as_moment', params: {
+      'p_recording_id': recordingId,
+      'p_caption': caption.trim(),
+      'p_author_name': authorName.trim().isEmpty ? 'Singer' : authorName.trim(),
+      'p_score': score,
+    });
+    return Map<String, dynamic>.from(result as Map);
+  }
+
   Future<List<Map<String, dynamic>>> loadMyRecordings() async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in to view cloud recordings.');
