@@ -22,7 +22,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const int expTarget = 2000;
   String get userId => Supabase.instance.client.auth.currentUser?.id ?? 'Not signed in';
 
-  int level = 18, exp = 1450, coins = 1250, diamonds = 85, wealthLevel = 6;
+  int level = 1, exp = 0, coins = 0, diamonds = 0, wealthLevel = 1;
   int coinsSpent = 0, tab = 0;
   int followerCount = 0, followingCount = 0;
   bool vip = false, loading = true, checkedIn = false, recorded = false, gifted = false;
@@ -64,12 +64,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     if (!mounted) return;
     setState(() {
-      level = p.getInt('profile_user_level') ?? 18;
-      exp = p.getInt('profile_user_exp') ?? 1450;
+      level = p.getInt('profile_user_level') ?? 1;
+      exp = p.getInt('profile_user_exp') ?? 0;
       coins = accountStats?['coins'] ?? p.getInt('profile_coins') ?? 0;
       followerCount = accountStats?['followers'] ?? 0;
       followingCount = accountStats?['following'] ?? 0;
-      diamonds = p.getInt('profile_diamonds') ?? 85;
+      diamonds = p.getInt('profile_diamonds') ?? 0;
       wealthLevel = p.getInt('profile_wealth_level') ?? 1;
       coinsSpent = p.getInt('profile_coins_spent_total') ?? 0;
       vip = p.getBool('profile_vip') ?? false;
