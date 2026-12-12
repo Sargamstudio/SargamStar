@@ -599,7 +599,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         const SizedBox(height: 10),
         Text(widget.grade, style: TextStyle(color: _gradeColor, fontSize: 48, height: 1, fontWeight: FontWeight.w900)),
         const SizedBox(height: 5),
-        Text('${widget.score.toInt()} / 100', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+        Text(widget.grade == '—' ? 'Not scored' : '${widget.score.toInt()} / 100', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
         ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(
           value: widget.score / 100, minHeight: 7, backgroundColor: Colors.white12,
@@ -659,7 +659,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           Text('${_sync >= 0 ? '+' : ''}${_sync.round()} ms', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
         Slider(value: _sync, min: -500, max: 500, divisions: 100,
-            onChanged: (value) => setState(() => _sync = value),
+            onChanged: null,
             activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
         const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('-500 ms', style: TextStyle(color: muted, fontSize: 9)),
