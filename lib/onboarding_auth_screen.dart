@@ -605,11 +605,18 @@ class _EmailSheetState extends State<_EmailSheet> {
             'Email verification did not return an account. Please request a new code.',
           );
         }
-        await auth.updateUser(UserAttributes(password: password.text, data: {
-          'display_name': name.text.trim(),
-          if (pendingSid != null) 'sid': pendingSid,
-          'level': 1,
-        }));
+        // Existing email accounts may already use this exact password.
+        // Supabase returns 422 same_password in that case; the OTP has still
+        // verified the email, so keep the existing password and continue.
+        try {
+          await auth.updateUser(UserAttributes(password: password.text, data: {
+            'display_name': name.text.trim(),
+            if (pendingSid != null) 'sid': pendingSid,
+            'level': 1,
+          }));
+        } on AuthException catch (e) {
+          if (e.code != 'same_password') rethrow;
+        }
         final refreshedUser = auth.currentUser ?? verifiedUser;
         await UserSession.instance.loadFromSupabaseUser(refreshedUser);
         if (mounted) Navigator.pop(context);
