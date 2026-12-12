@@ -265,6 +265,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
+  String? _hostAvatarUrl;
   final ImagePicker _imagePicker = ImagePicker();
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
   String _roomDisplayName = '';
@@ -345,6 +346,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _roomExp = 0;
     _seats = List<_PartySeat?>.filled(8, null);
     _connectRoom();
+    _loadHostAvatar();
+  }
+
+  Future<void> _loadHostAvatar() async {
+    if (widget.room.hostUserId.isEmpty) return;
+    try {
+      final profile = await _partyService.loadPublicProfile(widget.room.hostUserId);
+      final url = profile['avatar_url'] as String? ?? '';
+      if (mounted && url.isNotEmpty) setState(() => _hostAvatarUrl = url);
+    } catch (_) {}
   }
 
   Future<void> _connectRoom() async {
@@ -1647,9 +1658,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFD77D), width: 3),
           boxShadow: const [BoxShadow(color: Color(0x99FFD36B), blurRadius: 12)],
           gradient: const LinearGradient(colors: [Color(0xFFFFE6A0), Color(0xFF8E5A12)])),
-        child: CircleAvatar(backgroundColor: const Color(0xFF30223B),
-          child: Text(widget.room.host.isEmpty ? 'H' : widget.room.host[0].toUpperCase(),
-            style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)))),
+        child: CircleAvatar(
+          backgroundColor: const Color(0xFF30223B),
+          backgroundImage: _hostAvatarUrl == null ? null : NetworkImage(_hostAvatarUrl!),
+          child: _hostAvatarUrl == null
+              ? Text(widget.room.host.isEmpty ? 'H' : widget.room.host[0].toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900))
+              : null,
+        )),
       const SizedBox(width: 12),
       InkWell(onTap: _showOnlineViewers, child: Row(children: [
         const Icon(Icons.visibility, color: Colors.white, size: 22), const SizedBox(width: 5),
