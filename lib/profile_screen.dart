@@ -1094,6 +1094,64 @@ class SettingsScreen extends StatelessWidget {
 
   static const Color _coral = Color(0xFFFF5A79);
 
+  Future<void> _linkFacebook(BuildContext context) async {
+    try {
+      await Supabase.instance.client.auth.linkIdentity(OAuthProvider.facebook);
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Facebook linking started. Complete the browser sign-in and return to SargamStar.')));
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Facebook linking failed: ' + e.toString())));
+    }
+  }
+
+  Future<void> _linkEmail(BuildContext context) async {
+    final emailController = TextEditingController(text: UserSession.instance.email ?? '');
+    final passwordController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final values = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Link Email to Account'),
+        content: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(controller: emailController, keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email address'),
+            validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null),
+          TextFormField(controller: passwordController, obscureText: true,
+            decoration: const InputDecoration(labelText: 'Create password'),
+            validator: (v) => (v == null || v.length < 6) ? 'Use at least 6 characters' : null),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (formKey.currentState?.validate() == true) {
+              Navigator.pop(dialogContext, {'email': emailController.text.trim(), 'password': passwordController.text});
+            }
+          }, child: const Text('Link Email')),
+        ],
+      ),
+    );
+    emailController.dispose();
+    passwordController.dispose();
+    if (values == null) return;
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw const AuthException('A Supabase account session is required to link email.');
+      await Supabase.instance.client.auth.updateUser(UserAttributes(
+        email: values['email'], password: values['password']));
+      final s = UserSession.instance;
+      await s.save(name: s.userName, method: s.loginMethod, contact: s.contactInfo,
+        sid: s.userSid, avatar: s.avatarUrl, level: s.userLevel, coins: s.userCoins,
+        diamonds: s.userDiamonds, phone: s.phoneNumber, emailAddress: values['email'],
+        userGender: s.gender, facebook: s.facebookConnected, emailLink: true, phoneLink: s.phoneConnected);
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email link requested. Confirm the verification email to finish linking.')));
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Email linking failed: ' + e.toString())));
+    }
+  }
+
   Future<void> _message(BuildContext context, String title, String body) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -1206,8 +1264,36 @@ class SettingsScreen extends StatelessWidget {
           ]),
         ),
         _group('ACCOUNT', [
+          AnimatedBuilder(
+            animation: UserSession.instance,
+            builder: (context, _) {
+              final session = UserSession.instance;
+              return Column(children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.verified_user_outlined, color: _coral),
+                  title: const Text('Account & Linked Logins', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                  subtitle: Text('Signed in with: ' + (session.loginMethod.isEmpty ? 'Not connected' : session.loginMethod) +
+                    '\n' + (session.contactInfo.isEmpty ? 'No contact connected' : session.contactInfo),
+                    style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                ),
+                _item(context, Icons.email_outlined,
+                  session.emailConnected ? 'Email Connected' : 'Link Email',
+                  session.email ?? 'Add email and password to this account',
+                  () => _linkEmail(context)),
+                _item(context, Icons.facebook,
+                  session.facebookConnected ? 'Facebook Connected' : 'Link Facebook',
+                  'Connect your Facebook identity to this account',
+                  () => _linkFacebook(context)),
+                if (session.phoneConnected)
+                  ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.phone_android, color: _coral),
+                    title: const Text('Phone Connected', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                    subtitle: Text(session.phoneNumber ?? session.contactInfo, style: const TextStyle(fontSize: 11))),
+              ]);
+            },
+          ),
           _item(context, Icons.person_outline, 'Account & Security', 'Login, linked accounts and account details',
-            () => _message(context, 'Account & Security', 'Your sign-in and linked-account settings are controlled by your SargamStar account.')),
+            () => _message(context, 'Account & Security', 'Your account methods are shown above. Linking a provider requires its Supabase credentials and provider setup.')),
           _item(context, Icons.edit_outlined, 'Edit Profile', 'Name, bio, gender and profile details',
             () => _message(context, 'Edit Profile', 'Return to your profile and tap the edit icon beside your username.')),
         ]),
@@ -1249,6 +1335,7 @@ class SettingsScreen extends StatelessWidget {
             if (confirm == true) {
               try {
                 await Supabase.instance.client.auth.signOut();
+                await UserSession.instance.clear();
                 if (context.mounted) Navigator.of(context).popUntil((route) => route.isFirst);
               } catch (e) {
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Log out failed: $e')));
