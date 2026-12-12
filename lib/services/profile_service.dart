@@ -29,6 +29,22 @@ class ProfileService {
     return singerName?.trim().isNotEmpty == true ? singerName!.trim() : null;
   }
 
+  Future<Map<String, int>> loadAccountStats() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    final wallet = await _client.from('wallets').select('coin_balance')
+        .eq('user_id', user.id).maybeSingle();
+    final followers = await _client.from('singer_follows').select('follower_id')
+        .eq('following_id', user.id);
+    final following = await _client.from('singer_follows').select('following_id')
+        .eq('follower_id', user.id);
+    return {
+      'coins': (wallet?['coin_balance'] as num?)?.toInt() ?? 0,
+      'followers': followers.length,
+      'following': following.length,
+    };
+  }
+
   Future<void> saveDisplayName(String displayName) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
