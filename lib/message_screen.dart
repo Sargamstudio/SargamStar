@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'services/direct_message_service.dart';
+import 'services/notification_service.dart';
 
 const _msgPink = Color(0xFFFF4D7D);
 const _msgInk = Color(0xFF242432);
@@ -218,15 +219,70 @@ class _DirectChatPageState extends State<_DirectChatPage> {
   );
 }
 
-class _NoticePage extends StatelessWidget {
+class _NoticePage extends StatefulWidget {
   const _NoticePage();
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Notifications')), body: ListView(children: const [
-    ListTile(leading: CircleAvatar(child: Icon(Icons.favorite, color: _msgPink)), title: Text('Someone liked your performance'), subtitle: Text('Your cover song received a new like.')),
-    ListTile(leading: CircleAvatar(child: Icon(Icons.person_add, color: _msgPink)), title: Text('New follower'), subtitle: Text('A singer started following you.')),
-    ListTile(leading: CircleAvatar(child: Icon(Icons.card_giftcard, color: _msgPink)), title: Text('Gift received'), subtitle: Text('You received a Rose gift.')),
-  ]));
+  State<_NoticePage> createState() => _NoticePageState();
 }
+
+class _NoticePageState extends State<_NoticePage> {
+  final NotificationService _service = NotificationService();
+  List<Map<String, dynamic>> _items = [];
+  bool _loading = true;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    try {
+      final rows = await _service.loadNotifications();
+      if (mounted) setState(() { _items = rows; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  IconData _icon(String type) {
+    if (type.contains('like')) return Icons.favorite;
+    if (type.contains('follow')) return Icons.person_add;
+    if (type.contains('gift')) return Icons.card_giftcard;
+    if (type.contains('message')) return Icons.mail;
+    return Icons.notifications;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Notifications')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _items.isEmpty
+        ? const Center(child: Text('No notifications yet.'))
+        : RefreshIndicator(onRefresh: _load, child: ListView.separated(
+            itemCount: _items.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = _items[index];
+              final type = item['notification_type'] as String? ?? '';
+              final read = item['read_at'] != null;
+              return ListTile(
+                leading: CircleAvatar(backgroundColor: const Color(0xFFFFEDF2), child: Icon(_icon(type), color: _msgPink)),
+                title: Text(item['actor_name'] as String? ?? 'SargamStar', style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(item['message'] as String? ?? type),
+                trailing: read ? null : const Icon(Icons.circle, color: _msgPink, size: 9),
+                onTap: read ? null : () async {
+                  try {
+                    await _service.markRead(item['id'] as String);
+                    if (mounted) setState(() => item['read_at'] = DateTime.now().toIso8601String());
+                  } catch (e) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not mark notification read: ' + e.toString())));
+                  }
+                },
+              );
+            },
+          )),
+  );
+}
+
 class _EventsPage extends StatelessWidget {
   const _EventsPage();
   @override
