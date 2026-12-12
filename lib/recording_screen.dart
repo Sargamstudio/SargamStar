@@ -434,7 +434,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         await _previewPlayer.pause();
         if (mounted) setState(() => _previewing = false);
       } else {
-        await _previewPlayer.setFilePath(recordingPath);
+        await _previewPlayer.setFilePath(widget.recordingPath);
         if (mounted) setState(() => _previewing = true);
         unawaited(_previewPlayer.play().whenComplete(() {
           if (mounted) setState(() => _previewing = false);
@@ -449,7 +449,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await LocalRecordingDrafts.save(path: recordingPath, songName: widget.songName, artistName: widget.artistName, duration: widget.duration);
+      await LocalRecordingDrafts.save(path: widget.recordingPath, songName: widget.songName, artistName: widget.artistName, duration: widget.duration);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recording draft saved on this phone.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Draft save failed: $error')));
