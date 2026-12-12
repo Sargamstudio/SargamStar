@@ -2451,14 +2451,14 @@ class _AngelWingEntryOverlayState extends State<AngelWingEntryOverlay> with Sing
       final scale = t < .23 ? .08 + .92 * flight : 1.0 + .15 * fade;
       final align = Alignment.lerp(const Alignment(.85, -.88), Alignment.center, flight)!;
       final pulse = 1 + math.sin(t * math.pi * 8) * .025;
-      return Align(alignment: align, child: Opacity(opacity: opacity.clamp(0.0, 1.0),
+      return Align(alignment: align, child: Opacity(opacity: opacity.clamp(0.0, 1.0).toDouble(),
         child: Transform.scale(scale: scale, child: SizedBox(
-          width: math.min(MediaQuery.sizeOf(context).width - 12, 440.0), height: 292,
+          width: math.min(MediaQuery.sizeOf(context).width - 12, 440.0).toDouble(), height: 292,
           child: Transform(alignment: Alignment.center, transform: Matrix4.identity()..scale(pulse, 1.0),
             child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
               Positioned(left: 0, right: 0, top: 48, height: 174,
                 child: CustomPaint(painter: AngelWingsPainter(), size: const Size(320, 174))),
-              Positioned(top: 56, child: _jewelRing()),
+              Positioned(top: 56, child: Transform.rotate(angle: _animation.value * math.pi * 2, child: _jewelRing())),
               Positioned(top: 192, left: 5, right: 5, child: _ribbon()),
             ]),
           ),
