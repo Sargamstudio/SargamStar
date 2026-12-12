@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
+import 'services/party_voice_service.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -228,6 +229,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   late final List<_PartySeat?> _seats;
   final TextEditingController _chatController = TextEditingController();
   final PartyService _partyService = PartyService();
+  final PartyVoiceService _voiceService = PartyVoiceService();
   final List<_ChatLine> _messages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
   final List<String> _songQueue = ['Kesariya — Arijit Singh', 'Heeriye — Jasleen Royal'];
@@ -273,6 +275,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void dispose() {
     _messageSubscription?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
+    _voiceService.disconnect();
     _chatController.dispose();
     super.dispose();
   }
@@ -281,6 +284,28 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   double get _levelProgress => (_roomExp % 1000) / 1000;
 
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
+
+  Future<void> _togglePartyMic() async {
+    if (_selectedSeat < 0) { _info('Take a mic seat first.'); return; }
+    final enable = !_micOn;
+    try {
+      if (enable) {
+        await _voiceService.connect(widget.room.dbId);
+        await _voiceService.setMicrophoneEnabled(true);
+      } else {
+        await _voiceService.setMicrophoneEnabled(false);
+      }
+      if (!mounted) return;
+      setState(() {
+        _micOn = enable;
+        final seat = _seats[_selectedSeat]!;
+        _seats[_selectedSeat] = seat.copyWith(muted: !enable);
+      });
+      _info(enable ? 'Live voice connected. Your microphone is on.' : 'Your microphone is muted.');
+    } catch (e) {
+      if (mounted) _info('Live voice could not connect: ' + e.toString());
+    }
+  }
 
   void _showLevelTasks() {
     final remaining = 1000 - (_roomExp % 1000);
@@ -344,6 +369,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final current = _seats[index];
     if (current != null) {
       if (current.name == 'You') {
+        _voiceService.setMicrophoneEnabled(false).catchError((_) {});
+        _voiceService.disconnect();
         setState(() { _seats[index] = null; _selectedSeat = -1; _micOn = false; });
       } else {
         _info('${current.name} is already on this seat.');
@@ -352,7 +379,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
     if (_roomLocked) { _info('Room seats are locked by the host.'); return; }
     if (_seats.any((s) => s?.name == 'You')) { _info('You already have a mic seat.'); return; }
-    setState(() { _seats[index] = const _PartySeat(name: 'You', host: false, muted: false); _selectedSeat = index; _micOn = true; });
+    setState(() { _seats[index] = const _PartySeat(name: 'You', host: false, muted: true); _selectedSeat = index; _micOn = false; });
     _addSystemMessage('You joined mic seat ${index + 1}.');
   }
 
@@ -636,10 +663,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
     decoration: const BoxDecoration(color: Color(0xFF191923), border: Border(top: BorderSide(color: Colors.white10))),
     child: SafeArea(top: false, child: Row(children: [
-      _ActionIcon(icon: _micOn ? Icons.mic_rounded : Icons.mic_off_rounded, label: _micOn ? 'Mic On' : 'Mic Off', active: _micOn, onTap: () {
-        if (_selectedSeat < 0) { _info('Take a mic seat first.'); return; }
-        setState(() { _micOn = !_micOn; final s = _seats[_selectedSeat]!; _seats[_selectedSeat] = s.copyWith(muted: !_micOn); });
-      }),
+      _ActionIcon(icon: _micOn ? Icons.mic_rounded : Icons.mic_off_rounded, label: _micOn ? 'Mic On' : 'Mic Off', active: _micOn, onTap: _togglePartyMic),
       const SizedBox(width: 5),
       Expanded(child: SizedBox(height: 43, child: ElevatedButton.icon(
         onPressed: _showQueue,
