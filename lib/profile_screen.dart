@@ -445,9 +445,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     bool searching = false;
     String? error;
     await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
+      context: context, isScrollControlled: true, backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, refresh) => SafeArea(
         child: Padding(
@@ -455,21 +453,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Find Friends & Search by 16-Digit SID', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ink)),
             const SizedBox(height: 8),
-            const Text('Enter a SargamStar 16-digit numeric SID to find an account.', style: TextStyle(color: muted, fontSize: 12)),
+            const Text('Enter a 16-digit numeric SID to find an account.', style: TextStyle(color: muted, fontSize: 12)),
             const SizedBox(height: 14),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              maxLength: 16,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: '16-Digit SID', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()),
-            ),
+            TextField(controller: controller, keyboardType: TextInputType.number, maxLength: 16, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: '16-Digit SID', prefixIcon: Icon(Icons.search), border: OutlineInputBorder())),
             SizedBox(width: double.infinity, child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: coral),
               onPressed: searching ? null : () async {
                 final query = controller.text.trim();
-                if (!RegExp(r'^[0-9]{16}
+                if (query.length != 16) { refresh(() { error = 'Please enter exactly 16 digits.'; foundProfile = null; }); return; }
+                refresh(() { searching = true; error = null; foundProfile = null; });
+                try {
+                  final rows = await Supabase.instance.client.from('profiles').select('id, display_name, sid, avatar_url').eq('sid', query).limit(1);
+                  refresh(() { foundProfile = rows.isEmpty ? null : Map<String, dynamic>.from(rows.first); searching = false; if (foundProfile == null) error = 'No account found with this SID.'; });
+                } catch (e) { refresh(() { searching = false; error = 'SID search unavailable: ' + e.toString(); }); }
+              },
+              child: Text(searching ? 'Searching…' : 'Search SID'),
+            )),
+            if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: coral, fontSize: 12))),
+            if (foundProfile != null) ...[
+              const SizedBox(height: 12),
+              ListTile(contentPadding: EdgeInsets.zero, leading: const CircleAvatar(child: Icon(Icons.person)), title: Text((foundProfile!['display_name'] ?? 'Sargam Singer').toString()), subtitle: Text('ID: ' + (foundProfile!['sid'] ?? controller.text).toString()), trailing: const Icon(Icons.person_add_alt_1, color: coral)),
+              const Text('Account found. Sending friend requests requires the friend-request service.', style: TextStyle(color: muted, fontSize: 11)),
+            ],
+          ]),
+        ),
+      )),
+    );
+    controller.dispose();
+  }
 
+  Future<void> _showLinkedSocialDialog() async {
+    await showDialog<void>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Linked Social Accounts'),
+      content: const Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(leading: Icon(Icons.facebook, color: Color(0xFF1877F2)), title: Text('Facebook'), subtitle: Text('Not linked')),
+        ListTile(leading: Icon(Icons.g_mobiledata, color: Color(0xFF4285F4), size: 30), title: Text('Google'), subtitle: Text('Not linked')),
+        Divider(), Text('Invite friends by sharing your profile card.', style: TextStyle(fontSize: 12)),
+      ]),
+      actions: [TextButton(onPressed: () { Navigator.pop(c); _showShareProfileSheet(); }, child: const Text('Share Invite')), TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
+    ));
+  }
+
+  Future<void> _showShareProfileSheet() async {
+    final profileText = 'Join me on SargamStar! ' + name + ' | 16-Digit SID: ' + sid;
+    await showModalBottomSheet<void>(context: context, backgroundColor: Colors.white, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))), builder: (c) => SafeArea(child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Share Profile Card', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 16),
+        Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF30283D), Color(0xFF5A244B)]), borderRadius: BorderRadius.circular(18)), child: Column(children: [_avatar(34), const SizedBox(height: 9), Text(name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('SargamStar ID: ' + sid, style: const TextStyle(color: Colors.white70, fontSize: 12)), const SizedBox(height: 12), const Icon(Icons.qr_code_2, color: Colors.white, size: 66), const Text('Profile QR preview', style: TextStyle(color: Colors.white70, fontSize: 10))])),
+        const SizedBox(height: 14),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () async { await Clipboard.setData(ClipboardData(text: profileText)); if (c.mounted) Navigator.pop(c); _notice('Profile details copied.'); }, icon: const Icon(Icons.copy), label: const Text('Copy Profile Link'))),
+        SizedBox(width: double.infinity, child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: coral), onPressed: () async { await Clipboard.setData(ClipboardData(text: profileText)); if (c.mounted) Navigator.pop(c); _notice('Profile card copied. Paste it into WhatsApp or Friends.'); }, icon: const Icon(Icons.share), label: const Text('Share to WhatsApp / Friends'))),
+      ]),
+    )));
+  }
+
+  Widget _topIcon(IconData icon, VoidCallback action, {double size = 20}) => IconButton(onPressed: action, icon: Icon(icon, color: Colors.white, size: size), padding: EdgeInsets.zero, constraints: const BoxConstraints.tightFor(width: 22, height: 28), visualDensity: VisualDensity.compact, splashRadius: 20);
   Widget _stat(String value, String label, {required IconData icon, bool rank = false, required VoidCallback onTap}) => Expanded(
     child: Material(
       color: Colors.transparent,
