@@ -319,4 +319,10 @@ class PartyService {
     });
   }
 
+  Future<String> loadRoomAnnouncement(String roomId) async {
+    final row = await _client.from('party_rooms').select('room_announcement')
+      .eq('id', roomId).single();
+    return row['room_announcement'] as String? ?? '';
+  }
+
 }
