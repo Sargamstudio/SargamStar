@@ -1592,7 +1592,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700))),
-              Positioned(left: 14, right: 12, bottom: 14, height: 260, child: _buildChat()),
+              Positioned(left: 14, right: 12, bottom: 10, height: 170, child: _buildChat()),
               Positioned(right: 12, bottom: 112, child: _buildEventBadge()),
             ])),
         _buildActions(),
