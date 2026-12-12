@@ -281,6 +281,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _giftTimer;
   Timer? _angelWingTimer;
   String _roomDisplayName = '';
+  DateTime? _roomJoinedAt;
   String _roomBackgroundTheme = 'neon_laser_stage';
   String? _roomBackgroundUrl;
   final List<String> _songQueue = <String>[];
@@ -554,6 +555,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final activateGuard = isOfficialStaff ? false : await _confirmRoomGuardPayment();
       if (!isOfficialStaff && !activateGuard) return;
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard, hostUserId: widget.room.hostUserId);
+      _roomJoinedAt = DateTime.now().toUtc();
       // The entry event is written by the join RPC before the room event stream
       // is attached below. Show the verified developer's entry locally now,
       // rather than relying on a realtime event that may already have fired.
@@ -578,6 +580,52 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
         try { await _partyService.touchRoomPresence(widget.room.dbId); } catch (_) {}
       });
+      _roomEventsSubscription = _partyService.watchRoomEvents(widget.room.dbId).listen((rows) {
+        if (!mounted || rows.isEmpty) return;
+        // Ignore the existing event history on the stream's first snapshot;
+        // only show entry/activity events created after this user joined.
+        final joinedAt = _roomJoinedAt;
+        final newEvents = joinedAt == null ? <Map<String, dynamic>>[] : rows.where((row) {
+          final createdAt = DateTime.tryParse(row['created_at'] as String? ?? '');
+          return createdAt != null && !createdAt.isBefore(joinedAt);
+        }).toList();
+        if (newEvents.isEmpty) return;
+        final event = newEvents.last;
+        final payload = Map<String, dynamic>.from(event['payload'] as Map? ?? {});
+        final type = event['event_type'] as String? ?? '';
+        if (type == 'reaction') {
+          setState(() => _floatingReaction = payload['emoji'] as String? ?? '👏');
+          _reactionTimer?.cancel();
+          _reactionTimer = Timer(const Duration(seconds: 3), () {
+            if (mounted) setState(() => _floatingReaction = null);
+          });
+        } else if (type == 'game') {
+          final game = payload['game'] as String? ?? 'Room Game';
+          final action = payload['action'] as String?;
+          if (action == null) {
+            setState(() => _activeGame = game);
+            _addSystemMessage('Room game started: $game');
+          } else {
+            final player = payload['player'] as String? ?? 'A room member';
+            final result = payload['result'] as String? ?? action;
+            _addSystemMessage('$player · $game: $result');
+          }
+        } else if (type == 'gift') {
+          final message = payload['message'] as String? ?? 'A virtual gift was sent!';
+          setState(() => _floatingGiftBanner = message);
+          _giftTimer?.cancel();
+          _giftTimer = Timer(const Duration(seconds: 4), () {
+            if (mounted) setState(() => _floatingGiftBanner = null);
+          });
+          _refreshRoomGiftRanking();
+        } else if (type == 'angel_wing_entry') {
+          setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
+          _angelWingTimer?.cancel();
+          _angelWingTimer = Timer(const Duration(milliseconds: 3900), () {
+            if (mounted) setState(() => _angelWingEntry = null);
+          });
+        }
+      }, onError: (Object error) { if (mounted) _info('Room event updates failed: $error'); });
       // Fetch independent room data together instead of making the user
       // wait through six sequential network round-trips.
       final initialResults = await Future.wait<dynamic>([
@@ -652,44 +700,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         if (!mounted) return;
         setState(() => _pendingMicRequests = rows);
       }, onError: (Object error) { if (mounted) _info('Mic request updates failed: $error'); });
-      _roomEventsSubscription = _partyService.watchRoomEvents(widget.room.dbId).listen((rows) {
-        if (!mounted || rows.isEmpty) return;
-        final event = rows.last;
-        final payload = Map<String, dynamic>.from(event['payload'] as Map? ?? {});
-        final type = event['event_type'] as String? ?? '';
-        if (type == 'reaction') {
-          setState(() => _floatingReaction = payload['emoji'] as String? ?? '👏');
-          _reactionTimer?.cancel();
-          _reactionTimer = Timer(const Duration(seconds: 3), () {
-            if (mounted) setState(() => _floatingReaction = null);
-          });
-        } else if (type == 'game') {
-          final game = payload['game'] as String? ?? 'Room Game';
-          final action = payload['action'] as String?;
-          if (action == null) {
-            setState(() => _activeGame = game);
-            _addSystemMessage('Room game started: $game');
-          } else {
-            final player = payload['player'] as String? ?? 'A room member';
-            final result = payload['result'] as String? ?? action;
-            _addSystemMessage('$player · $game: $result');
-          }
-        } else if (type == 'gift') {
-          final message = payload['message'] as String? ?? 'A virtual gift was sent!';
-          setState(() => _floatingGiftBanner = message);
-          _giftTimer?.cancel();
-          _giftTimer = Timer(const Duration(seconds: 4), () {
-            if (mounted) setState(() => _floatingGiftBanner = null);
-          });
-          _refreshRoomGiftRanking();
-        } else if (type == 'angel_wing_entry') {
-          setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
-          _angelWingTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(milliseconds: 3900), () {
-            if (mounted) setState(() => _angelWingEntry = null);
-          });
-        }
-      }, onError: (Object error) { if (mounted) _info('Room event updates failed: $error'); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() => _applySeatRows(rows));
