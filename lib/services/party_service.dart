@@ -79,6 +79,13 @@ class PartyService {
     return rows.map((r) => Map<String, dynamic>.from(r)).toList();
   }
 
+  Stream<List<Map<String, dynamic>>> watchSongQueue(String roomId) {
+    return _client.from('party_room_songs').stream(primaryKey: ['id'])
+        .eq('room_id', roomId).order('created_at')
+        .map((rows) => rows.where((r) => r['status'] == 'queued')
+            .map((r) => Map<String, dynamic>.from(r)).toList());
+  }
+
   Future<void> requestSong(String roomId, String requesterName, String title) async {
     final clean = title.trim();
     if (clean.isEmpty || clean.length > 120) {
