@@ -517,10 +517,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<bool> _confirmRoomGuardPayment() async {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) return false;
-    final profile = await _partyService.loadPublicProfile(userId);
-    final sid = profile['sid'] as String? ?? '';
-    // Only the server-side profile SID is trusted for free official entry.
-    if (sid == '8946081878631159') return true;
     final wallet = await _partyService.loadWallet();
     final balance = (wallet['coin_balance'] as num?)?.toInt() ?? 0;
     if (!mounted) return false;
@@ -551,10 +547,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId == null) throw Exception('Sign in required');
-      final profile = await _partyService.loadPublicProfile(userId);
-      final isOfficialDeveloper = (profile['sid'] as String? ?? '') == '8946081878631159';
-      final activateGuard = isOfficialDeveloper ? false : await _confirmRoomGuardPayment();
-      if (!isOfficialDeveloper && !activateGuard) return;
+      final staffRole = await _partyService.loadRoomStaffRole();
+      final isOfficialStaff = staffRole == 'app_developer' || staffRole == 'co_founder';
+      final activateGuard = isOfficialStaff ? false : await _confirmRoomGuardPayment();
+      if (!isOfficialStaff && !activateGuard) return;
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard);
       await _refreshRoomGiftRanking();
       _presenceTimer?.cancel();
