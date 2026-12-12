@@ -17,9 +17,10 @@ InputDecoration _partyInputDecoration(String hint) => InputDecoration(
 );
 
 class PartyRoomInfo {
-  PartyRoomInfo({required this.id, String? dbId, required this.name, required this.host, required this.online, required this.level, required this.tags}) : dbId = dbId ?? id;
+  PartyRoomInfo({required this.id, String? dbId, required this.name, required this.host, this.hostUserId = '', required this.online, required this.level, required this.tags}) : dbId = dbId ?? id;
   final String id;
   final String dbId;
+  final String hostUserId;
   final String name;
   final String host;
   final int online;
@@ -39,19 +40,23 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
   final PartyService _service = PartyService();
   final List<PartyRoomInfo> _rooms = [];
   bool _loadingRooms = true;
+  Set<String> _followingIds = <String>{};
 
   @override
   void initState() { super.initState(); _loadRooms(); }
 
   Future<void> _loadRooms() async {
     try {
-      final rows = await _service.loadOpenRooms();
+      final results = await Future.wait([_service.loadOpenRooms(), _service.loadFollowingIds()]);
+      final rows = results[0] as List<Map<String, dynamic>>;
+      final following = results[1] as Set<String>;
       if (!mounted) return;
       setState(() {
+        _followingIds = following;
         _rooms.clear();
         for (final r in rows) {
           final hostId = r['host_id'] as String? ?? '';
-          _rooms.add(PartyRoomInfo(id: r['room_code'] as String? ?? '', dbId: r['id'] as String, name: r['room_name'] as String? ?? 'Sargam Party', host: hostId.length > 6 ? hostId.substring(0, 6) : 'Singer', online: r['online_count'] as int? ?? 0, level: r['room_level'] as int? ?? 1, tags: r['room_language'] as String? ?? 'Open mic'));
+          _rooms.add(PartyRoomInfo(id: r['room_code'] as String? ?? '', dbId: r['id'] as String, name: r['room_name'] as String? ?? 'Sargam Party', host: hostId.length > 6 ? hostId.substring(0, 6) : 'Singer', hostUserId: hostId, online: r['online_count'] as int? ?? 0, level: r['room_level'] as int? ?? 1, tags: r['room_language'] as String? ?? 'Open mic'));
         }
         _loadingRooms = false;
       });
@@ -61,9 +66,12 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
   }
 
   List<PartyRoomInfo> get _visibleRooms {
-    if (_tab == 1) return _rooms.where((r) => r.host == 'Riya' || r.host == 'Vikram').toList();
-    if (_tab == 2) return _rooms.where((r) => r.online < 60).toList();
-    if (_tab == 3) return _rooms.where((r) => r.host == 'You').toList();
+    if (_tab == 1) return _rooms.where((r) => _followingIds.contains(r.hostUserId)).toList();
+    if (_tab == 2) return [..._rooms]..sort((a, b) => b.online.compareTo(a.online));
+    if (_tab == 3) {
+      final myId = Supabase.instance.client.auth.currentUser?.id;
+      return _rooms.where((r) => r.hostUserId == myId).toList();
+    }
     return _rooms;
   }
 
@@ -95,7 +103,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
     if (!mounted || result == null) return;
     try {
       final row = await _service.createRoom(result['name'] as String, roomLevel: 1, followersOnly: result['private'] == true);
-      final room = PartyRoomInfo(id: row['room_code'] as String, dbId: row['id'] as String, name: row['room_name'] as String, host: 'You', online: 1, level: row['room_level'] as int? ?? 1, tags: result['private'] == true ? 'Followers only • Open mic' : 'Open mic');
+      final room = PartyRoomInfo(id: row['room_code'] as String, dbId: row['id'] as String, name: row['room_name'] as String, host: 'You', hostUserId: Supabase.instance.client.auth.currentUser?.id ?? '', online: 1, level: row['room_level'] as int? ?? 1, tags: result['private'] == true ? 'Followers only • Open mic' : 'Open mic');
       if (!mounted) return;
       setState(() => _rooms.insert(0, room));
       _openRoom(room);
@@ -131,7 +139,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             scrollDirection: Axis.horizontal,
             children: List.generate(4, (i) {
-              const labels = ['Popular', 'Following', 'Nearby', 'My Room'];
+              const labels = ['Popular', 'Following', 'Active', 'My Room'];
               final selected = _tab == i;
               return GestureDetector(
                 onTap: () => setState(() => _tab = i),
@@ -234,6 +242,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _songSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _seatSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _memberSubscription;
+  int _liveOnlineCount = 0;
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
@@ -261,9 +271,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final initial = await _partyService.loadMessages(widget.room.dbId);
       final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
       final initialSeats = await _partyService.loadSeats(widget.room.dbId);
+      final initialMembers = await _partyService.loadRoomMembers(widget.room.dbId);
       if (mounted) setState(() {
         _roomLevel = roomStats['level'] ?? 1;
         _roomExp = roomStats['points'] ?? 0;
+        _liveOnlineCount = initialMembers.length;
         _applySeatRows(initialSeats);
         _messages.clear();
         _messages.addAll(initial.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
@@ -273,6 +285,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         if (!mounted) return;
         setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
       }, onError: (Object error) { if (mounted) _info('Song queue update failed: ' + error.toString()); });
+      _memberSubscription = _partyService.watchRoomMembers(widget.room.dbId).listen((rows) {
+        if (!mounted) return;
+        setState(() => _liveOnlineCount = rows.length);
+      }, onError: (Object error) { if (mounted) _info('Online count update failed: ' + error.toString()); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() => _applySeatRows(rows));
@@ -298,13 +314,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _messageSubscription?.cancel();
     _songSubscription?.cancel();
     _seatSubscription?.cancel();
+    _memberSubscription?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
     _chatController.dispose();
     super.dispose();
   }
 
-  int get _onlineCount => widget.room.online;
+  int get _onlineCount => _liveOnlineCount;
   double get _levelProgress => (_roomExp % 1000) / 1000;
 
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
