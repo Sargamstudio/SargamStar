@@ -20,12 +20,12 @@ class PartyVoiceService {
     if (serverUrl == null || token == null || serverUrl.isEmpty || token.isEmpty) {
       throw StateError(data['error']?.toString() ?? 'Voice server is not configured yet.');
     }
-    final room = Room();
+    final room = Room(roomOptions: RoomOptions(
+      adaptiveStream: true,
+      dynacast: true,
+    ));
     try {
-      await room.connect(serverUrl, token, roomOptions: RoomOptions(
-        adaptiveStream: true,
-        dynacast: true,
-      ));
+      await room.connect(serverUrl, token);
       _room = room;
     } catch (_) {
       await room.disconnect();
