@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
 import 'services/party_voice_service.dart';
@@ -8,6 +9,23 @@ import 'services/party_voice_service.dart';
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
 const Color _partyPink = Color(0xFFFF4D83);
+
+class _RoomWallpaperTheme {
+  const _RoomWallpaperTheme({required this.id, required this.title, required this.subtitle, required this.colors, required this.icon});
+  final String id;
+  final String title;
+  final String subtitle;
+  final List<Color> colors;
+  final IconData icon;
+}
+
+const List<_RoomWallpaperTheme> _roomWallpaperThemes = [
+  _RoomWallpaperTheme(id: 'neon_laser_stage', title: 'Neon Laser Stage', subtitle: 'Dark blue & pink laser beams', colors: [Color(0xFF071A42), Color(0xFF31164F), Color(0xFF101018)], icon: Icons.graphic_eq_rounded),
+  _RoomWallpaperTheme(id: 'royal_golden_palace', title: 'Royal Golden Palace', subtitle: 'Warm gold & deep velvet', colors: [Color(0xFF51310F), Color(0xFF25142A), Color(0xFF100D18)], icon: Icons.workspace_premium_rounded),
+  _RoomWallpaperTheme(id: 'romantic_starry_night', title: 'Romantic Starry Night', subtitle: 'Deep purple & starlight', colors: [Color(0xFF27134F), Color(0xFF111B42), Color(0xFF100D1C)], icon: Icons.nightlight_round),
+  _RoomWallpaperTheme(id: 'cyberpunk_music_club', title: 'Cyberpunk Music Club', subtitle: 'Electric cyan & violet', colors: [Color(0xFF063B50), Color(0xFF40205F), Color(0xFF100D1C)], icon: Icons.bolt_rounded),
+  _RoomWallpaperTheme(id: 'rose_petal_party', title: 'Rose Petal Party', subtitle: 'Deep crimson & soft pink', colors: [Color(0xFF59152E), Color(0xFF32152F), Color(0xFF120D19)], icon: Icons.local_florist_rounded),
+];
 
 InputDecoration _partyInputDecoration(String hint) => InputDecoration(
   hintText: hint,
@@ -247,6 +265,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
+  final ImagePicker _imagePicker = ImagePicker();
+  StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
+  String _roomDisplayName = '';
+  String _roomBackgroundTheme = 'neon_laser_stage';
+  String? _roomBackgroundUrl;
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
@@ -335,6 +358,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
       final initialSeats = await _partyService.loadSeats(widget.room.dbId);
       final initialMembers = await _partyService.loadRoomMembers(widget.room.dbId);
+      final initialRoomSettings = await _partyService.loadRoomSettings(widget.room.dbId);
       if (mounted) setState(() {
         activeUsers..clear()..addAll(initialMembers.map((row) => Map<String, dynamic>.from(row)));
         _applyMemberRows(initialMembers);
@@ -345,8 +369,22 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
         )));
         _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
+        _roomDisplayName = initialRoomSettings['room_name'] as String? ?? widget.room.name;
+        _roomBackgroundTheme = initialRoomSettings['room_background_theme'] as String? ?? 'neon_laser_stage';
+        _roomBackgroundUrl = initialRoomSettings['room_background_url'] as String?;
       });
       _loadSeatAvatars(initialSeats);
+      _roomSettingsSubscription = _partyService.watchRoomSettings(widget.room.dbId).listen((rows) {
+        if (!mounted || rows.isEmpty) return;
+        final row = rows.first;
+        setState(() {
+          _roomDisplayName = row['room_name'] as String? ?? widget.room.name;
+          _roomBackgroundTheme = row['room_background_theme'] as String? ?? 'neon_laser_stage';
+          _roomBackgroundUrl = row['room_background_url'] as String?;
+        });
+      }, onError: (Object error) {
+        if (mounted) _info('Room settings update failed: $error');
+      });
       _songSubscription = _partyService.watchSongQueue(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
@@ -376,7 +414,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         setState(() {
           _messages.clear();
           _messages.addAll(rows.map((r) => _ChatLine(
-            r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false,
+            r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', r['author_name'] == 'System',
             userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
           )));
         });
@@ -395,6 +433,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _songSubscription?.cancel();
     _seatSubscription?.cancel();
     _memberSubscription?.cancel();
+    _roomSettingsSubscription?.cancel();
     _presenceTimer?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
