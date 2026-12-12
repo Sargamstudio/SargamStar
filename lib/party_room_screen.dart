@@ -257,9 +257,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _connectRoom() async {
     try {
       await _partyService.joinRoom(widget.room.dbId);
+      final roomStats = await _partyService.loadRoomStats(widget.room.dbId);
       final initial = await _partyService.loadMessages(widget.room.dbId);
       final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
       if (mounted) setState(() {
+        _roomLevel = roomStats['level'] ?? 1;
+        _roomExp = roomStats['points'] ?? 0;
         _messages.clear();
         _messages.addAll(initial.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
         _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
@@ -525,7 +528,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                                 widget.room.dbId, recipientId,
                                 gift.name.toLowerCase(),
                               );
+                              final roomStats = await _partyService.loadRoomStats(widget.room.dbId);
                               if (!mounted) return;
+                              setState(() {
+                                _roomLevel = roomStats['level'] ?? _roomLevel;
+                                _roomExp = roomStats['points'] ?? _roomExp;
+                              });
                               _addSystemMessage('Gift sent: ${gift.name} ${gift.emoji} to singer ${recipientId.substring(0, 8)}.');
                               _info('${gift.name} sent! Remaining coins: ${result['remaining_coins']}.');
                             } catch (e) {
