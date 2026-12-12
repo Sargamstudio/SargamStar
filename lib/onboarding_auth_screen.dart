@@ -139,6 +139,13 @@ class UserSession extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> setRoomId(String value) async {
+    roomId = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('sargam_session_room_id', roomId);
+    notifyListeners();
+  }
+
   Future<void> clear() async {
     final p = await SharedPreferences.getInstance();
     for (final k in ['sargam_session_logged_in','sargam_session_name','sargam_session_method',
