@@ -504,13 +504,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     controller.dispose();
   }
 
+  Future<void> _linkSocialAccount(OAuthProvider provider, String label) async {
+    try {
+      await Supabase.instance.client.auth.linkIdentity(provider);
+      _notice('Continue with ' + label + ' in the browser to finish linking. Return to SargamStar when complete.');
+    } catch (e) {
+      _notice(label + ' linking could not start: ' + e.toString());
+    }
+  }
+
   Future<void> _showLinkedSocialDialog() async {
     await showDialog<void>(context: context, builder: (c) => AlertDialog(
       title: const Text('Linked Social Accounts'),
-      content: const Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(leading: Icon(Icons.facebook, color: Color(0xFF1877F2)), title: Text('Facebook'), subtitle: Text('Not linked')),
-        ListTile(leading: Icon(Icons.g_mobiledata, color: Color(0xFF4285F4), size: 30), title: Text('Google'), subtitle: Text('Not linked')),
-        Divider(), Text('Invite friends by sharing your profile card.', style: TextStyle(fontSize: 12)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.facebook, color: Color(0xFF1877F2)),
+          title: const Text('Facebook'),
+          subtitle: const Text('Link your Facebook identity'),
+          trailing: TextButton(onPressed: () { Navigator.pop(c); _linkSocialAccount(OAuthProvider.facebook, 'Facebook'); }, child: const Text('Link')),
+        ),
+        ListTile(
+          leading: const Icon(Icons.g_mobiledata, color: Color(0xFF4285F4), size: 30),
+          title: const Text('Google'),
+          subtitle: const Text('Link your Google identity'),
+          trailing: TextButton(onPressed: () { Navigator.pop(c); _linkSocialAccount(OAuthProvider.google, 'Google'); }, child: const Text('Link')),
+        ),
+        const Divider(),
+        const Text('Social provider credentials and Supabase manual identity linking must be enabled by the project owner.', style: TextStyle(fontSize: 11, color: muted)),
       ]),
       actions: [TextButton(onPressed: () { Navigator.pop(c); _showShareProfileSheet(); }, child: const Text('Share Invite')), TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
     ));
