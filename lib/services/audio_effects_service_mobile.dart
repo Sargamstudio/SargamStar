@@ -38,7 +38,7 @@ class AudioEffectsService {
           break;
         case 'Distant':
           effects.addAll([
-            Reverb(roomSize: 0.92, damping: 0.35, mix: (reverbMix + 0.35).clamp(0, 0.9)),
+            Reverb(roomSize: 0.92, damping: 0.35, mix: (reverbMix + 0.35).clamp(0, 0.9).toDouble()),
             DelayEffect(timeMs: 360, feedback: 0.28, mix: 0.2),
           ]);
           break;
@@ -64,7 +64,7 @@ class AudioEffectsService {
         case 'Supernatural':
           effects.addAll([
             DelayEffect(timeMs: 520, feedback: 0.48, mix: 0.38),
-            Reverb(roomSize: 1, damping: 0.25, mix: (reverbMix + 0.3).clamp(0, 1)),
+            Reverb(roomSize: 1, damping: 0.25, mix: (reverbMix + 0.3).clamp(0, 1).toDouble()),
           ]);
           break;
         default:
