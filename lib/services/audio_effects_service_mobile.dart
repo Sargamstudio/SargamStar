@@ -23,7 +23,7 @@ class AudioEffectsService {
     final output = File(outputPath);
     await output.parent.create(recursive: true);
 
-    final engine = AudioFxEngine(config: const EngineConfig(sampleRate: 44100, bufferSize: 512, channels: 1));
+    final engine = AudioFxEngine(config: const EngineConfig(sampleRate: 48000, bufferSize: 512, channels: 1));
     try {
       await engine.init();
       final effects = <AudioEffect>[];
