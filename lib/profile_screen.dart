@@ -47,6 +47,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int wealthLevel = 1;
   int followerCount = 0;
   int followingCount = 0;
+  int friendCount = 0;
+  int giftValueReceived = 0;
+  int coinsSpentOnGifts = 0;
   int selectedTab = 0;
   bool loading = true;
   bool checkedIn = false;
@@ -120,6 +123,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       diamonds = stats?['diamonds'] ?? 0;
       followerCount = stats?['followers'] ?? 0;
       followingCount = stats?['following'] ?? 0;
+      friendCount = stats?['friends'] ?? 0;
+      giftValueReceived = stats?['gift_value'] ?? 0;
+      coinsSpentOnGifts = stats?['coins_spent'] ?? 0;
       wealthLevel = prefs.getInt('profile_wealth_level') ?? 1;
       checkedIn = progress?['checkin'] == 1;
       recorded = progress?['record'] == 1;
@@ -990,17 +996,104 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _stat(String label, String value) {
+  Widget _stat(String label, String value, VoidCallback onTap) {
     return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Column(
+            children: [
+              Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(label, style: const TextStyle(color: muted, fontSize: 10)),
+            ],
           ),
-          const SizedBox(height: 3),
-          Text(label, style: const TextStyle(color: muted, fontSize: 10)),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> showStatSheet(String type) async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: () async {
+          if (type == 'gifts') {
+            final rows = await client.from('gift_transactions')
+                .select('sender_id,coin_cost,gift_code,created_at')
+                .eq('recipient_id', uid).order('created_at', ascending: false).limit(100);
+            return List<Map<String, dynamic>>.from(rows);
+          }
+          final followers = await client.from('singer_follows')
+              .select('follower_id').eq('following_id', uid);
+          final following = await client.from('singer_follows')
+              .select('following_id').eq('follower_id', uid);
+          final followerIds = followers.map((r) => r['follower_id'] as String).toSet();
+          final followingIds = following.map((r) => r['following_id'] as String).toSet();
+          final ids = type == 'followers'
+              ? followerIds.toList()
+              : type == 'following'
+                  ? followingIds.toList()
+                  : followerIds.intersection(followingIds).toList();
+          if (ids.isEmpty) return <Map<String, dynamic>>[];
+          final profiles = await client.from('profiles')
+              .select('id,display_name,avatar_url').inFilter('id', ids);
+          return List<Map<String, dynamic>>.from(profiles);
+        }(),
+        builder: (context, snapshot) {
+          final title = type == 'gifts' ? 'Gifts received' : type[0].toUpperCase() + type.substring(1);
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .62,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  ),
+                  if (snapshot.connectionState == ConnectionState.waiting)
+                    const Expanded(child: Center(child: CircularProgressIndicator()))
+                  else if (snapshot.hasError)
+                    Expanded(child: Center(child: Text('Could not load $title: ${snapshot.error}')))
+                  else if ((snapshot.data ?? []).isEmpty)
+                    const Expanded(child: Center(child: Text('Nothing to show yet.')))
+                  else
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: snapshot.data!.length,
+                        itemBuilder: (context, index) {
+                          final row = snapshot.data![index];
+                          if (type == 'gifts') {
+                            return ListTile(
+                              leading: const CircleAvatar(child: Icon(Icons.card_giftcard)),
+                              title: Text(row['gift_code'] as String? ?? 'Gift'),
+                              subtitle: Text('From ${row['sender_id']}'),
+                              trailing: Text('${row['coin_cost']} Coins'),
+                            );
+                          }
+                          return ListTile(
+                            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                            title: Text(row['display_name'] as String? ?? 'Singer'),
+                            subtitle: Text('SargamStar member'),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
