@@ -87,6 +87,16 @@ class UserSession extends ChangeNotifier {
     if (phoneNumber != null) await p.setString('sargam_session_phone', phoneNumber!);
     if (email != null) await p.setString('sargam_session_email', email!);
     if (gender != null) await p.setString('sargam_session_gender', gender!);
+    if (phoneNumber != null) {
+      final digits = phoneNumber!.replaceAll(RegExp(r'[^0-9]'), '');
+      final phoneKey = 'sargam_phone_' + digits.substring(digits.length - 10);
+      await p.setString(phoneKey + '_sid', userSid);
+      await p.setString(phoneKey + '_name', userName);
+      if (gender != null) await p.setString(phoneKey + '_gender', gender!);
+      await p.setInt(phoneKey + '_level', userLevel);
+      await p.setInt(phoneKey + '_coins', userCoins);
+      await p.setInt(phoneKey + '_diamonds', userDiamonds);
+    }
     notifyListeners();
   }
 
@@ -491,7 +501,18 @@ class _EmailSheetState extends State<_EmailSheet> {
     setState(() => busy = true);
     try {
       final auth = Supabase.instance.client.auth;
-      if (signup) {
+      if (signup && auth.currentUser != null && auth.currentUser!.isAnonymous) {
+        final current = auth.currentUser!;
+        await auth.updateUser(UserAttributes(email: email.text.trim(), password: password.text,
+          data: {'display_name': name.text.trim(), 'sid': UserSession.instance.userSid, 'level': UserSession.instance.userLevel}));
+        await UserSession.instance.save(name: name.text.trim(), method: 'Phone',
+          contact: UserSession.instance.contactInfo, sid: UserSession.instance.userSid,
+          phone: UserSession.instance.phoneNumber, emailAddress: email.text.trim(),
+          userGender: UserSession.instance.gender, level: UserSession.instance.userLevel,
+          coins: UserSession.instance.userCoins, diamonds: UserSession.instance.userDiamonds,
+          phoneLink: true, emailLink: true, facebook: UserSession.instance.facebookConnected);
+        if (mounted) Navigator.pop(context);
+      } else if (signup) {
         final sid = generate16DigitSid();
         final result = await auth.signUp(email: email.text.trim(), password: password.text,
           data: {'display_name': name.text.trim(), 'sid': sid, 'level': 1});
