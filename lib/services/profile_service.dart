@@ -161,7 +161,50 @@ class ProfileService {
   Future<void> sendFriendRequestBySid(String targetSid) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
-    if (!RegExp(r'^[0-9]{16}).hasMatch(targetSid)) {
+    if (!RegExp(r'^[0-9]{16}.hasMatch(targetSid)) {
+      throw const FormatException('Enter a valid 16-digit SID.');
+    }
+    final target = await _client.from('profiles').select('id')
+        .eq('sid', targetSid).maybeSingle();
+    if (target == null) throw StateError('No account found with this SID.');
+    final recipientId = target['id'] as String;
+    if (recipientId == user.id) throw StateError('You cannot add yourself.');
+    final existing = await _client.from('friend_requests')
+        .select('id,status').eq('sender_id', user.id)
+        .eq('recipient_id', recipientId).maybeSingle();
+    if (existing != null) {
+      final status = existing['status'] as String? ?? 'pending';
+      if (status == 'pending') throw StateError('Friend request already sent.');
+      throw StateError('A previous friend request already exists.');
+    }
+    await _client.from('friend_requests').insert({
+      'sender_id': user.id,
+      'recipient_id': recipientId,
+      'status': 'pending',
+    });
+  }
+
+  Future<Map<String, dynamic>> exchangeDiamondsForCoins() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    final result = await _client.rpc('exchange_diamonds_for_coins');
+    if (result is! Map) throw StateError('Wallet exchange could not be confirmed.');
+    return Map<String, dynamic>.from(result);
+  }
+
+  Future<List<Map<String, dynamic>>> loadGiftIncomeHistory() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    final rows = await _client.from('gift_transactions')
+        .select('gift_code,coin_cost,diamonds_earned,created_at,sender_id,room_id')
+        .eq('recipient_id', user.id)
+        .order('created_at', ascending: false)
+        .limit(50);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+}
+).hasMatch(targetSid)) {
       throw const FormatException('Enter a valid 16-digit SID.');
     }
     final target = await _client.from('profiles').select('id')
