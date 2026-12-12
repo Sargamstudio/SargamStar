@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/moment_service.dart';
 
 const _pink = Color(0xFFFF4D7D);
 const _ink = Color(0xFF242432);
@@ -13,38 +15,94 @@ class MomentScreen extends StatefulWidget {
 
 class _MomentScreenState extends State<MomentScreen> {
   int _tab = 1;
-  final Set<int> _liked = {};
-  final Set<int> _following = {};
-  final Set<int> _playing = {};
-  final List<_MomentPost> _posts = const [
-    _MomentPost(name: 'Aarohi Sharma', handle: '@aarohi_voice', song: 'Kesariya', artist: 'Arijit Singh', grade: 'SS', level: 28, wealth: 6, likes: 1280, comments: 86, avatar: 'A', color: Color(0xFFFFB4C8), caption: 'A little music for your day ✨'),
-    _MomentPost(name: 'Rahul Verma', handle: '@rahul_sings', song: 'Heeriye', artist: 'Jasleen Royal', grade: 'S+', level: 19, wealth: 3, likes: 864, comments: 42, avatar: 'R', color: Color(0xFFB8C9FF), caption: 'Trying this beautiful melody.'),
-    _MomentPost(name: 'Meera Joshi', handle: '@meera_music', song: 'Tum Hi Ho', artist: 'Arijit Singh', grade: 'SSS', level: 42, wealth: 12, likes: 3520, comments: 214, avatar: 'M', color: Color(0xFFFFD6A5), caption: 'Dedicated to all music lovers ❤️'),
-  ];
+  final Set<String> _liked = {};
+  final Set<String> _following = {};
+  final Set<String> _playing = {};
+  final MomentService _service = MomentService();
+  final List<_MomentPost> _posts = [];
+  bool _loading = true;
+  String _myName = 'Singer';
+
+  @override
+  void initState() {
+    super.initState();
+    _myName = Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Singer';
+    _loadPosts();
+  }
+
+  Future<void> _loadPosts() async {
+    try {
+      final rows = await _service.loadPosts();
+      if (!mounted) return;
+      setState(() {
+        _posts..clear()..addAll(rows.map(_MomentPost.fromMap));
+        _liked..clear()..addAll(rows.where((r) => r['liked_by_me'] == true).map((r) => r['id'] as String));
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _notice('Could not load Moments: $e');
+    }
+  }
+
+  Future<void> _createMoment() async {
+    final controller = TextEditingController();
+    final result = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Create Moment'),
+      content: TextField(controller: controller, maxLength: 500, maxLines: 4, decoration: const InputDecoration(hintText: 'Share something with singers...')),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Publish'))],
+    ));
+    if (result == true) {
+      try { await _service.createPost(controller.text, _myName); await _loadPosts(); _notice('Moment published.'); }
+      catch (e) { _notice('Moment publish failed: $e'); }
+    }
+    controller.dispose();
+  }
 
   void _notice(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)));
   }
 
-  void _comments(_MomentPost post) {
+  Future<void> _comments(_MomentPost post) async {
     final controller = TextEditingController();
-    showModalBottomSheet<void>(
+    List<Map<String, dynamic>> comments = [];
+    try { comments = await _service.loadComments(post.id); }
+    catch (e) { _notice('Could not load comments: $e'); }
+    if (!mounted) { controller.dispose(); return; }
+    await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheet) => Padding(
+      builder: (sheet) => StatefulBuilder(builder: (context, refresh) => Padding(
         padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(sheet).viewInsets.bottom + 18),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Comments • ${post.comments}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _ink)),
-          const SizedBox(height: 16),
-          const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Text('S')), title: Text('SargamStar User'), subtitle: Text('Beautiful voice! Keep singing ❤️')),
-          const ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Text('P')), title: Text('Priya'), subtitle: Text('Loved this performance ✨')),
+          Text('Comments • ${comments.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _ink)),
+          const SizedBox(height: 12),
+          SizedBox(height: 230, child: comments.isEmpty
+            ? const Center(child: Text('No comments yet. Be the first!'))
+            : ListView.builder(itemCount: comments.length, itemBuilder: (_, i) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(child: Icon(Icons.person)),
+                title: Text(comments[i]['author_name'] as String? ?? 'Singer'),
+                subtitle: Text(comments[i]['body'] as String? ?? ''),
+              ))),
           Row(children: [
-            Expanded(child: TextField(controller: controller, decoration: InputDecoration(hintText: 'Write a comment...', filled: true, fillColor: const Color(0xFFF5F5F8), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
-            IconButton(onPressed: () { if (controller.text.trim().isNotEmpty) { Navigator.pop(sheet); _notice('Comment added locally.'); } }, icon: const Icon(Icons.send_rounded, color: _pink)),
+            Expanded(child: TextField(controller: controller, maxLength: 300, decoration: InputDecoration(counterText: '', hintText: 'Write a comment...', filled: true, fillColor: const Color(0xFFF5F5F8), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
+            IconButton(onPressed: () async {
+              try {
+                await _service.addComment(post.id, _myName, controller.text);
+                controller.clear();
+                comments = await _service.loadComments(post.id);
+                refresh(() {});
+                await _loadPosts();
+              } catch (e) { _notice('Comment failed: $e'); }
+            }, icon: const Icon(Icons.send_rounded, color: _pink)),
           ]),
         ]),
-      ),
-    ).whenComplete(controller.dispose);
+      )),
+    );
+    controller.dispose();
   }
 
   void _gift(_MomentPost post) {
@@ -81,7 +139,7 @@ class _MomentScreenState extends State<MomentScreen> {
       Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 8), child: Row(children: [
         const Text('Moment', style: TextStyle(color: _ink, fontSize: 23, fontWeight: FontWeight.w900)),
         const Spacer(),
-        IconButton(onPressed: () => _notice('Create Moment will be connected with uploads.'), icon: const Icon(Icons.add_circle_outline_rounded, color: _pink, size: 27)),
+        IconButton(onPressed: _createMoment, icon: const Icon(Icons.add_circle_outline_rounded, color: _pink, size: 27)),
         IconButton(onPressed: () => _notice('Moment search is coming with discovery.'), icon: const Icon(Icons.search_rounded, color: _ink)),
       ])),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: List.generate(3, (i) {
@@ -92,16 +150,21 @@ class _MomentScreenState extends State<MomentScreen> {
         ])));
       }))),
       const Divider(height: 1, color: _line),
-      Expanded(child: ListView.builder(
+      Expanded(child: _loading
+        ? const Center(child: CircularProgressIndicator(color: _pink))
+        : _posts.isEmpty
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.music_note, size: 48, color: _muted), const SizedBox(height: 10), const Text('No Moments yet. Share the first one!'), TextButton.icon(onPressed: _createMoment, icon: const Icon(Icons.add), label: const Text('Create Moment'))]))
+          : ListView.builder(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
-        itemCount: order.length,
+        itemCount: _posts.length,
         itemBuilder: (context, index) {
-          final id = order[index]; final post = _posts[id];
+          final post = _posts[index];
+          final id = post.id;
           return _MomentPostCard(
             post: post, liked: _liked.contains(id), following: _following.contains(id), playing: _playing.contains(id),
-            onFollow: () => setState(() { if (!_following.add(id)) _following.remove(id); }),
-            onLike: () => setState(() { if (!_liked.add(id)) _liked.remove(id); }),
-            onPlay: () => setState(() { if (!_playing.add(id)) _playing.remove(id); }),
+            onFollow: () => _notice('Follow is being connected next.'),
+            onLike: () async { final wasLiked = _liked.contains(id); try { await _service.toggleLike(id, wasLiked); await _loadPosts(); } catch (e) { _notice('Like failed: $e'); } },
+            onPlay: () => _notice('Audio playback is not connected to Moment posts yet.'),
             onComment: () => _comments(post), onGift: () => _gift(post),
             onShare: () => _notice('Share link copied (demo).'),
             onDuet: () => _notice('Duet recording will open when the recording flow is connected.'),
@@ -113,7 +176,14 @@ class _MomentScreenState extends State<MomentScreen> {
 }
 
 class _MomentPost {
-  const _MomentPost({required this.name, required this.handle, required this.song, required this.artist, required this.grade, required this.level, required this.wealth, required this.likes, required this.comments, required this.avatar, required this.color, required this.caption});
+  const _MomentPost({required this.id, required this.name, required this.handle, required this.song, required this.artist, required this.grade, required this.level, required this.wealth, required this.likes, required this.comments, required this.avatar, required this.color, required this.caption});
+  factory _MomentPost.fromMap(Map<String, dynamic> row) {
+    final name = row['author_name'] as String? ?? 'Singer';
+    final palette = [const Color(0xFFFFB4C8), const Color(0xFFB8C9FF), const Color(0xFFFFD6A5)];
+    final color = palette[name.hashCode.abs() % palette.length];
+    return _MomentPost(id: row['id'] as String, name: name, handle: '@singer', song: 'Sargam Moment', artist: 'SargamStar', grade: 'NEW', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '');
+  }
+  final String id;
   final String name, handle, song, artist, grade, avatar, caption;
   final int level, wealth, likes, comments;
   final Color color;
