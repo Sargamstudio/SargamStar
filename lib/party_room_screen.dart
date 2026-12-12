@@ -258,6 +258,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   bool _isMultiMode = true;
   bool _roomMinimized = false;
   final Map<String, String> _memberRoles = <String, String>{};
+  final Set<String> _mutedUserIds = <String>{};
+  bool _myMuted = false;
   String get _myRole {
     final uid = Supabase.instance.client.auth.currentUser?.id ?? '';
     if (uid.isNotEmpty && uid == widget.room.hostUserId) return 'Owner';
@@ -269,6 +271,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   };
   void _applyMemberRows(List<Map<String, dynamic>> rows) {
     _memberRoles..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, _roleLabel(r['member_role'] as String? ?? 'singer'))));
+    _mutedUserIds
+      ..clear()
+      ..addAll(rows.where((r) => r['is_muted'] == true).map((r) => r['user_id'] as String));
+    final myId = Supabase.instance.client.auth.currentUser?.id;
+    _myMuted = myId != null && _mutedUserIds.contains(myId);
     for (var i = 0; i < _seats.length; i++) {
       final seat = _seats[i];
       if (seat != null) {
@@ -557,6 +564,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _addSystemMessage(String text) => setState(() => _messages.add(_ChatLine('System', text, true)));
 
   Future<void> _sendChat() async {
+    if (_myMuted) { _info('You are muted in this room.'); return; }
     final text = _chatController.text.trim();
     if (text.isEmpty) return;
     try {
@@ -902,7 +910,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                       Navigator.pop(sheet);
                       await _manageMemberAction(userId, name, action);
                     },
-                    itemBuilder: (_) => _memberManagementItems(role),
+                    itemBuilder: (_) => _memberManagementItems(role, userId),
                   ),
               ]),
               CircleAvatar(radius: 37, backgroundColor: const Color(0xFFFFD45C),
@@ -968,7 +976,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
   );
 
-  List<PopupMenuEntry<String>> _memberManagementItems(String role) {
+  List<PopupMenuEntry<String>> _memberManagementItems(String role, String userId) {
     final items = <PopupMenuEntry<String>>[];
     if (_myRole == 'Owner') items.add(PopupMenuItem(
       value: role == 'Co-owner' ? 'remove_co_owner' : 'set_co_owner',
@@ -979,10 +987,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     if (_canManageRoles) {
       items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer',
         child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer', style: const TextStyle(color: Color(0xFFFF8B83)))));
-      items.add(const PopupMenuItem(value: 'invite_to_mic', child: Text('Invite to Mic')));
-      items.add(const PopupMenuItem(value: 'remove_from_mic', child: Text('Remove from Mic Seat')));
-      items.add(const PopupMenuItem(value: 'mute', child: Text('Mute in Room')));
-      items.add(const PopupMenuItem(value: 'unmute', child: Text('Unmute in Room')));
+      final isSeated = _seats.any((seat) => seat?.userId == userId);
+      items.add(PopupMenuItem(
+        value: isSeated ? 'remove_from_mic' : 'invite_to_mic',
+        child: Text(isSeated ? 'Remove from Mic Seat' : 'Invite to Mic'),
+      ));
+      final isMuted = _mutedUserIds.contains(userId);
+      items.add(PopupMenuItem(
+        value: isMuted ? 'unmute' : 'mute',
+        child: Text(isMuted ? 'Unmute in Room' : 'Mute in Room'),
+      ));
       items.add(const PopupMenuItem(value: 'kick', child: Text('Remove from Room (Kick)', style: TextStyle(color: Colors.redAccent))));
     }
     return items;
@@ -1295,11 +1309,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               ),
               child: TextField(
                 controller: _chatController,
+                enabled: !_myMuted,
                 style: const TextStyle(color: Colors.white, fontSize: 11),
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _sendChat(),
                 decoration: const InputDecoration(
-                  hintText: 'Say something...',
+                  hintText: _myMuted ? 'You are muted in this room' : 'Say something...',
                   hintStyle: TextStyle(color: Colors.white38, fontSize: 10),
                   contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   border: InputBorder.none,
