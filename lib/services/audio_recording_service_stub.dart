@@ -1,5 +1,5 @@
 import 'package:record/record.dart';
-import 'audio_recording_service.dart';
+import 'audio_recording_exception.dart';
 
 class AudioRecordingService {
   final AudioRecorder _recorder = AudioRecorder();
