@@ -198,7 +198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             }),
             const Text('Daily tasks reset every day. Progress is saved on this device.',
               style: TextStyle(color: muted, fontSize: 11)),
-          ]))));
+          ])))));
   }
 
   Future<void> showGiftSheet() async {
