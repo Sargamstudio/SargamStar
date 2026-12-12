@@ -130,7 +130,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
             child: Row(children: [
               const Text('Active Rooms', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
               const Spacer(),
-              Text('\${rooms.length} rooms', style: const TextStyle(color: Colors.white38, fontSize: 11)),
+              Text('${rooms.length} rooms', style: const TextStyle(color: Colors.white38, fontSize: 11)),
             ]),
           ),
           Expanded(child: rooms.isEmpty
@@ -179,7 +179,7 @@ class _PartyRoomCard extends StatelessWidget {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(room.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
           const SizedBox(height: 5),
-          Text('Host: \${room.host}  •  Lv.\${room.level}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+          Text('Host: ${room.host}  •  Lv.${room.level}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
           const SizedBox(height: 6),
           Text(room.tags, style: const TextStyle(color: Colors.white38, fontSize: 10)),
         ])),
@@ -187,7 +187,7 @@ class _PartyRoomCard extends StatelessWidget {
         Column(children: [
           const Icon(Icons.people_alt_rounded, color: Color(0xFFFF719B), size: 17),
           const SizedBox(height: 3),
-          Text('\${room.online}', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text('${room.online}', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
           const SizedBox(height: 5),
           const Icon(Icons.chevron_right_rounded, color: Colors.white38),
         ]),
@@ -257,7 +257,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _levelBadge(),
           const SizedBox(width: 13),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Level $_roomLevel  →  Level \${_roomLevel + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            Text('Level $_roomLevel  →  Level ${_roomLevel + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
             const SizedBox(height: 5),
             Text('$_roomExp / 1000 EXP  •  $remaining EXP remaining', style: const TextStyle(color: Colors.white60, fontSize: 11)),
           ])),
@@ -305,14 +305,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (current.name == 'You') {
         setState(() { _seats[index] = null; _selectedSeat = -1; _micOn = false; });
       } else {
-        _info('\${current.name} is already on this seat.');
+        _info('${current.name} is already on this seat.');
       }
       return;
     }
     if (_roomLocked) { _info('Room seats are locked by the host.'); return; }
     if (_seats.any((s) => s?.name == 'You')) { _info('You already have a mic seat.'); return; }
     setState(() { _seats[index] = const _PartySeat(name: 'You', host: false, muted: false); _selectedSeat = index; _micOn = true; });
-    _addSystemMessage('You joined mic seat \${index + 1}.');
+    _addSystemMessage('You joined mic seat ${index + 1}.');
   }
 
   void _seatOptions(int index) {
@@ -322,7 +322,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       context: context,
       backgroundColor: _partyPanel,
       builder: (context) => SafeArea(child: Wrap(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 4), child: Text(seat.host ? 'Host seat' : 'Mic seat \${index + 1} • \${seat.name}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
+        Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 4), child: Text(seat.host ? 'Host seat' : 'Mic seat ${index + 1} • ${seat.name}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
         if (!seat.host) ListTile(
           leading: Icon(seat.muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _partyPink),
           title: Text(seat.muted ? 'Unmute mic' : 'Mute mic', style: const TextStyle(color: Colors.white)),
@@ -396,8 +396,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               _roomExp += gift.exp;
               while (_roomExp >= 1000) { _roomExp -= 1000; _roomLevel++; }
             });
-            _addSystemMessage('You sent \${gift.name} \${gift.emoji} (+\${gift.exp} room EXP).');
-            _info('\${gift.name} sent • +\${gift.exp} room EXP');
+            _addSystemMessage('You sent ${gift.name} ${gift.emoji} (+${gift.exp} room EXP).');
+            _info('${gift.name} sent • +${gift.exp} room EXP');
           },
           borderRadius: BorderRadius.circular(14),
           child: Container(
@@ -409,7 +409,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               const SizedBox(height: 7),
               Text(gift.name, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              Text('🪙 \${gift.coins}', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10)),
+              Text('🪙 ${gift.coins}', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10)),
             ]),
           ),
         ))).toList()),
@@ -460,7 +460,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.room.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
         const SizedBox(height: 4),
-        Text('ID: \${widget.room.id}  •  \$_onlineCount online', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+        Text('ID: ${widget.room.id}  •  $_onlineCount online', style: const TextStyle(color: Colors.white54, fontSize: 10)),
       ])),
       IconButton(onPressed: () => _info('Room sharing will be connected to the app share service.'), icon: const Icon(Icons.share_outlined, color: Colors.white70)),
       IconButton(onPressed: () => _info('Room settings are available to the host.'), icon: const Icon(Icons.more_vert_rounded, color: Colors.white70)),
@@ -484,7 +484,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           const SizedBox(height: 7),
           ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _levelProgress, minHeight: 7, backgroundColor: Colors.white12, color: const Color(0xFFFFC857))),
           const SizedBox(height: 4),
-          Text('\${1000 - (_roomExp % 1000)} EXP to next level', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+          Text('${1000 - (_roomExp % 1000)} EXP to next level', style: const TextStyle(color: Colors.white54, fontSize: 9)),
         ])),
         const SizedBox(width: 7),
         const Icon(Icons.chevron_right_rounded, color: Colors.white54),
@@ -499,7 +499,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       Row(children: [
         const Text('MIC SEATS', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
         const Spacer(),
-        Text('\${_seats.where((s) => s != null).length}/8 occupied', style: const TextStyle(color: Colors.white38, fontSize: 10)),
+        Text('${_seats.where((s) => s != null).length}/8 occupied', style: const TextStyle(color: Colors.white38, fontSize: 10)),
         IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _roomLocked = !_roomLocked), icon: Icon(_roomLocked ? Icons.lock_rounded : Icons.lock_open_rounded, color: _roomLocked ? Colors.orangeAccent : Colors.white54, size: 17), tooltip: 'Lock/unlock guest seats'),
       ]),
       const SizedBox(height: 5),
@@ -558,7 +558,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         const SizedBox(width: 7),
         const Text('Room Chat', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
         const Spacer(),
-        Text('\${_messages.length} messages', style: const TextStyle(color: Colors.white38, fontSize: 9)),
+        Text('${_messages.length} messages', style: const TextStyle(color: Colors.white38, fontSize: 9)),
       ]),
       const Divider(color: Colors.white10, height: 15),
       Expanded(child: ListView.builder(
@@ -567,7 +567,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         itemBuilder: (context, i) {
           final m = _messages[_messages.length - 1 - i];
           return Padding(padding: const EdgeInsets.only(bottom: 7), child: RichText(text: TextSpan(children: [
-            TextSpan(text: '\${m.name}: ', style: TextStyle(color: m.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE), fontSize: 10, fontWeight: FontWeight.w900)),
+            TextSpan(text: '${m.name}: ', style: TextStyle(color: m.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE), fontSize: 10, fontWeight: FontWeight.w900)),
             TextSpan(text: m.text, style: TextStyle(color: m.system ? Colors.white54 : Colors.white.withValues(alpha: 0.9), fontSize: 10)),
           ])));
         },
@@ -638,14 +638,14 @@ class _SeatWidget extends StatelessWidget {
             width: crown ? 66 : 54,
             height: crown ? 66 : 54,
             decoration: BoxDecoration(shape: BoxShape.circle, color: color, border: Border.all(color: selected ? Colors.white : occupied ? const Color(0xFFB99BFF) : Colors.white24, width: selected ? 2.5 : 1.3)),
-            child: Center(child: occupied ? Text(seat!.name == 'You' ? 'Y' : seat!.name.characters.first.toUpperCase(), style: TextStyle(color: Colors.white, fontSize: crown ? 24 : 20, fontWeight: FontWeight.w900)) : Icon(Icons.add_rounded, color: Colors.white54, size: crown ? 28 : 23)),
+            child: Center(child: occupied ? Text(seat!.name == 'You' ? 'Y' : seat!.name.substring(0, 1).toUpperCase(), style: TextStyle(color: Colors.white, fontSize: crown ? 24 : 20, fontWeight: FontWeight.w900)) : Icon(Icons.add_rounded, color: Colors.white54, size: crown ? 28 : 23)),
           ),
           if (crown) const Positioned(top: -12, left: 22, child: Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC857), size: 23)),
           if (occupied && seat!.muted) const Positioned(right: -2, bottom: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF3A3035), child: Icon(Icons.mic_off_rounded, color: Colors.white, size: 11))),
           if (occupied && !seat!.muted) const Positioned(right: -2, bottom: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF277B58), child: Icon(Icons.mic_rounded, color: Colors.white, size: 11))),
         ]),
         const SizedBox(height: 5),
-        Text(occupied ? seat!.name : 'Seat \${index + 1}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: occupied ? Colors.white : Colors.white54, fontSize: crown ? 10 : 9, fontWeight: FontWeight.w700)),
+        Text(occupied ? seat!.name : 'Seat ${index + 1}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: occupied ? Colors.white : Colors.white54, fontSize: crown ? 10 : 9, fontWeight: FontWeight.w700)),
         if (crown) const Text('HOST', style: TextStyle(color: Color(0xFFFFC857), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
       ]),
     );
