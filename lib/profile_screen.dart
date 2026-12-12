@@ -343,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ? DecorationImage(image: NetworkImage(coverUrl!), fit: BoxFit.cover)
         : null,
       gradient: coverUrl == null || coverUrl!.isEmpty
-        ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF30283D), Color(0xFF11111C)])
+        ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: const [[Color(0xFF30283D), Color(0xFF11111C)], [Color(0xFF143B5A), Color(0xFF5B9DB2)], [Color(0xFF5A244B), Color(0xFFD77B91)], [Color(0xFF75512C), Color(0xFFE2B96B)]][coverPresetIndex.clamp(0, 3)])
         : null,
     ),
     child: Stack(fit: StackFit.expand, children: [
@@ -375,6 +375,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       )),
       Positioned(left: 20, right: 16, top: 88, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
+          Positioned(left: -13, child: Icon(Icons.air, color: const Color(0xFF55C9E8).withOpacity(.9), size: 34)),
+          Positioned(right: -13, child: Transform.flip(flipX: true, child: Icon(Icons.air, color: const Color(0xFF55C9E8).withOpacity(.9), size: 34))),
           InkWell(onTap: () => _showPhotoViewer(cover: false), borderRadius: BorderRadius.circular(50), child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(36))),
           Positioned(bottom: -7, child: Transform.rotate(angle: .785, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF25C8E8), border: Border.all(color: gold, width: 1.5), borderRadius: BorderRadius.circular(2)))))
         ]),
@@ -403,7 +405,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]))),
         const SizedBox(height: 8),
         Wrap(spacing: 5, runSpacing: 5, children: [
-          ...tags.map((t) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(16)), child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 10)))),
+          ...tags.map((t) => InkWell(
+            onLongPress: () => setState(() => tags.remove(t)),
+            child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(16)), child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 10))),
+          )),
           InkWell(onTap: _addTag, child: Container(width: 25, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle), child: const Icon(Icons.add, color: Colors.white, size: 16))),
         ]),
         const SizedBox(height: 8),
@@ -929,6 +934,107 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (n >= 1000) return (n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1) + 'K';
     return n.toString();
   }
+}
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  static const Color _coral = Color(0xFFFF5A79);
+
+  Future<void> _message(BuildContext context, String title, String body) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => SafeArea(child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text(body, style: const TextStyle(color: Colors.black54, height: 1.4)),
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))),
+        ]),
+      )),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F7F9),
+      appBar: AppBar(
+        title: const Text('Settings', style: TextStyle(fontWeight: FontWeight.w900)),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF25232B),
+        elevation: 0,
+      ),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        _group('ACCOUNT', [
+          _item(context, Icons.person_outline, 'Account & Security', 'Login, linked accounts and account details',
+            () => _message(context, 'Account & Security', 'Your sign-in and linked-account settings are controlled by your SargamStar account.')),
+          _item(context, Icons.edit_outlined, 'Edit Profile', 'Name, bio, gender and profile details',
+            () => _message(context, 'Edit Profile', 'Return to your profile and tap the edit icon beside your username.')),
+        ]),
+        _group('PRIVACY', [
+          _item(context, Icons.lock_outline, 'Privacy Settings', 'Profile visibility and interaction controls',
+            () => _message(context, 'Privacy Settings', 'Privacy controls will be available when the account privacy service is connected.')),
+        ]),
+        _group('GENERAL', [
+          _item(context, Icons.cached, 'Audio Cache', 'Manage locally cached audio',
+            () => _message(context, 'Audio Cache', 'Audio cache management is not connected to a local audio cache service in this build.')),
+          _item(context, Icons.help_outline, 'Help & Support', 'FAQs and contact support',
+            () => _message(context, 'Help & Support', 'Support centre is not connected yet.')),
+        ]),
+        const SizedBox(height: 12),
+        Card(color: Colors.white, child: ListTile(
+          leading: const Icon(Icons.logout, color: _coral),
+          title: const Text('Log Out', style: TextStyle(color: _coral, fontWeight: FontWeight.w800)),
+          onTap: () async {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: const Text('Log Out?'),
+                content: const Text('You will be signed out of this SargamStar account.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                  FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Log Out')),
+                ],
+              ),
+            );
+            if (confirm == true) {
+              try {
+                await Supabase.instance.client.auth.signOut();
+                if (context.mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+              } catch (e) {
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Log out failed: $e')));
+              }
+            }
+          },
+        )),
+      ]),
+    );
+  }
+
+  Widget _group(String title, List<Widget> children) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(color: Colors.black45, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      const SizedBox(height: 5),
+      ...children,
+    ]),
+  );
+
+  Widget _item(BuildContext context, IconData icon, String title, String subtitle, VoidCallback action) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(icon, color: _coral),
+    title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+    subtitle: Text(subtitle, style: const TextStyle(fontSize: 10, color: Colors.black45)),
+    trailing: const Icon(Icons.chevron_right, color: Colors.black38),
+    onTap: action,
+  );
 }
 
 class _tinyTag extends StatelessWidget {
