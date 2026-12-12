@@ -472,43 +472,81 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ).whenComplete(song.dispose);
   }
 
-  void _showGifts() {
-    const gifts = [_Gift('Rose', '🌹', 10, 10), _Gift('Heart', '💖', 50, 40), _Gift('Mic', '🎤', 100, 80), _Gift('Crown', '👑', 500, 400)];
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _partyPanel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheetContext) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Send a Virtual Gift', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 16),
-        Row(children: gifts.map((gift) => Expanded(child: InkWell(
-          onTap: () {
-            Navigator.pop(sheetContext);
-            setState(() {
-              _roomExp += gift.exp;
-              while (_roomExp >= 1000) { _roomExp -= 1000; _roomLevel++; }
-            });
-            _addSystemMessage('You sent ${gift.name} ${gift.emoji} (+${gift.exp} room EXP).');
-            _info('${gift.name} sent • +${gift.exp} room EXP');
-          },
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 3),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white10)),
-            child: Column(children: [
-              Text(gift.emoji, style: const TextStyle(fontSize: 28)),
-              const SizedBox(height: 7),
-              Text(gift.name, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text('🪙 ${gift.coins}', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10)),
+  Future<void> _showGifts() async {
+    try {
+      final members = await _partyService.loadRoomMembers(widget.room.dbId);
+      final currentId = Supabase.instance.client.auth.currentUser?.id;
+      final recipients = members.where((m) => m['user_id'] != currentId).toList();
+      if (!mounted) return;
+      if (recipients.isEmpty) {
+        _info('Another singer must join the room before you can send a gift.');
+        return;
+      }
+      const gifts = [
+        _Gift('Rose', '🌹', 10, 8),
+        _Gift('Heart', '💖', 50, 40),
+        _Gift('Mic', '🎤', 100, 80),
+        _Gift('Crown', '👑', 500, 400),
+      ];
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: _partyPanel,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('Send a Gift to a Singer',
+                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              const Text('Coins are deducted from your account. The singer receives diamonds.',
+                style: TextStyle(color: Colors.white54, fontSize: 10), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              Flexible(child: ListView(
+                shrinkWrap: true,
+                children: recipients.map((member) {
+                  final recipientId = member['user_id'] as String;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(12)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Singer · ID ${recipientId.substring(0, 8)}',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 6, runSpacing: 6, children: gifts.map((gift) =>
+                        OutlinedButton(
+                          onPressed: () async {
+                            Navigator.pop(sheetContext);
+                            try {
+                              final result = await _partyService.sendVirtualGift(
+                                widget.room.dbId, recipientId,
+                                gift.name.toLowerCase(),
+                              );
+                              if (!mounted) return;
+                              _addSystemMessage('Gift sent: ${gift.name} ${gift.emoji} to singer ${recipientId.substring(0, 8)}.');
+                              _info('${gift.name} sent! Remaining coins: ${result['remaining_coins']}.');
+                            } catch (e) {
+                              if (mounted) _info('Gift failed: ${e.toString()}');
+                            }
+                          },
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white24)),
+                          child: Text('${gift.emoji} ${gift.name} · ${gift.coins}'),
+                        )).toList()),
+                    ]),
+                  );
+                }).toList(),
+              )),
             ]),
           ),
-        ))).toList()),
-        const SizedBox(height: 8),
-        const Text('Demo gifts add room EXP locally. Coin payments are not connected.', style: TextStyle(color: Colors.white38, fontSize: 10)),
-      ])),
-    );
+        ),
+      );
+    } catch (e) {
+      if (mounted) _info('Could not load room singers: ${e.toString()}');
+    }
   }
 
   void _showMiniGames() {
