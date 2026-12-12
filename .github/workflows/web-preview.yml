@@ -33,6 +33,9 @@ jobs:
       - name: Generate web platform
         run: flutter create --platforms=web .
 
+      - name: Allow browser microphone for party voice
+        run: sed -i 's|<head>|<head>\n  <meta name="permissions-policy" content="microphone=*, camera=*">|' web/index.html
+
       - name: Resolve packages
         run: flutter pub get
 
