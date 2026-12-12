@@ -43,28 +43,28 @@ class PartyService {
     return Map<String, dynamic>.from(row);
   }
 
-  Future<Map<String, dynamic>> joinRoom(String roomId, {bool activateRoomGuard = false}) async {
+  Future<Map<String, dynamic>> joinRoom(String roomId, {bool activateRoomGuard = false, String hostUserId = ''}) async {
     // The server verifies the official Developer SID and charges Room Guard atomically.
     final response = await _client.rpc('join_party_room', params: {
       'p_room_id': roomId,
       'p_activate_room_guard': activateRoomGuard,
     });
-    // Cleanup is best-effort: a cleanup outage must never block room entry.
-    try {
-      await _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId});
-    } catch (_) {
-      // The room remains usable; stale presence can be cleaned on a later join.
-    }
-    final room = await _client.from('party_rooms').select('host_id')
-        .eq('id', roomId).single();
-    if (room['host_id'] == _uid) {
+    // Do not wait for stale-presence cleanup before showing the room.
+    // The server-side join RPC has already created the membership atomically.
+    _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId})
+        .catchError((_) => null);
+
+    // The room card already contains the authoritative host ID, so avoid an
+    // extra round-trip just to discover whether this user owns the room.
+    final tasks = <Future<void>>[touchRoomPresence(roomId)];
+    if (hostUserId == _uid) {
       final name = _client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Host';
-      await _client.from('party_room_seats').upsert({
+      tasks.add(_client.from('party_room_seats').upsert({
         'room_id': roomId, 'seat_number': 1, 'user_id': _uid,
         'display_name': name, 'muted': false,
-      }, onConflict: 'room_id,seat_number', ignoreDuplicates: true);
+      }, onConflict: 'room_id,seat_number', ignoreDuplicates: true));
     }
-    await touchRoomPresence(roomId);
+    await Future.wait(tasks);
     return Map<String, dynamic>.from(response as Map);
   }
 
