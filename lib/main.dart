@@ -3,6 +3,7 @@ import 'recording_screen.dart';
 import 'party_room_screen.dart';
 import 'moment_screen.dart';
 import 'message_screen.dart';
+import 'profile_screen.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -864,81 +865,4 @@ class PartyScreen extends StatelessWidget {
 
 // MessageScreen is implemented in message_screen.dart.
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const _SimpleTabScreen(
-      title: 'Me',
-      subtitle: 'Your profile, recordings and settings.',
-      icon: Icons.person_rounded,
-    );
-  }
-}
-
-class _SimpleTabScreen extends StatelessWidget {
-  const _SimpleTabScreen({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Icon(icon, color: Colors.white, size: 45),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 25,
-                  color: AppColors.text,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'This section will be built in the next parts.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+// ProfileScreen is implemented in profile_screen.dart.
