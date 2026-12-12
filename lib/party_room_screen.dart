@@ -551,13 +551,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final isOfficialStaff = staffRole == 'app_developer' || staffRole == 'co_founder';
       final activateGuard = isOfficialStaff ? false : await _confirmRoomGuardPayment();
       if (!isOfficialStaff && !activateGuard) return;
-      await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard);
+      await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard, hostUserId: widget.room.hostUserId);
       // The entry event is written by the join RPC before the room event stream
       // is attached below. Show the verified developer's entry locally now,
       // rather than relying on a realtime event that may already have fired.
       if (isOfficialStaff) {
-        final profile = await _partyService.loadPublicProfile(userId);
-        if (mounted) {
+        // The profile lookup must not delay the room's first render.
+        _partyService.loadPublicProfile(userId).then((profile) {
+          if (!mounted) return;
           setState(() => _angelWingEntry = {
             'display_name': profile['display_name'] as String? ?? 'App Developer',
             'avatar_url': profile['avatar_url'] as String? ?? '',
@@ -566,18 +567,30 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _angelWingTimer = Timer(const Duration(seconds: 7), () {
             if (mounted) setState(() => _angelWingEntry = null);
           });
-        }
+        }).catchError((_) {});
       }
-      await _refreshRoomGiftRanking();
+      // Gift totals are secondary UI; load them in the background.
+      _refreshRoomGiftRanking().catchError((_) => <Map<String, dynamic>>[]);
       _presenceTimer?.cancel();
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
         try { await _partyService.touchRoomPresence(widget.room.dbId); } catch (_) {}
       });
-      final initial = await _partyService.loadMessages(widget.room.dbId);
-      final queuedSongs = await _partyService.loadSongQueue(widget.room.dbId);
-      final initialSeats = await _partyService.loadSeats(widget.room.dbId);
-      final initialMembers = await _partyService.loadRoomMembers(widget.room.dbId);
-      final initialRoomSettings = await _partyService.loadRoomSettings(widget.room.dbId);
+      // Fetch independent room data together instead of making the user
+      // wait through six sequential network round-trips.
+      final initialResults = await Future.wait<dynamic>([
+        _partyService.loadMessages(widget.room.dbId),
+        _partyService.loadSongQueue(widget.room.dbId),
+        _partyService.loadSeats(widget.room.dbId),
+        _partyService.loadRoomMembers(widget.room.dbId),
+        _partyService.loadRoomSettings(widget.room.dbId),
+        _partyService.loadRoomControlState(widget.room.dbId),
+      ]);
+      final initial = initialResults[0] as List<Map<String, dynamic>>;
+      final queuedSongs = initialResults[1] as List<Map<String, dynamic>>;
+      final initialSeats = initialResults[2] as List<Map<String, dynamic>>;
+      final initialMembers = initialResults[3] as List<Map<String, dynamic>>;
+      final initialRoomSettings = initialResults[4] as Map<String, dynamic>;
+      final controls = initialResults[5] as Map<String, dynamic>;
       if (mounted) setState(() {
         activeUsers..clear()..addAll(_includeCurrentUserPresence(initialMembers).map((row) => Map<String, dynamic>.from(row)));
         _applyMemberRows(_includeCurrentUserPresence(initialMembers));
@@ -592,7 +605,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _roomBackgroundTheme = initialRoomSettings['room_background_theme'] as String? ?? 'neon_laser_stage';
         _roomBackgroundUrl = initialRoomSettings['room_background_url'] as String?;
       });
-      final controls = await _partyService.loadRoomControlState(widget.room.dbId);
       if (mounted) setState(() {
         _roomLocked = controls['seats_locked'] == true;
         _isMultiMode = (controls['room_mode'] as String? ?? 'multi') != 'solo';
