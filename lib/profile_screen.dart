@@ -72,10 +72,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       level = remoteProgress?['level'] ?? 1;
       exp = remoteProgress?['exp'] ?? 0;
-      coins = accountStats?['coins'] ?? p.getInt('profile_coins') ?? 0;
+      coins = accountStats?['coins'] ?? 0;
       followerCount = accountStats?['followers'] ?? 0;
       followingCount = accountStats?['following'] ?? 0;
-      diamonds = p.getInt('profile_diamonds') ?? 0;
+      diamonds = accountStats?['diamonds'] ?? 0;
       wealthLevel = p.getInt('profile_wealth_level') ?? 1;
       coinsSpent = p.getInt('profile_coins_spent_total') ?? 0;
       vip = p.getBool('profile_vip') ?? false;
@@ -279,26 +279,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (diamondWallet) ...[
             const ListTile(leading: Icon(Icons.emoji_events, color: Colors.amber),
               title: Text('Daily reward'), subtitle: Text('Claim 5 demo diamonds')),
-            FilledButton(onPressed: () async {
-              Navigator.pop(sheet);
-              setState(() => diamonds += 5);
-              await save();
-              notice('5 demo diamonds added. No real payment or reward service is connected.');
-            }, child: const Text('Claim reward')),
+            const Text('Diamonds are credited when another singer sends you a gift. Daily reward claims are not enabled yet.',
+              style: TextStyle(color: muted, fontSize: 11)),
           ] else ...[
             const Padding(padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('Demo recharge only. No real payment is processed.',
+              child: Text('Coin recharge is not available yet. Your balance changes only after a verified payment; no demo coins are added.',
                 style: TextStyle(color: muted, fontSize: 11))),
-            ...[500, 1200, 3000].map((amount) => ListTile(
-              leading: const Icon(Icons.monetization_on, color: Colors.orange),
-              title: Text(amount.toString() + ' coins'),
-              trailing: const Text('DEMO', style: TextStyle(color: pink, fontWeight: FontWeight.w900)),
-              onTap: () async {
-                Navigator.pop(sheet);
-                setState(() => coins += amount);
-                await save();
-                notice(amount.toString() + ' demo coins added. No payment taken.');
-              })),
           ],
         ]))));
   }
