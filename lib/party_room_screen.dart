@@ -246,6 +246,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _memberSubscription;
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
+  final Map<String, String> _seatAvatarUrls = <String, String>{};
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
@@ -345,6 +346,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         )));
         _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
       });
+      _loadSeatAvatars(initialSeats);
       _songSubscription = _partyService.watchSongQueue(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
@@ -366,6 +368,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() => _applySeatRows(rows));
+        _loadSeatAvatars(rows);
       }, onError: (Object error) { if (mounted) _info('Mic seat update failed: ' + error.toString()); });
 
       _messageSubscription = _partyService.watchMessages(widget.room.dbId).listen((rows) {
@@ -1327,21 +1330,118 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ),
   );
 
-  Widget _buildSeats() => Wrap(
-    alignment: WrapAlignment.center,
-    spacing: 16,
-    runSpacing: 14,
-    children: List.generate(
-      8,
-      (index) => _SeatWidget(
-        index: index,
-        seat: _seats[index],
-        crown: index == 0,
-        selected: _selectedSeat == index,
-        onTap: () => _seatOptions(index),
+  Widget _buildSeats() => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _buildHostSeat(),
+      const SizedBox(height: 15),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildSeatPair(0),
+          const SizedBox(width: 24),
+          _buildSeatPair(2),
+        ],
       ),
-    ),
+      const SizedBox(height: 17),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildSeatPair(4),
+          const SizedBox(width: 24),
+          _buildSeatPair(6),
+        ],
+      ),
+    ],
   );
+
+  Widget _buildHostSeat() => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white12,
+          border: Border.all(color: Colors.white24, width: 1),
+          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+        ),
+        child: const Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(Icons.person, color: Colors.white38, size: 25),
+            Positioned(right: 5, top: 4,
+              child: Icon(Icons.workspace_premium, color: Color(0xFFB9C5D5), size: 12)),
+          ],
+        ),
+      ),
+      const SizedBox(height: 3),
+      const Text('No.0', style: TextStyle(color: Colors.white60, fontSize: 8.5, height: 1)),
+      const Text('Host', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w700)),
+    ],
+  );
+
+  Widget _buildSeatPair(int firstIndex) {
+    final left = _seats[firstIndex];
+    final right = _seats[firstIndex + 1];
+    final linked = left != null && right != null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _SeatWidget(
+          index: firstIndex,
+          seat: left,
+          avatarUrl: left == null ? null : _seatAvatarUrls[left.userId],
+          selected: _selectedSeat == firstIndex,
+          locked: _roomLocked,
+          onTap: () => _seatOptions(firstIndex),
+        ),
+        SizedBox(
+          width: 18,
+          child: linked
+              ? const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.air, color: Color(0xFF72CFFF), size: 9),
+                    Icon(Icons.favorite, color: Color(0xFFBCEBFF), size: 14),
+                    Icon(Icons.air, color: Color(0xFF72CFFF), size: 9),
+                  ],
+                )
+              : const Text('~♡~',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  style: TextStyle(color: Colors.white24, fontSize: 10, fontWeight: FontWeight.w600)),
+        ),
+        _SeatWidget(
+          index: firstIndex + 1,
+          seat: right,
+          avatarUrl: right == null ? null : _seatAvatarUrls[right.userId],
+          selected: _selectedSeat == firstIndex + 1,
+          locked: _roomLocked,
+          onTap: () => _seatOptions(firstIndex + 1),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _loadSeatAvatars(List<Map<String, dynamic>> rows) async {
+    final ids = rows
+        .map((row) => row['user_id'] as String? ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    for (final id in ids) {
+      if (_seatAvatarUrls.containsKey(id)) continue;
+      try {
+        final profile = await _partyService.loadPublicProfile(id);
+        final url = profile['avatar_url'] as String? ?? '';
+        if (!mounted) return;
+        if (url.isNotEmpty) setState(() => _seatAvatarUrls[id] = url);
+      } catch (_) {
+        // Keep the initials fallback when a public avatar is unavailable.
+      }
+    }
+  }
 
   Widget _buildChat() => ClipRect(
     child: ListView.builder(
@@ -1472,40 +1572,116 @@ class _PartySeat {
 }
 
 class _SeatWidget extends StatelessWidget {
-  const _SeatWidget({required this.index, required this.seat, required this.onTap, this.crown = false, this.selected = false});
+  const _SeatWidget({
+    required this.index,
+    required this.seat,
+    required this.onTap,
+    required this.locked,
+    this.avatarUrl,
+    this.selected = false,
+  });
+
   final int index;
   final _PartySeat? seat;
   final VoidCallback onTap;
-  final bool crown;
+  final bool locked;
+  final String? avatarUrl;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final occupied = seat != null;
-    final color = selected ? _partyPink : occupied ? const Color(0xFF7452A8) : const Color(0xFF30303D);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(13),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Stack(clipBehavior: Clip.none, children: [
-          Container(
-            width: crown ? 66 : 54,
-            height: crown ? 66 : 54,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color, border: Border.all(color: selected ? Colors.white : occupied ? const Color(0xFFB99BFF) : Colors.white24, width: selected ? 2.5 : 1.3)),
-            child: Center(child: occupied ? Text(seat!.name == 'You' ? 'Y' : seat!.name.substring(0, 1).toUpperCase(), style: TextStyle(color: Colors.white, fontSize: crown ? 24 : 20, fontWeight: FontWeight.w900)) : Icon(Icons.add_rounded, color: Colors.white54, size: crown ? 28 : 23)),
-          ),
-          if (crown) const Positioned(top: -12, left: 22, child: Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC857), size: 23)),
-          if (occupied && seat!.muted) const Positioned(right: -2, bottom: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF3A3035), child: Icon(Icons.mic_off_rounded, color: Colors.white, size: 11))),
-          if (occupied && !seat!.muted) const Positioned(right: -2, bottom: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF277B58), child: Icon(Icons.mic_rounded, color: Colors.white, size: 11))),
-        ]),
-        const SizedBox(height: 5),
-        Text(occupied ? seat!.name : 'Seat ${index + 1}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: occupied ? Colors.white : Colors.white54, fontSize: crown ? 10 : 9, fontWeight: FontWeight.w700)),
-        if (occupied && seat!.role != 'Member')
-          Text(seat!.role.toUpperCase(), style: TextStyle(color: seat!.role == 'Co-owner' ? const Color(0xFFFFD45C) : seat!.role == 'Admin' ? const Color(0xFF65B7FF) : seat!.role == 'Lead Singer' ? const Color(0xFFFF8B83) : const Color(0xFFFFC857), fontSize: 7, fontWeight: FontWeight.w900)),
-        if (crown) const Text('HOST', style: TextStyle(color: Color(0xFFFFC857), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
-      ]),
+    final validAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
+    return SizedBox(
+      width: 58,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withOpacity(0.12),
+                    border: Border.all(
+                      color: selected
+                          ? Colors.white
+                          : occupied
+                              ? const Color(0xFF8EDBFF)
+                              : Colors.white24,
+                      width: selected ? 2.1 : occupied ? 1.8 : 1,
+                    ),
+                    boxShadow: occupied
+                        ? const [
+                            BoxShadow(color: Color(0x6671CFFF), blurRadius: 9, spreadRadius: 1),
+                            BoxShadow(color: Color(0x668EA9C8), blurRadius: 3),
+                          ]
+                        : const [],
+                  ),
+                  child: ClipOval(
+                    child: occupied
+                        ? validAvatar
+                            ? Image.network(avatarUrl!, width: 46, height: 46, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => _avatarFallback(seat!.name))
+                            : _avatarFallback(seat!.name)
+                        : Icon(
+                            locked ? Icons.lock : Icons.workspace_premium,
+                            color: Colors.white38,
+                            size: locked ? 17 : 18,
+                          ),
+                  ),
+                ),
+                if (occupied)
+                  Positioned(
+                    right: -1,
+                    bottom: -1,
+                    child: Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5394F),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFF171522), width: 1),
+                      ),
+                      child: const Icon(Icons.mic_off, color: Colors.white, size: 8),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            if (occupied)
+              Text(seat!.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700))
+            else
+              const SizedBox(height: 9),
+            if (occupied)
+              const Text('★ 5', style: TextStyle(color: Color(0xFFFFD45C), fontSize: 7, height: 1.05, fontWeight: FontWeight.w800))
+            else
+              const SizedBox(height: 7),
+            const SizedBox(height: 2),
+            Text('NO.${index + 1}', style: const TextStyle(
+              color: Colors.white60, fontSize: 8.5, height: 1, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
     );
   }
+
+  Widget _avatarFallback(String name) => Container(
+    color: const Color(0xFF49365F),
+    alignment: Alignment.center,
+    child: Text(
+      name.isEmpty ? '?' : name[0].toUpperCase(),
+      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+    ),
+  );
 }
 
 class _ChatLine {
