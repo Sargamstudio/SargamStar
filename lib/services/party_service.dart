@@ -48,6 +48,8 @@ class PartyService {
   }
 
   Future<void> joinRoom(String roomId) async {
+    // Clear expired presence before admitting this session.
+    await _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId});
     // The server checks the room's persistent 10-minute kick ban before admitting a member.
     await _client.rpc('join_party_room', params: {'p_room_id': roomId});
     final room = await _client.from('party_rooms').select('host_id')
@@ -59,7 +61,6 @@ class PartyService {
         'display_name': name, 'muted': false,
       }, onConflict: 'room_id,seat_number', ignoreDuplicates: true);
     }
-    await _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId});
     await touchRoomPresence(roomId);
   }
 
