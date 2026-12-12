@@ -379,12 +379,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         const SizedBox(height: 22),
         const Text('Daily Tasks', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
         const SizedBox(height: 10),
-        _task(Icons.card_giftcard_rounded, 'Receive 5 gifts', '2 / 5', '+100 EXP'),
-        _task(Icons.mic_rounded, 'Sing for 20 minutes', '12 / 20 min', '+150 EXP'),
-        _task(Icons.people_alt_rounded, 'Invite 10 friends', '4 / 10', '+100 EXP'),
-        _task(Icons.chat_bubble_outline_rounded, 'Send 30 chat messages', '18 / 30', '+50 EXP'),
         const SizedBox(height: 8),
-        const Text('Demo progress: task completion syncs after the room server is connected.', style: TextStyle(color: Colors.white38, fontSize: 10)),
+        const Text('Room EXP currently increases through verified gift activity. Daily room-task tracking is not connected yet.',
+          style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.4)),
       ])),
     );
   }
