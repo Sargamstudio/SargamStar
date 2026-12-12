@@ -161,7 +161,7 @@ class ProfileService {
   Future<void> sendFriendRequestBySid(String targetSid) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
-    if (!RegExp(r'^[0-9]{16}      throw const FormatException('Enter a valid 16-digit SID.');
+    if (targetSid.length != 16 || !targetSid.split('').every((char) => char.codeUnitAt(0) >= 48 && char.codeUnitAt(0) <= 57)) {
     }
     final target = await _client.from('profiles').select('id')
         .eq('sid', targetSid).maybeSingle();
