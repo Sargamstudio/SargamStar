@@ -29,16 +29,16 @@ class MomentService {
     }
     return Future.wait(rows.map((row) async {
       final id = row['id'] as String;
-      String? audioUrl;
+      String? audioUrl;\n      String? videoUrl;
       final audioPath = row['audio_path'] as String?;
       if (audioPath != null && audioPath.isNotEmpty) {
         try {
           audioUrl = await _client.storage.from('recordings').createSignedUrl(audioPath, 3600);
         } catch (_) {}
       }
-      return <String, dynamic>{
+      final videoPath = row['video_path'] as String?;\n      if (videoPath != null && videoPath.isNotEmpty) {\n        try { videoUrl = await _client.storage.from('recordings').createSignedUrl(videoPath, 3600); } catch (_) {}\n      }\n      return <String, dynamic>{
         ...row,
-        'audio_url': audioUrl,
+        'audio_url': audioUrl,\n        'video_url': videoUrl,
         'likes_count': likeCounts[id] ?? 0,
         'comments_count': commentCounts[id] ?? 0,
         'liked_by_me': likedIds.contains(id),
