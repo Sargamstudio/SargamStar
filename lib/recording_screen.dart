@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 import 'services/audio_recording_service.dart';
 import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
@@ -488,6 +489,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   late String _activeRecordingPath;
   final AudioEffectsService _effectsService = AudioEffectsService();
   bool _uploaded = false;
+  XFile? _videoClip;
 
   @override
   void initState() {
@@ -547,6 +549,18 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     }
   }
 
+  Future<void> _captureVideoClip() async {
+    try {
+      final clip = await ImagePicker().pickVideo(source: ImageSource.camera, maxDuration: const Duration(seconds: 40));
+      if (clip != null && mounted) {
+        setState(() => _videoClip = clip);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Camera clip added. It will be attached to your Moment post.')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Camera capture failed: $error')));
+    }
+  }
+
   Future<void> _publishRecording() async {
     if (_saving || _uploaded) return;
     final captionController = TextEditingController(text: 'Singing ${widget.songName} on SargamStar!');
@@ -581,12 +595,15 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         title: widget.songName,
         duration: widget.duration,
       );
+      String? videoPath;
+      if (_videoClip != null) videoPath = await RecordingCloudService().uploadMomentVideo(_videoClip!);
       final user = Supabase.instance.client.auth.currentUser;
       final result = await RecordingCloudService().publishAsMoment(
         recordingId: recording['id'] as String,
         caption: caption,
         authorName: user?.userMetadata?['display_name'] as String? ?? user?.email?.split('@').first ?? 'Singer',
         score: widget.score.round(),
+        videoPath: videoPath,
       );
       if (mounted) {
         setState(() => _uploaded = true);
@@ -629,7 +646,14 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       body: SafeArea(child: Column(children: [
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 20), children: [
           _scoreCard(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _captureVideoClip,
+            icon: Icon(_videoClip == null ? Icons.videocam_rounded : Icons.check_circle_rounded),
+            label: Text(_videoClip == null ? 'Record a 40-second camera clip' : 'Camera clip attached'),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24)),
+          ),
+          const SizedBox(height: 12),
           _effectsPanel(),
           const SizedBox(height: 16),
           _adjustmentPanel(),
