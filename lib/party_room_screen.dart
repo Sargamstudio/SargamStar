@@ -293,7 +293,6 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
                   const Icon(Icons.meeting_room_outlined, color: Colors.white30, size: 54),
                   const SizedBox(height: 12),
                   const Text('No rooms here yet', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
-                  if (!hasCreatedRoom) TextButton(onPressed: _createRoom, child: const Text('Create your room')),
                   if (hasCreatedRoom && _myRoom != null) TextButton(onPressed: () => _openRoom(_myRoom!), child: const Text('Enter My Room')),
                 ]))
               : ListView.builder(
