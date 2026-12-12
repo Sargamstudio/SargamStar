@@ -78,4 +78,30 @@ class ProfileService {
       'username': username,
     }, onConflict: 'user_id');
   }
+
+  Future<Map<String, int>> loadProgress() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    final row = await _client.from('singer_progress').select('level,exp,total_exp')
+        .eq('user_id', user.id).maybeSingle();
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final tasks = await _client.from('daily_task_completions')
+        .select('task_key').eq('user_id', user.id).eq('task_day', today);
+    final completed = tasks.map((r) => r['task_key'] as String).toSet();
+    return {
+      'level': (row?['level'] as num?)?.toInt() ?? 1,
+      'exp': (row?['exp'] as num?)?.toInt() ?? 0,
+      'total_exp': (row?['total_exp'] as num?)?.toInt() ?? 0,
+      'checkin': completed.contains('checkin') ? 1 : 0,
+      'record': completed.contains('record') ? 1 : 0,
+    };
+  }
+
+  Future<Map<String, int>> completeDailyTask(String task) async {
+    if (task != 'checkin' && task != 'record') {
+      throw const FormatException('This task is not available yet.');
+    }
+    await _client.rpc('complete_daily_singer_task', params: {'p_task': task});
+    return loadProgress();
+  }
 }
