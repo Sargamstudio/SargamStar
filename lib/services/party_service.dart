@@ -171,6 +171,33 @@ class PartyService {
     });
   }
 
+  Future<Map<String, dynamic>> loadRoomSettings(String roomId) async {
+    final row = await _client.from('party_rooms')
+        .select('room_name,room_background_theme,room_photo_url')
+        .eq('id', roomId).single();
+    return Map<String, dynamic>.from(row);
+  }
+
+  Stream<List<Map<String, dynamic>>> watchRoomSettings(String roomId) {
+    return _client.from('party_rooms').stream(primaryKey: ['id'])
+        .eq('id', roomId)
+        .map((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
+  Future<void> updateRoomSettings(
+    String roomId, {
+    String? roomName,
+    String? backgroundTheme,
+    String? backgroundUrl,
+  }) async {
+    await _client.rpc('update_party_room_settings', params: {
+      'p_room_id': roomId,
+      if (roomName != null) 'p_room_name': roomName,
+      if (backgroundTheme != null) 'p_background_theme': backgroundTheme,
+      if (backgroundUrl != null) 'p_background_url': backgroundUrl,
+    });
+  }
+
   Future<List<Map<String, dynamic>>> loadRoomMembers(String roomId) async {
     final rows = await _client.from('party_room_members')
         .select('user_id,member_role,is_muted,joined_at')
