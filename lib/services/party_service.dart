@@ -64,6 +64,18 @@ class PartyService {
     }
   }
 
+  Future<Set<String>> loadFollowingIds() async {
+    final rows = await _client.from('singer_follows').select('following_id')
+        .eq('follower_id', _uid);
+    return rows.map((row) => row['following_id'] as String).toSet();
+  }
+
+  Stream<List<Map<String, dynamic>>> watchRoomMembers(String roomId) {
+    return _client.from('party_room_members').stream(primaryKey: ['room_id', 'user_id'])
+        .eq('room_id', roomId)
+        .map((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
   Future<List<Map<String, dynamic>>> loadSeats(String roomId) async {
     final rows = await _client.from('party_room_seats').select()
         .eq('room_id', roomId).order('seat_number');
