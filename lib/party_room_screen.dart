@@ -552,6 +552,22 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final activateGuard = isOfficialStaff ? false : await _confirmRoomGuardPayment();
       if (!isOfficialStaff && !activateGuard) return;
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard);
+      // The entry event is written by the join RPC before the room event stream
+      // is attached below. Show the verified developer's entry locally now,
+      // rather than relying on a realtime event that may already have fired.
+      if (isOfficialStaff) {
+        final profile = await _partyService.loadPublicProfile(userId);
+        if (mounted) {
+          setState(() => _angelWingEntry = {
+            'display_name': profile['display_name'] as String? ?? 'App Developer',
+            'avatar_url': profile['avatar_url'] as String? ?? '',
+          });
+          _angelWingTimer?.cancel();
+          _angelWingTimer = Timer(const Duration(seconds: 7), () {
+            if (mounted) setState(() => _angelWingEntry = null);
+          });
+        }
+      }
       await _refreshRoomGiftRanking();
       _presenceTimer?.cancel();
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
