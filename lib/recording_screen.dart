@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import 'services/audio_recording_service.dart';
 import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
+import 'services/audio_effects_service.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
 /// camera capture and server publishing require track URLs/backend configuration.
@@ -452,7 +453,16 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   final AudioPlayer _previewPlayer = AudioPlayer();
   bool _previewing = false;
   bool _saving = false;
+  bool _processing = false;
+  late String _activeRecordingPath;
+  final AudioEffectsService _effectsService = AudioEffectsService();
   bool _uploaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeRecordingPath = widget.recordingPath;
+  }
 
   Color get _gradeColor => widget.grade == 'SSS' ? const Color(0xFFFFD45C)
       : widget.grade == 'SS' ? const Color(0xFFFF8B67)
@@ -464,7 +474,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         await _previewPlayer.pause();
         if (mounted) setState(() => _previewing = false);
       } else {
-        await playRecordingFile(_previewPlayer, widget.recordingPath);
+        await playRecordingFile(_previewPlayer, _activeRecordingPath);
         if (mounted) setState(() => _previewing = true);
         unawaited(_previewPlayer.play().whenComplete(() {
           if (mounted) setState(() => _previewing = false);
@@ -475,12 +485,41 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     }
   }
 
+  Future<void> _applySelectedEffect() async {
+    if (_processing || _effect == 'None' && _reverb <= 0.001) return;
+    if (!_effectsService.isSupported) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Voice effects are available in the Android app.')),
+      );
+      return;
+    }
+    setState(() => _processing = true);
+    try {
+      final processed = await _effectsService.process(
+        inputPath: _activeRecordingPath,
+        preset: _effect,
+        reverbMix: _reverb,
+      );
+      if (!mounted) return;
+      setState(() => _activeRecordingPath = processed);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Voice effect applied. Preview the processed recording.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not apply voice effect: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
+  }
+
   Future<void> _publishRecording() async {
     if (_saving || _uploaded) return;
     setState(() => _saving = true);
     try {
       await RecordingCloudService().publish(
-        localPath: widget.recordingPath,
+        localPath: _activeRecordingPath,
         title: widget.songName,
         duration: widget.duration,
       );
@@ -503,7 +542,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await LocalRecordingDrafts.save(path: widget.recordingPath, songName: widget.songName, artistName: widget.artistName, duration: widget.duration);
+      await LocalRecordingDrafts.save(path: _activeRecordingPath, songName: widget.songName, artistName: widget.artistName, duration: widget.duration);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recording draft saved on this phone.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Draft save failed: $error')));
@@ -578,14 +617,14 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('VOICE EFFECTS', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 5),
-        const Text('Audio effects are shown as a preview only; processing is not enabled in this build.', style: TextStyle(color: muted, fontSize: 10)),
+        Text(_effectsService.isSupported ? 'Select a preset and apply it to your recorded WAV audio.' : 'Offline effects are supported in the Android app; web preview keeps the original audio.', style: const TextStyle(color: muted, fontSize: 10)),
         const SizedBox(height: 13),
         Wrap(spacing: 8, runSpacing: 9, children: effects.map((name) {
           final selected = _effect == name;
           return ChoiceChip(
             label: Text(name),
             selected: selected,
-            onSelected: null,
+            onSelected: _processing ? null : (value) => setState(() => _effect = name),
             selectedColor: const Color(0xFFFF5C91),
             backgroundColor: const Color(0xFF292938),
             labelStyle: TextStyle(color: selected ? Colors.white : muted, fontSize: 11, fontWeight: FontWeight.w700),
@@ -610,7 +649,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           const Expanded(child: Text('Reverb / Echo', style: TextStyle(color: Colors.white, fontSize: 11))),
           Text('${(_reverb * 100).round()}%', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
-        Slider(value: _reverb, onChanged: null,
+        Slider(value: _reverb, onChanged: _processing ? null : (value) => setState(() => _reverb = value),
             activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
         const SizedBox(height: 5),
         Row(children: [
@@ -620,13 +659,20 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           Text('${_sync >= 0 ? '+' : ''}${_sync.round()} ms', style: const TextStyle(color: muted, fontSize: 10)),
         ]),
         Slider(value: _sync, min: -500, max: 500, divisions: 100,
-            onChanged: null,
+            onChanged: (value) => setState(() => _sync = value),
             activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12),
         const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('-500 ms', style: TextStyle(color: muted, fontSize: 9)),
           Text('0', style: TextStyle(color: muted, fontSize: 9)),
           Text('+500 ms', style: TextStyle(color: muted, fontSize: 9)),
         ]),
+        const SizedBox(height: 12),
+        SizedBox(width: double.infinity, child: ElevatedButton.icon(
+          onPressed: _processing ? null : _applySelectedEffect,
+          icon: _processing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.auto_fix_high_rounded),
+          label: Text(_processing ? 'Processing audio…' : 'Apply voice effect'),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white),
+        )),
       ]),
     );
   }
@@ -637,7 +683,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       decoration: const BoxDecoration(color: Color(0xFF171721), border: Border(top: BorderSide(color: Colors.white10))),
       child: SafeArea(top: false, child: Row(children: [
         Expanded(child: OutlinedButton.icon(
-          onPressed: _saving ? null : _saveDraft,
+          onPressed: _saving || _processing ? null : _saveDraft,
           icon: const Icon(Icons.save_outlined),
           label: Text(_saving ? 'Saving…' : 'Save Draft'),
           style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30),
@@ -645,7 +691,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         )),
         const SizedBox(width: 12),
         Expanded(child: ElevatedButton.icon(
-          onPressed: _saving || _uploaded ? null : _publishRecording,
+          onPressed: _saving || _processing || _uploaded ? null : _publishRecording,
           icon: Icon(_uploaded ? Icons.cloud_done : Icons.cloud_upload_outlined),
           label: Text(_uploaded ? 'Uploaded' : _saving ? 'Uploading…' : 'Upload to cloud'),
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
