@@ -54,6 +54,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String name = 'Sargam Singer';
   String bio = 'Music is my passion 🎵 Keep singing, keep smiling!';
   String sid = '';
+  String gender = 'Prefer not to say';
+  int? age;
+  String? avatarUrl;
+  String? coverUrl;
   List<String> drafts = <String>[];
   List<Map<String, dynamic>> cloudRecordings = <Map<String, dynamic>>[];
   final AudioPlayer draftPlayer = AudioPlayer();
@@ -91,7 +95,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     try {
       final service = ProfileService();
-      remoteName = await service.loadDisplayName();
+      profileDetails = await service.loadProfileDetails();
+      remoteName = profileDetails?['display_name'] as String?;
       stats = await service.loadAccountStats();
       progress = await service.loadProgress();
       recordings = await RecordingCloudService().loadMyRecordings();
@@ -101,13 +106,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (!mounted) return;
     setState(() {
-      sid = storedSid!;
+      sid = profileDetails?['sid'] as String? ?? '';
+      gender = profileDetails?['gender'] as String? ?? 'Prefer not to say';
+      age = (profileDetails?['age'] as num?)?.toInt();
+      avatarUrl = profileDetails?['avatar_url'] as String?;
+      coverUrl = profileDetails?['cover_url'] as String?;
       name = remoteName ??
           prefs.getString('profile_name') ??
           (Supabase.instance.client.auth.currentUser?.userMetadata?['display_name']
                   as String? ??
               'Sargam Singer');
-      bio = prefs.getString('profile_bio') ?? bio;
+      bio = profileDetails?['bio'] as String? ?? prefs.getString('profile_bio') ?? bio;
       level = progress?['level'] ?? prefs.getInt('profile_user_level') ?? 1;
       exp = progress?['exp'] ?? prefs.getInt('profile_user_exp') ?? 0;
       coins = stats?['coins'] ?? 0;
@@ -149,6 +158,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> editProfile() async {
     final nameController = TextEditingController(text: name);
     final bioController = TextEditingController(text: bio);
+    final ageController = TextEditingController(text: age?.toString() ?? '');
+    var selectedGender = gender;
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -160,6 +171,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               controller: nameController,
               maxLength: 28,
               decoration: const InputDecoration(labelText: 'Username'),
+            ),
+            DropdownButtonFormField<String>(
+              value: selectedGender,
+              decoration: const InputDecoration(labelText: 'Gender'),
+              items: const ['Prefer not to say', 'Male', 'Female', 'Other']
+                  .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+                  .toList(),
+              onChanged: (value) { if (value != null) selectedGender = value; },
+            ),
+            TextField(
+              controller: ageController,
+              keyboardType: TextInputType.number,
+              maxLength: 3,
+              decoration: const InputDecoration(labelText: 'Age (optional)'),
             ),
             TextField(
               controller: bioController,
@@ -187,17 +212,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         if (newName.isNotEmpty) name = newName;
         bio = bioController.text.trim();
+        gender = selectedGender;
+        age = ageController.text.trim().isEmpty ? null : int.tryParse(ageController.text.trim());
       });
-      await saveLocalProfile();
       try {
-        await ProfileService().saveDisplayName(name);
-        showNotice('Profile updated.');
-      } catch (_) {
-        showNotice('Saved on this device. Online name update unavailable.');
+        await ProfileService().saveProfileDetails(
+          displayName: name,
+          bio: bio,
+          gender: gender,
+          age: age,
+        );
+        await saveLocalProfile();
+        showNotice('Profile updated to your account.');
+      } catch (error) {
+        showNotice('Profile save failed: $error');
+        await loadProfile();
       }
     }
     nameController.dispose();
     bioController.dispose();
+    ageController.dispose();
   }
 
   Future<void> shareProfile() async {
@@ -841,7 +875,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Text(
-                            '♂ 24',
+                            '${gender == 'Male' ? '♂' : gender == 'Female' ? '♀' : '•'} ${age ?? '—'}',
                             style: TextStyle(color: Colors.white, fontSize: 10),
                           ),
                         ),
