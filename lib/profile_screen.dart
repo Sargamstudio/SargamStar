@@ -365,7 +365,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _topIcon(Icons.ios_share, _showShareProfileSheet, size: 20),
             const SizedBox(width: 12),
             InkWell(
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(
+                userCoins: coins,
+                userDiamonds: diamonds,
+                onCoinsChanged: (value) => setState(() => coins = value),
+                onDiamondsChanged: (value) => setState(() => diamonds = value),
+              ))),
               borderRadius: BorderRadius.circular(9),
               child: Container(
                 width: 30, height: 30, alignment: Alignment.center,
@@ -572,7 +577,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask, compact: true),
       _gridItem('GAME', Icons.sports_esports_outlined, () => _sheet('Mini-Games', 'Mini-games are not connected yet.')),
       _gridItem('BADGE', Icons.military_tech_outlined, () => _sheet('Achievement Badges', 'Badges will be awarded from verified SargamStar achievements. No unearned badges are shown.')),
-      _gridItem('RECHARGE', Icons.monetization_on_outlined, () => _sheet('Coins & Diamonds Wallet', 'Coins: ' + coins.toString() + '\nDiamonds: ' + diamonds.toString() + '\nRecharge payment is not started from this preview.')),
+      _gridItem('RECHARGE', Icons.monetization_on_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(
+        initialCoins: coins,
+        onBalanceChanged: (value) => setState(() => coins = value),
+      )))),
       _gridItem('FRIENDSHIP', Icons.diversity_1_outlined, _friendshipSheet),
     ]),
     const SizedBox(height: 4),
@@ -1024,7 +1032,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({
+    super.key,
+    required this.userCoins,
+    required this.userDiamonds,
+    required this.onCoinsChanged,
+    required this.onDiamondsChanged,
+  });
+
+  final int userCoins;
+  final int userDiamonds;
+  final ValueChanged<int> onCoinsChanged;
+  final ValueChanged<int> onDiamondsChanged;
 
   static const Color _coral = Color(0xFFFF5A79);
 
@@ -1046,6 +1065,63 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _walletRow({
+    required BuildContext context,
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String balance,
+    required VoidCallback onTap,
+  }) => ListTile(
+    onTap: onTap,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+    leading: Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(color: color.withOpacity(.13), borderRadius: BorderRadius.circular(13)),
+      child: Icon(icon, color: color, size: 25),
+    ),
+    title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF25232B))),
+    subtitle: Text(balance, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w800)),
+    trailing: const Icon(Icons.chevron_right, color: Colors.black45),
+  );
+
+  void _openRecharge(BuildContext context) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(
+      initialCoins: userCoins,
+      onBalanceChanged: onCoinsChanged,
+    )));
+  }
+
+  void _openDiamonds(BuildContext context) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => MyDiamondsScreen(
+      initialDiamonds: userDiamonds,
+      initialCoins: userCoins,
+      onDiamondsChanged: onDiamondsChanged,
+      onCoinsChanged: onCoinsChanged,
+    )));
+  }
+
+  Widget _group(String title, List<Widget> children) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(color: Colors.black45, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      const SizedBox(height: 5),
+      ...children,
+    ]),
+  );
+
+  Widget _item(BuildContext context, IconData icon, String title, String subtitle, VoidCallback action) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(icon, color: _coral),
+    title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+    subtitle: Text(subtitle, style: const TextStyle(fontSize: 10, color: Colors.black45)),
+    trailing: const Icon(Icons.chevron_right, color: Colors.black38),
+    onTap: action,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1057,6 +1133,31 @@ class SettingsScreen extends StatelessWidget {
         elevation: 0,
       ),
       body: ListView(padding: const EdgeInsets.all(14), children: [
+        Card(
+          color: Colors.white,
+          elevation: 1,
+          margin: const EdgeInsets.only(bottom: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: Column(children: [
+            _walletRow(
+              context: context,
+              icon: Icons.monetization_on_rounded,
+              color: const Color(0xFFE3A500),
+              title: 'Recharge / My Coins',
+              balance: userCoins.toString() + ' Coins',
+              onTap: () => _openRecharge(context),
+            ),
+            const Divider(height: 1, indent: 70, endIndent: 14),
+            _walletRow(
+              context: context,
+              icon: Icons.diamond_rounded,
+              color: const Color(0xFF20BFD0),
+              title: 'My Diamonds (Gift Income)',
+              balance: userDiamonds.toString() + ' Diamonds',
+              onTap: () => _openDiamonds(context),
+            ),
+          ]),
+        ),
         _group('ACCOUNT', [
           _item(context, Icons.person_outline, 'Account & Security', 'Login, linked accounts and account details',
             () => _message(context, 'Account & Security', 'Your sign-in and linked-account settings are controlled by your SargamStar account.')),
@@ -1102,26 +1203,304 @@ class SettingsScreen extends StatelessWidget {
       ]),
     );
   }
+}
 
-  Widget _group(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: Colors.black45, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
-      const SizedBox(height: 5),
-      ...children,
-    ]),
-  );
+class _CoinPack {
+  const _CoinPack({
+    required this.coins,
+    required this.bonus,
+    required this.price,
+    this.badge = '',
+  });
 
-  Widget _item(BuildContext context, IconData icon, String title, String subtitle, VoidCallback action) => ListTile(
+  final int coins;
+  final int bonus;
+  final int price;
+  final String badge;
+}
+
+class RechargeCoinsScreen extends StatefulWidget {
+  const RechargeCoinsScreen({
+    super.key,
+    required this.initialCoins,
+    required this.onBalanceChanged,
+  });
+
+  final int initialCoins;
+  final ValueChanged<int> onBalanceChanged;
+
+  @override
+  State<RechargeCoinsScreen> createState() => _RechargeCoinsScreenState();
+}
+
+class _RechargeCoinsScreenState extends State<RechargeCoinsScreen> {
+  static const Color _gold = Color(0xFFFFC928);
+  static const Color _coral = Color(0xFFFF5A65);
+
+  final List<_CoinPack> _packs = const [
+    _CoinPack(coins: 60, bonus: 0, price: 80),
+    _CoinPack(coins: 200, bonus: 10, price: 250, badge: '+10 Bonus'),
+    _CoinPack(coins: 500, bonus: 35, price: 600, badge: '+35 Bonus'),
+    _CoinPack(coins: 1000, bonus: 100, price: 1150, badge: '+100 Bonus • HOT'),
+    _CoinPack(coins: 2500, bonus: 300, price: 2800, badge: '+300 Bonus • BEST'),
+    _CoinPack(coins: 5000, bonus: 750, price: 5500, badge: '+750 Bonus • VIP'),
+  ];
+
+  late int _balance;
+  int _selected = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _balance = widget.initialCoins;
+  }
+
+  void _recharge() {
+    final pack = _packs[_selected];
+    final added = pack.coins + pack.bonus;
+    setState(() => _balance += added);
+    widget.onBalanceChanged(_balance);
+    final message = pack.bonus > 0
+        ? 'Recharge Successful! Added ' + pack.coins.toString() + ' + ' + pack.bonus.toString() + ' Free Bonus Coins.'
+        : 'Recharge Successful! Added ' + pack.coins.toString() + ' Coins.';
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.check_circle, color: Colors.green, size: 42),
+        title: const Text('Recharge Successful!'),
+        content: Text(message + '\n\nDemo wallet credit only. Real payment is not connected.'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))],
+      ),
+    );
+  }
+
+  Widget _packCard(_CoinPack pack, int index) {
+    final selected = _selected == index;
+    return InkWell(
+      onTap: () => setState(() => _selected = index),
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: selected ? _coral : const Color(0xFFEAE7E8), width: selected ? 2 : 1),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 8, offset: const Offset(0, 3))],
+        ),
+        child: Stack(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(11, 35, 10, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.monetization_on_rounded, color: _gold, size: 25),
+              const SizedBox(height: 5),
+              Text(pack.coins.toString() + ' Coins', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF29252C))),
+              if (pack.bonus > 0) Text('+ ' + pack.bonus.toString() + ' Coins Free', style: const TextStyle(fontSize: 10, color: Color(0xFF1B9C70), fontWeight: FontWeight.w800)),
+              const SizedBox(height: 7),
+              Text('₹' + pack.price.toString(), style: const TextStyle(fontSize: 17, color: Color(0xFFCE8D00), fontWeight: FontWeight.w900)),
+            ]),
+          ),
+          if (pack.badge.isNotEmpty)
+            Positioned(
+              top: 8,
+              right: 7,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [_coral, Color(0xFFFF9B45)]),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(pack.badge, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          if (selected)
+            const Positioned(right: 7, bottom: 7, child: Icon(Icons.check_circle, color: _coral, size: 18)),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pack = _packs[_selected];
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F7F9),
+      appBar: AppBar(
+        title: const Text('Recharge / My Coins', style: TextStyle(fontWeight: FontWeight.w900)),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF25232B),
+        elevation: 0,
+      ),
+      body: SafeArea(child: Column(children: [
+        Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE17A), Color(0xFFE8A900), Color(0xFFB87500)]),
+              boxShadow: [BoxShadow(color: _gold.withOpacity(.24), blurRadius: 15, offset: const Offset(0, 6))],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('My Coins Balance', style: TextStyle(color: Color(0xFF654400), fontSize: 13, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Row(children: [
+                const Icon(Icons.monetization_on_rounded, color: Colors.white, size: 32),
+                const SizedBox(width: 9),
+                Text(_balance.toString() + ' Coins', style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          const Text('Choose a Coin Pack', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF25232B))),
+          const SizedBox(height: 11),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _packs.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.13),
+            itemBuilder: (context, index) => _packCard(_packs[index], index),
+          ),
+          const SizedBox(height: 10),
+          const Text('Demo mode: payment gateway is not connected. Selecting Recharge Now adds test coins only on this screen/session.', style: TextStyle(color: Colors.black45, fontSize: 10, height: 1.35)),
+        ]))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+          child: SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: const LinearGradient(colors: [Color(0xFFFFD65C), Color(0xFFFF8A45), Color(0xFFFF5A65)]),
+              ),
+              child: ElevatedButton(
+                onPressed: _recharge,
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                child: Text('Recharge Now • ₹' + pack.price.toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ),
+        ),
+      ])),
+    );
+  }
+}
+
+class MyDiamondsScreen extends StatefulWidget {
+  const MyDiamondsScreen({
+    super.key,
+    required this.initialDiamonds,
+    required this.initialCoins,
+    required this.onDiamondsChanged,
+    required this.onCoinsChanged,
+  });
+
+  final int initialDiamonds;
+  final int initialCoins;
+  final ValueChanged<int> onDiamondsChanged;
+  final ValueChanged<int> onCoinsChanged;
+
+  @override
+  State<MyDiamondsScreen> createState() => _MyDiamondsScreenState();
+}
+
+class _MyDiamondsScreenState extends State<MyDiamondsScreen> {
+  int _diamonds = 0;
+  int _coins = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _diamonds = widget.initialDiamonds;
+    _coins = widget.initialCoins;
+  }
+
+  void _exchange() {
+    if (_diamonds < 100) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You need at least 100 Diamonds to exchange.')));
+      return;
+    }
+    setState(() {
+      _diamonds -= 100;
+      _coins += 50;
+    });
+    widget.onDiamondsChanged(_diamonds);
+    widget.onCoinsChanged(_coins);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Exchanged 100 Diamonds into 50 Coins (demo wallet).')));
+  }
+
+  Widget _historyRow(IconData icon, String title, String detail, String amount) => ListTile(
     contentPadding: EdgeInsets.zero,
-    leading: Icon(icon, color: _coral),
-    title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-    subtitle: Text(subtitle, style: const TextStyle(fontSize: 10, color: Colors.black45)),
-    trailing: const Icon(Icons.chevron_right, color: Colors.black38),
-    onTap: action,
+    leading: CircleAvatar(backgroundColor: const Color(0xFFE8FBFD), child: Icon(icon, color: const Color(0xFF20BFD0))),
+    title: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+    subtitle: Text(detail, style: const TextStyle(fontSize: 10, color: Colors.black45)),
+    trailing: Text(amount, style: const TextStyle(color: Color(0xFF159EAE), fontSize: 11, fontWeight: FontWeight.w900)),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F7F9),
+      appBar: AppBar(
+        title: const Text('My Diamonds', style: TextStyle(fontWeight: FontWeight.w900)),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF25232B),
+        elevation: 0,
+      ),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(19),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7DE8F0), Color(0xFF19B9CC), Color(0xFF087C9C)]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Total Gift Diamonds', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Icon(Icons.diamond_rounded, color: Colors.white, size: 32),
+              const SizedBox(width: 9),
+              Text(_diamonds.toString() + ' Diamonds', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        const Text('Gift History Breakdown', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF25232B))),
+        const SizedBox(height: 5),
+        const Text('Sample breakdown only — actual Party Room and Cover gift transactions are not connected yet.', style: TextStyle(color: Colors.black45, fontSize: 10)),
+        const SizedBox(height: 7),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+          child: Column(children: [
+            _historyRow(Icons.card_giftcard, 'Received room gifts', 'Gift diamonds from Party Rooms', '+ 980'),
+            const Divider(height: 1),
+            _historyRow(Icons.music_note, 'Cover / song gifts', 'Gift diamonds from your Covers', '+ 500'),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Exchange Diamonds to Coins', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 7),
+            const Text('100 Diamonds  →  50 Coins', style: TextStyle(color: Color(0xFF159EAE), fontSize: 14, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text('Available: ' + _diamonds.toString() + ' Diamonds  •  Wallet: ' + _coins.toString() + ' Coins', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: _diamonds >= 100 ? _exchange : null,
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF18B8C9), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
+              icon: const Icon(Icons.swap_horiz_rounded),
+              label: const Text('Exchange 100 Diamonds → 50 Coins', style: TextStyle(fontWeight: FontWeight.w900)),
+            )),
+            const SizedBox(height: 7),
+            const Text('Demo exchange updates the current app session only; secure server-side wallet conversion is not connected.', style: TextStyle(color: Colors.black45, fontSize: 10)),
+          ]),
+        ),
+      ]),
+    );
+  }
 }
 
 class _tinyTag extends StatelessWidget {
