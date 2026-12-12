@@ -1581,7 +1581,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w700))),
-              Positioned(left: 14, right: 12, bottom: 10, height: 170, child: _buildChat()),
+              Positioned(left: 14, right: 12, bottom: 14, height: 260, child: _buildChat()),
               Positioned(right: 12, bottom: 112, child: _buildEventBadge()),
             ])),
         _buildActions(),
@@ -1677,14 +1677,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFD77D), width: 3),
           boxShadow: const [BoxShadow(color: Color(0x99FFD36B), blurRadius: 12)],
           gradient: const LinearGradient(colors: [Color(0xFFFFE6A0), Color(0xFF8E5A12)])),
-        child: CircleAvatar(
-          backgroundColor: const Color(0xFF30223B),
-          backgroundImage: _hostAvatarUrl == null ? null : NetworkImage(_hostAvatarUrl!),
-          child: _hostAvatarUrl == null
-              ? Text(widget.room.host.isEmpty ? 'H' : widget.room.host[0].toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900))
-              : null,
-        )),
+        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          CircleAvatar(
+            backgroundColor: const Color(0xFF30223B),
+            backgroundImage: _hostAvatarUrl == null ? null : NetworkImage(_hostAvatarUrl!),
+            child: _hostAvatarUrl == null
+                ? Text(widget.room.host.isEmpty ? 'H' : widget.room.host[0].toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900))
+                : null,
+          ),
+          const Positioned(top: -13, child: Icon(Icons.workspace_premium, color: Color(0xFFFFE7A0), size: 22)),
+          const Positioned(left: -12, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 20)),
+          const Positioned(right: -12, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 20)),
+        ])),
       const SizedBox(width: 12),
       InkWell(onTap: _showOnlineViewers, child: Row(children: [
         const Icon(Icons.visibility, color: Colors.white, size: 22), const SizedBox(width: 5),
