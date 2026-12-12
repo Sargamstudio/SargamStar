@@ -116,7 +116,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
           tags: ownRow['room_language'] as String? ?? 'Open mic',
           coverUrl: ownRow['room_background_url'] as String?,
         );
-        if (!mapped.any((room) => room.dbId == own.dbId)) mapped.insert(0, own);
+        if (!mapped.any((room) => room.dbId == own!.dbId)) mapped.insert(0, own);
       }
       if (!mounted) return;
       setState(() {
