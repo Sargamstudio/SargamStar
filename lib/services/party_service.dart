@@ -259,4 +259,58 @@ class PartyService {
       'total_points': points,
     };
   }
+
+  Stream<List<Map<String, dynamic>>> watchRoomEvents(String roomId) {
+    return _client.from('party_room_events').stream(primaryKey: ['id'])
+      .eq('room_id', roomId).order('created_at')
+      .map((rows) => rows.map((r) => Map<String, dynamic>.from(r)).toList());
+  }
+
+  Future<void> postRoomEvent(String roomId, String eventType, Map<String, dynamic> payload) async {
+    await _client.from('party_room_events').insert({
+      'room_id': roomId, 'user_id': _uid, 'event_type': eventType, 'payload': payload,
+    });
+  }
+
+  Stream<List<Map<String, dynamic>>> watchMicRequests(String roomId) {
+    return _client.from('party_room_hand_requests').stream(primaryKey: ['id'])
+      .eq('room_id', roomId)
+      .map((rows) => rows.where((r) => r['status'] == 'pending')
+        .map((r) => Map<String, dynamic>.from(r)).toList());
+  }
+
+  Future<void> requestMic(String roomId) async {
+    await _client.rpc('request_party_room_mic', params: {'p_room_id': roomId});
+  }
+
+  Future<void> resolveMicRequest(String requestId, bool accept) async {
+    await _client.rpc('resolve_party_room_mic_request', params: {
+      'p_request_id': requestId, 'p_accept': accept,
+    });
+  }
+
+  Future<Map<String, dynamic>> roomToolAction(String roomId, String action) async {
+    final result = await _client.rpc('party_room_tool_action', params: {
+      'p_room_id': roomId, 'p_action': action,
+    });
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  Future<void> changeRoomMode(String roomId, String mode) async {
+    await _client.rpc('change_party_room_mode', params: {
+      'p_room_id': roomId, 'p_room_mode': mode,
+    });
+  }
+
+  Future<Map<String, dynamic>> loadRoomControlState(String roomId) async {
+    final row = await _client.from('party_rooms').select('room_mode,seats_locked,room_level,room_points')
+      .eq('id', roomId).single();
+    return Map<String, dynamic>.from(row);
+  }
+
+  Future<Map<String, dynamic>> loadWallet() async {
+    final row = await _client.from('wallets').select('coin_balance').eq('user_id', _uid).maybeSingle();
+    return {'coin_balance': (row?['coin_balance'] as num?)?.toInt() ?? 0};
+  }
+
 }
