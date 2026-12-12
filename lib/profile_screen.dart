@@ -405,67 +405,91 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ])));
   }
 
-  Widget profileHeader() => Column(children: [
-    SizedBox(height: 154, child: Stack(clipBehavior: Clip.none, children: [
-      Container(height: 126, width: double.infinity,
+  Widget profileHeader() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    SizedBox(height: 218, child: Stack(clipBehavior: Clip.none, children: [
+      Container(height: 174, width: double.infinity,
         decoration: const BoxDecoration(gradient: LinearGradient(
-          colors: [Color(0xFF6655A9), Color(0xFFFF7D9E)],
+          colors: [Color(0xFF44366F), Color(0xFFB65D83), Color(0xFFFFA77B)],
           begin: Alignment.topLeft, end: Alignment.bottomRight)),
         child: Stack(children: [
-          Positioned(right: 18, top: 12, child: Icon(Icons.music_note, size: 110,
-            color: Colors.white.withValues(alpha: .15))),
-          const Positioned(left: 18, top: 18, child: Text('MY MUSIC SPACE',
-            style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 2))),
-          Positioned(right: 8, top: 4, child: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(onPressed: editProfile,
-              icon: const Icon(Icons.edit, color: Colors.white)),
-            IconButton(onPressed: () async {
-              await Supabase.instance.client.auth.signOut();
-            }, tooltip: 'Sign out',
-              icon: const Icon(Icons.logout, color: Colors.white)),
+          Positioned(right: 20, top: 35, child: Icon(Icons.graphic_eq, size: 120, color: Colors.white.withValues(alpha: .13))),
+          Positioned(left: 20, top: 20, child: Text('SARGAMSTAR', style: TextStyle(color: Colors.white70, letterSpacing: 3, fontWeight: FontWeight.w900, fontSize: 11))),
+          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withValues(alpha: .38)])))),
+          Positioned(right: 8, top: 5, child: Row(children: [
+            IconButton(tooltip: 'Edit cover', onPressed: editProfile, icon: const Icon(Icons.edit, color: Colors.white)),
+            IconButton(tooltip: 'Settings', onPressed: showSettings, icon: const Icon(Icons.settings, color: Colors.white)),
           ])),
         ])),
-      Positioned(left: 18, bottom: 0, child: Container(padding: const EdgeInsets.all(3),
-        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-        child: const CircleAvatar(radius: 43, backgroundColor: Color(0xFFFFE2EB),
-          child: Icon(Icons.person, color: pink, size: 48)))),
-      Positioned(left: 116, right: 12, bottom: 4, child: Row(children: [
-        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ink))),
-        if (vip) ...[
-          const SizedBox(width: 6),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(gradient: const LinearGradient(
-              colors: [Color(0xFFFFD979), Color(0xFFFFA33B)]), borderRadius: BorderRadius.circular(5)),
-            child: const Text('VIP', style: TextStyle(color: Color(0xFF713D0A),
-              fontSize: 9, fontWeight: FontWeight.w900))),
-        ],
-        const Spacer(),
-        IconButton(onPressed: editProfile, icon: const Icon(Icons.edit_outlined, size: 19)),
+      Positioned(left: 18, top: 122, child: Stack(clipBehavior: Clip.none, children: [
+        Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(shape: BoxShape.circle,
+          gradient: const LinearGradient(colors: [Color(0xFFFFE6A1), Color(0xFFCE8B25)]),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 8)]),
+          child: const CircleAvatar(radius: 46, backgroundColor: Color(0xFFFFE8EF), child: Icon(Icons.person, size: 52, color: pink))),
+        Positioned(right: -1, bottom: 1, child: InkWell(onTap: () => notice('Photo upload will be enabled when profile image storage is connected.'),
+          child: Container(padding: const EdgeInsets.all(6), decoration: const BoxDecoration(color: pink, shape: BoxShape.circle,
+            border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2))),
+            child: const Icon(Icons.camera_alt, size: 14, color: Colors.white)))),
+      ])),
+      Positioned(left: 124, right: 14, top: 148, child: Row(children: [
+        Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.w900))),
+        OutlinedButton(onPressed: editProfile, style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+          side: const BorderSide(color: Colors.white70), padding: const EdgeInsets.symmetric(horizontal: 13), minimumSize: const Size(0, 32)),
+          child: const Text('Edit', style: TextStyle(fontSize: 11))),
+        IconButton(tooltip: 'Share profile', onPressed: shareProfile, icon: const Icon(Icons.share, color: Colors.white, size: 20)),
       ])),
     ])),
-    Padding(padding: const EdgeInsets.fromLTRB(18, 2, 18, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Text('ID: ', style: TextStyle(color: muted, fontSize: 11)),
-          Text(userId, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
-          const SizedBox(width: 4),
-          InkWell(onTap: copyId, child: const Icon(Icons.copy, size: 14, color: muted)),
-          const Spacer(),
-          Text('Lv.' + level.toString(), style: const TextStyle(color: purple, fontSize: 11, fontWeight: FontWeight.w900)),
-        ]),
-        const SizedBox(height: 7),
-        Text(bio.isEmpty ? 'Add a short bio about yourself.' : bio,
-          maxLines: 2, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: muted, fontSize: 12, height: 1.35)),
-        const SizedBox(height: 14),
-        Row(children: [
-          countItem('Following', followingCount.toString()), verticalDivider(),
-          countItem('Followers', followerCount.toString()), verticalDivider(),
-          countItem('Gifts', '0'),
-        ]),
-      ])),
+    Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text('ID: $userId', style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 5),
+        InkWell(onTap: copyId, child: const Row(children: [Icon(Icons.copy, size: 13, color: muted), SizedBox(width: 3), Text('Copy', style: TextStyle(color: muted, fontSize: 10))])),
+        const Spacer(), _smallBadge('SINGER', purple),
+      ]),
+      const SizedBox(height: 9),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        _smallBadge(vip ? 'VIP' : 'VIP not active', const Color(0xFFC18A25)),
+        _smallBadge('♪ Lv.$level', purple),
+        _smallBadge('♢ Wealth Lv.$wealthLevel', const Color(0xFFBD8A31)),
+        InkWell(onTap: openFamilyHub, child: _smallBadge('[★ FAMILY ★]', const Color(0xFF4C9C82))),
+      ]),
+      const SizedBox(height: 9),
+      Text(bio.isEmpty ? 'Add a short bio about yourself.' : bio, maxLines: 2, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: muted, fontSize: 12, height: 1.35)),
+      const SizedBox(height: 15),
+      Row(children: [
+        countItem('Following', followingCount.toString()), verticalDivider(),
+        countItem('Followers', followerCount.toString()), verticalDivider(),
+        countItem('Friends', '—'), verticalDivider(), countItem('Gifts', '—'),
+      ]),
+    ])),
   ]);
+
+  Widget _smallBadge(String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(5),
+      border: Border.all(color: color.withValues(alpha: .28))),
+    child: Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900)));
+
+  Future<void> showSettings() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const ListTile(title: Text('Settings', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19))),
+        ListTile(leading: const Icon(Icons.person_outline), title: const Text('Edit profile'), onTap: () { Navigator.pop(sheet); editProfile(); }),
+        ListTile(leading: const Icon(Icons.notifications_outlined), title: const Text('Notifications'), onTap: () { Navigator.pop(sheet); notice('Notification preferences are not connected yet.'); }),
+        ListTile(leading: const Icon(Icons.lock_outline), title: const Text('Privacy & security'), onTap: () { Navigator.pop(sheet); notice('Account security is managed by your sign-in provider.'); }),
+        ListTile(leading: const Icon(Icons.logout, color: pink), title: const Text('Sign out'), onTap: () async { Navigator.pop(sheet); await Supabase.instance.client.auth.signOut(); }),
+      ])));
+  }
+
+  Future<void> shareProfile() async {
+    await Clipboard.setData(ClipboardData(text: 'SargamStar profile: $name • ID: $userId'));
+    notice('Profile details copied to share.');
+  }
+
+  void openFamilyHub() => notice('Family Hub will open when family membership is connected to this profile.');
 
   Widget countItem(String label, String value) => Expanded(child: Column(children: [
     Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
@@ -477,51 +501,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget levelWalletSection() => Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
     child: Column(children: [
-      InkWell(onTap: showLevelDetails, borderRadius: BorderRadius.circular(16),
+      InkWell(onTap: showLevelDetails, borderRadius: BorderRadius.circular(15),
         child: Container(padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFECECF2))),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFECECF2))),
           child: Column(children: [
-            Row(children: [
-              Container(width: 42, height: 42, decoration: BoxDecoration(
-                color: const Color(0xFFF0ECFF), borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.military_tech, color: purple, size: 25)),
-              const SizedBox(width: 10),
-              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('USER LEVEL', style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w900)),
-                Text('Tap to view EXP and daily tasks', style: TextStyle(color: muted, fontSize: 10)),
-              ])),
-              Text('Lv.' + level.toString(), style: const TextStyle(color: purple, fontWeight: FontWeight.w900)),
-              const Icon(Icons.chevron_right, color: muted),
-            ]),
-            const SizedBox(height: 12),
-            progressBar(),
+            Row(children: [_smallBadge('Lv.$level', purple), const SizedBox(width: 9),
+              const Expanded(child: Text('Level Progress', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: ink))),
+              Text('Lv.${level + 1}', style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w800)),
+              const Icon(Icons.chevron_right, color: muted)]),
+            const SizedBox(height: 12), progressBar(),
           ]))),
-      const SizedBox(height: 10),
+      const SizedBox(height: 13),
       Row(children: [
-        Expanded(child: walletCard(Icons.monetization_on, 'Coins', coins.toString(),
-          const Color(0xFFFFA62B), () => showWallet(false))),
-        const SizedBox(width: 10),
-        Expanded(child: walletCard(Icons.diamond, 'Diamonds', diamonds.toString(),
-          const Color(0xFF43BBD2), () => showWallet(true))),
+        Expanded(child: _quickMenu(Icons.account_balance_wallet_outlined, 'Wallet', 'Coins & diamonds', () => showWallet(false))),
+        Expanded(child: _quickMenu(Icons.calendar_month_outlined, 'Daily Task', 'Earn EXP', showLevelDetails)),
+        Expanded(child: _quickMenu(Icons.mic_none_rounded, 'Drafts', '${drafts.length}', () async { setState(() => tab = 3); await refreshDrafts(); })),
+        Expanded(child: _quickMenu(Icons.meeting_room_outlined, 'My Room', 'Party room', () => notice('Open Party tab to enter or create your room.'))),
       ]),
-      const SizedBox(height: 10),
-      InkWell(onTap: showLevelDetails, borderRadius: BorderRadius.circular(14),
-        child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(color: const Color(0xFFFFF7E9), borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFFFE4B7))),
-          child: Row(children: [
-            const Icon(Icons.workspace_premium, color: Color(0xFFE2A12D), size: 26),
-            const SizedBox(width: 9),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('WEALTH LEVEL  •  Lv.' + wealthLevel.toString(),
-                style: const TextStyle(color: Color(0xFF80551A), fontSize: 12, fontWeight: FontWeight.w900)),
-              const Text('Upgrade by spending coins on gifts',
-                style: TextStyle(color: Color(0xFF9B7846), fontSize: 10)),
-            ])),
-            const Icon(Icons.chevron_right, color: Color(0xFF9B7846)),
-          ]))),
     ]));
+
+  Widget _quickMenu(IconData icon, String label, String subtitle, VoidCallback action) =>
+    InkWell(onTap: action, borderRadius: BorderRadius.circular(12),
+      child: Padding(padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+        child: Column(children: [
+          Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFFFFEFF3), borderRadius: BorderRadius.circular(15)),
+            child: Icon(icon, color: pink, size: 23)),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w800)),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 9)),
+        ])));
 
   Widget walletCard(IconData icon, String title, String value, Color color, VoidCallback action) =>
     InkWell(onTap: action, borderRadius: BorderRadius.circular(14),
@@ -538,40 +546,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ])));
 
   Widget contentTabs() {
-    const labels = ['Covers', 'Albums', 'Moments', 'Local Drafts'];
+    const labels = ['Covers', 'Moments', 'Albums'];
     return Container(color: Colors.white, child: Row(children: List.generate(labels.length, (i) =>
-      Expanded(child: InkWell(onTap: () {
-        setState(() => tab = i);
-        if (i == 3) refreshDrafts();
-      }, child: Padding(padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Column(children: [
-          Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: tab == i ? pink : muted,
+      Expanded(child: InkWell(onTap: () => setState(() => tab = i),
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(children: [
+            Text(labels[i], style: TextStyle(fontSize: 12, color: tab == i ? pink : muted,
               fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600)),
-          const SizedBox(height: 8),
-          Container(height: 2, width: 34, decoration: BoxDecoration(
-            color: tab == i ? pink : Colors.transparent, borderRadius: BorderRadius.circular(2))),
-        ])))))));
+            const SizedBox(height: 8),
+            Container(height: 2, width: 38, decoration: BoxDecoration(color: tab == i ? pink : Colors.transparent, borderRadius: BorderRadius.circular(2))),
+          ]))))));
   }
 
   Widget selectedContent() {
-    if (tab == 3) return draftsContent();
-    final titles = ['No covers published yet', 'No albums yet', 'No moments yet'];
-    final subtitles = [
-      'Your published song covers will appear here.',
-      'Create an album to collect your favourite covers.',
-      'Your shared music moments will appear here.',
-    ];
-    final icons = [Icons.mic_none, Icons.library_music_outlined, Icons.photo_camera_outlined];
-    return Container(width: double.infinity, color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(24, 38, 24, 44),
+    final title = tab == 0 ? 'No covers published yet' : tab == 1 ? 'No moments yet' : 'No albums yet';
+    final subtitle = tab == 0 ? 'Your published solo and duet performances will appear here.'
+      : tab == 1 ? 'Your photo and status timeline will appear here.'
+      : 'Your photo albums will appear here. Add photos when gallery upload is enabled.';
+    final icon = tab == 0 ? Icons.mic_none : tab == 1 ? Icons.auto_awesome_outlined : Icons.photo_library_outlined;
+    return Container(width: double.infinity, color: Colors.white, padding: const EdgeInsets.fromLTRB(22, 35, 22, 42),
       child: Column(children: [
-        Icon(icons[tab], size: 46, color: const Color(0xFFD0CFD9)),
-        const SizedBox(height: 12),
-        Text(titles[tab], style: const TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800)),
+        Icon(icon, size: 46, color: const Color(0xFFD0CFD9)), const SizedBox(height: 12),
+        Text(title, style: const TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
-        Text(subtitles[tab], textAlign: TextAlign.center,
-          style: const TextStyle(color: muted, fontSize: 11)),
+        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 11)),
+        if (tab == 2) ...[
+          const SizedBox(height: 14),
+          OutlinedButton.icon(onPressed: () => notice('Album photo upload is not connected yet.'), icon: const Icon(Icons.add), label: const Text('Add photos')),
+        ],
       ]));
   }
 
