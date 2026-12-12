@@ -916,16 +916,482 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 7),
               Wrap(spacing: 6, children: [
-                if (profile['gender'] != null || profile['age'] != null)
-                  _profilePill((profile['gender'] ?? '—').toString() + (profile['age'] == null ? '' : ' • ' + profile['age'].toString())),
-                _profilePill(role),
+                _profilePill((profile['gender'] ?? 'Gender —').toString() + ' • ' + ((profile['age'] == null) ? 'Age —' : 'Age ' + profile['age'].toString())),
+                _rolePill(role),
               ]),
               const SizedBox(height: 8),
               InkWell(onTap: () {
                 final sid = (profile['sid'] as String?) ?? '';
-                if (sid.isEmpty) { _info('SID not available.'); return; }
+                if (!RegExp(r'^\\d{16}
+              const SizedBox(height: 17),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: role == 'Owner' ? null : () async {
+                  try {
+                    if (following) { await _partyService.unfollowUser(userId); }
+                    else { await _partyService.followUser(userId); }
+                    setSheetState(() => following = !following);
+                  } catch (e) { _info('Follow failed: $e'); }
+                }, child: Text(following ? 'Following' : 'Follow'))),
+                const SizedBox(width: 7),
+                Expanded(child: OutlinedButton(onPressed: () {
+                  Navigator.pop(sheet);
+                  _chatController.text = '@' + name + ' ';
+                  _info('Mention added to chat input.');
+                }, child: const Text('@Mention'))),
+                const SizedBox(width: 7),
+                Expanded(child: ElevatedButton(
+                  onPressed: () { Navigator.pop(sheet); _showGifts(recipientUserId: userId); },
+                  style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white),
+                  child: const Text('Send Gift'))),
+              ]),
+            ]),
+          ),
+        )),
+      );
+    } catch (e) { if (mounted) _info('Could not open profile: $e'); }
+  }
+
+  Widget _rolePill(String role) {
+    final color = role == 'Co-owner' ? const Color(0xFFFFD45C)
+        : role == 'Admin' ? const Color(0xFF65B7FF)
+        : role == 'Lead Singer' ? const Color(0xFFFF8B83)
+        : role == 'Owner' ? const Color(0xFFFFC857)
+        : const Color(0xFF69CBB5);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: color.withValues(alpha: .18), border: Border.all(color: color.withValues(alpha: .65)), borderRadius: BorderRadius.circular(18)),
+      child: Text(role, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+    );
+  }
+
+  Widget _profilePill(String value) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(18)),
+    child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+  );
+
+  List<PopupMenuEntry<String>> _memberManagementItems(String role) {
+    final items = <PopupMenuEntry<String>>[];
+    if (_myRole == 'Owner') items.add(PopupMenuItem(
+      value: role == 'Co-owner' ? 'remove_co_owner' : 'set_co_owner',
+      child: Text(role == 'Co-owner' ? 'Remove Co-owner' : 'Set as Co-owner', style: const TextStyle(color: Color(0xFFFFD45C)))));
+    if (_myRole == 'Owner' || _myRole == 'Co-owner') items.add(PopupMenuItem(
+      value: role == 'Admin' ? 'remove_admin' : 'set_admin',
+      child: Text(role == 'Admin' ? 'Remove Admin' : 'Set as Admin', style: const TextStyle(color: Color(0xFF65B7FF)))));
+    if (_canManageRoles) {
+      items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer',
+        child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer', style: const TextStyle(color: Color(0xFFFF8B83)))));
+      items.add(const PopupMenuItem(value: 'invite_to_mic', child: Text('Invite to Mic')));
+      items.add(const PopupMenuItem(value: 'remove_from_mic', child: Text('Remove from Mic Seat')));
+      items.add(const PopupMenuItem(value: 'mute', child: Text('Mute in Room')));
+      items.add(const PopupMenuItem(value: 'unmute', child: Text('Unmute in Room')));
+      items.add(const PopupMenuItem(value: 'kick', child: Text('Remove from Room (Kick)', style: TextStyle(color: Colors.redAccent))));
+    }
+    return items;
+  }
+
+  Future<void> _manageMemberAction(String userId, String name, String action) async {
+    try {
+      await _partyService.manageRoomMember(widget.room.dbId, userId, action);
+      if (!mounted) return;
+      final rows = await _partyService.loadRoomMembers(widget.room.dbId);
+      if (mounted) setState(() => _applyMemberRows(rows));
+      _info(action == 'kick' ? name + ' was removed from the room.' : 'Room member updated: ' + name);
+    } catch (e) { if (mounted) _info('Room management failed: $e'); }
+  }
+
+  Future<void> _showOnlineViewers() async {
+    try {
+      final rows = await _partyService.loadRoomMembers(widget.room.dbId);
+      final profiles = await Future.wait(rows.map((row) =>
+        _partyService.loadPublicProfile(row['user_id'] as String)));
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (sheet) => SafeArea(child: ListView(shrinkWrap: true, children: [
+          const Padding(padding: EdgeInsets.all(18), child: Text('Online Viewers', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+          for (var i = 0; i < rows.length; i++)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: const Color(0xFF49365F),
+                backgroundImage: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
+                    ? NetworkImage(profiles[i]['avatar_url'] as String) : null,
+                child: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
+                    ? null : const Icon(Icons.person, color: Colors.white),
+              ),
+              title: Text(
+                ((profiles[i]['display_name'] as String?)?.trim().isNotEmpty == true)
+                    ? (profiles[i]['display_name'] as String).trim()
+                    : ((profiles[i]['username'] as String?) ?? 'Singer'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(_memberRoles[rows[i]['user_id']] ?? 'Member',
+                  style: const TextStyle(color: Colors.white54, fontSize: 10)),
+              onTap: () {
+                Navigator.pop(sheet);
+                _showUserProfile(rows[i]['user_id'] as String);
+              },
+            ),
+        ])),
+      );
+    } catch (e) { if (mounted) _info('Could not load viewers: $e'); }
+  }
+
+
+  void _showGiftSheet() => _showGifts();
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: _partyBg,
+      colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel),
+    ),
+    child: Scaffold(
+      backgroundColor: _partyBg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(),
+            Expanded(
+              child: _roomMinimized
+                  ? Center(
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => _roomMinimized = false),
+                        icon: const Icon(Icons.keyboard_arrow_up),
+                        label: const Text('Restore room'),
+                      ),
+                    )
+                  : Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF171522), Color(0xFF101018), Color(0xFF171321)],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_isMultiMode)
+                          Positioned(
+                            top: 12,
+                            left: 10,
+                            right: 10,
+                            child: _buildSeats(),
+                          ),
+                        if (!_isMultiMode && _micOn && _activeSongTitle != null)
+                          Positioned(
+                            top: 28,
+                            left: 28,
+                            right: 82,
+                            child: IgnorePointer(
+                              child: Text(
+                                _activeSongTitle!,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: 12,
+                          right: 82,
+                          bottom: 12,
+                          height: 150,
+                          child: _buildChat(),
+                        ),
+                        Positioned(
+                          right: 16,
+                          bottom: 95,
+                          child: _buildSingButton(),
+                        ),
+                      ],
+                    ),
+            ),
+            _buildActions(),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildSingButton() => SizedBox(
+    width: 48,
+    height: 48,
+    child: Material(
+      color: const Color(0xFFFF2E63),
+      shape: const CircleBorder(),
+      elevation: 7,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _showSongSelectionSheet,
+        child: const Center(
+          child: Icon(Icons.mic, color: Colors.white, size: 25),
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildHeader() => Container(
+    height: 58,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    decoration: const BoxDecoration(
+      color: Color(0xCC101018),
+      border: Border(bottom: BorderSide(color: Colors.white10)),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sargam Party',
+                maxLines: 1,
+                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900),
+              ),
+              Text('ID: ${widget.room.id}', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            ],
+          ),
+        ),
+        InkWell(
+          onTap: _showLevelTasks,
+          borderRadius: BorderRadius.circular(10),
+          child: _levelBadge(),
+        ),
+        const SizedBox(width: 7),
+        SizedBox(
+          width: 112,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text("Today's EXP", style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w700)),
+              Text('$_roomExp / $_expTarget', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: _levelProgress, minHeight: 3.5, backgroundColor: Colors.white12, color: const Color(0xFF35D9F2)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 7),
+        InkWell(
+          onTap: _showOnlineViewers,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+            decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(16)),
+            child: Text('👁 $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+          ),
+        ),
+        const SizedBox(width: 3),
+        TextButton(
+          onPressed: _showModeSelector,
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          child: Text(_isMultiMode ? 'Multi' : 'Solo', style: const TextStyle(color: _partyPink, fontSize: 10, fontWeight: FontWeight.w900)),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _roomMinimized = !_roomMinimized),
+          icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 20),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildSeats() => Wrap(
+    alignment: WrapAlignment.center,
+    spacing: 16,
+    runSpacing: 14,
+    children: List.generate(
+      8,
+      (index) => _SeatWidget(
+        index: index,
+        seat: _seats[index],
+        crown: index == 0,
+        selected: _selectedSeat == index,
+        onTap: () => _seatOptions(index),
+      ),
+    ),
+  );
+
+  Widget _buildChat() => ClipRect(
+    child: ListView.builder(
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+      itemCount: _messages.length,
+      itemBuilder: (context, index) {
+        final message = _messages[_messages.length - 1 - index];
+        final roleMatch = RegExp(r'^\\[(Owner|Co-owner|Admin|Lead Singer)\\]\\s*').firstMatch(message.name);
+        final role = roleMatch?.group(1);
+        final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
+        final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: message.userId == null ? null : () => _showUserProfile(message.userId!, fallbackName: displayName),
+              child: RichText(
+                text: TextSpan(
+                  children: [
+                    if (liveRole != null)
+                      TextSpan(
+                        text: '[$liveRole] ',
+                        style: const TextStyle(color: Color(0xFFFFC857), fontSize: 9, fontWeight: FontWeight.w900),
+                      ),
+                    TextSpan(
+                      text: '$displayName: ',
+                      style: TextStyle(
+                        color: message.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    TextSpan(
+                      text: message.text,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+
+  Widget _buildActions() => Container(
+    padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+    decoration: const BoxDecoration(
+      color: Color(0xFF191923),
+      border: Border(top: BorderSide(color: Colors.white10)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .07),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: TextField(
+                controller: _chatController,
+                style: const TextStyle(color: Colors.white, fontSize: 11),
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _sendChat(),
+                decoration: const InputDecoration(
+                  hintText: 'Say something...',
+                  hintStyle: TextStyle(color: Colors.white38, fontSize: 10),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  border: InputBorder.none,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 9),
+          _dockButton(Icons.card_giftcard, _showGiftSheet, active: true),
+          const SizedBox(width: 5),
+          _dockButton(Icons.more_horiz, _showRoomTools),
+        ],
+      ),
+    ),
+  );
+
+  Widget _dockButton(IconData icon, VoidCallback onTap, {int badge = 0, bool active = false, double size = 43}) => SizedBox(width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
+    Material(color: active ? _partyPink : Colors.white.withValues(alpha: .08), shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Center(child: Icon(icon, color: Colors.white, size: size == 36 ? 20 : 20)))),
+    if (badge > 0) Positioned(right: -2, top: -3, child: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle), child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)))),
+  ]));
+
+}
+
+class _PartySeat {
+  const _PartySeat({required this.name, required this.host, required this.muted, required this.userId, this.role = 'Member'});
+  final String name;
+  final bool host;
+  final bool muted;
+  final String userId;
+  final String role;
+  _PartySeat copyWith({String? name, bool? host, bool? muted, String? userId, String? role}) => _PartySeat(
+    name: name ?? this.name, host: host ?? this.host, muted: muted ?? this.muted,
+    userId: userId ?? this.userId, role: role ?? this.role,
+  );
+}
+
+class _SeatWidget extends StatelessWidget {
+  const _SeatWidget({required this.index, required this.seat, required this.onTap, this.crown = false, this.selected = false});
+  final int index;
+  final _PartySeat? seat;
+  final VoidCallback onTap;
+  final bool crown;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final occupied = seat != null;
+    final color = selected ? _partyPink : occupied ? const Color(0xFF7452A8) : const Color(0xFF30303D);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: crown ? 66 : 54,
+            height: crown ? 66 : 54,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color, border: Border.all(color: selected ? Colors.white : occupied ? const Color(0xFFB99BFF) : Colors.white24, width: selected ? 2.5 : 1.3)),
+            child: Center(child: occupied ? Text(seat!.name == 'You' ? 'Y' : seat!.name.substring(0, 1).toUpperCase(), style: TextStyle(color: Colors.white, fontSize: crown ? 24 : 20, fontWeight: FontWeight.w900)) : Icon(Icons.add_rounded, color: Colors.white54, size: crown ? 28 : 23)),
+          ),
+          if (crown) const Positioned(top: -12, left: 22, child: Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC857), size: 23)),
+          if (occupied && seat!.muted) const Positioned(right: -2, bottom: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF3A3035), child: Icon(Icons.mic_off_rounded, color: Colors.white, size: 11))),
+          if (occupied && !seat!.muted) const Positioned(right: -2, bottom: 0, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFF277B58), child: Icon(Icons.mic_rounded, color: Colors.white, size: 11))),
+        ]),
+        const SizedBox(height: 5),
+        Text(occupied ? seat!.name : 'Seat ${index + 1}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: occupied ? Colors.white : Colors.white54, fontSize: crown ? 10 : 9, fontWeight: FontWeight.w700)),
+        if (occupied && seat!.role != 'Member')
+          Text(seat!.role.toUpperCase(), style: TextStyle(color: seat!.role == 'Co-owner' ? const Color(0xFFFFD45C) : seat!.role == 'Admin' ? const Color(0xFF65B7FF) : seat!.role == 'Lead Singer' ? const Color(0xFFFF8B83) : const Color(0xFFFFC857), fontSize: 7, fontWeight: FontWeight.w900)),
+        if (crown) const Text('HOST', style: TextStyle(color: Color(0xFFFFC857), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      ]),
+    );
+  }
+}
+
+class _ChatLine {
+  const _ChatLine(this.name, this.text, this.system, {this.userId});
+  final String name;
+  final String text;
+  final bool system;
+  final String? userId;
+}
+class _Gift {
+  const _Gift(this.name, this.emoji, this.coins, this.exp);
+  final String name;
+  final String emoji;
+  final int coins;
+  final int exp;
+}
+).hasMatch(sid)) { _info('A valid 16-digit SID is not available.'); return; }
                 Clipboard.setData(ClipboardData(text: sid));
-                _info('SID copied.');
+                _info('16-digit SID copied.');
               }, child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text('SID: ' + ((profile['sid'] as String?) ?? 'Not set'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
                 const SizedBox(width: 5), const Icon(Icons.copy, size: 13, color: Colors.white54),
