@@ -80,6 +80,7 @@ class MainNavigationScreen extends StatefulWidget {
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
+// The navigation labels rebuild immediately when AppLanguage changes.
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 2;
 
