@@ -248,8 +248,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _roomLevel = widget.room.level;
     _seats = List<_PartySeat?>.filled(8, null);
     _seats[0] = _PartySeat(name: widget.room.host, host: true, muted: false);
-    _seats[2] = const _PartySeat(name: 'Riya', host: false, muted: false);
-    _seats[4] = const _PartySeat(name: 'Aarav', host: false, muted: true);
     _connectRoom();
   }
 
