@@ -1237,31 +1237,35 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         final roleMatch = RegExp(r'^\\[(Owner|Co-owner|Admin|Lead Singer)\\]\\s*').firstMatch(message.name);
         final role = roleMatch?.group(1);
         final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
+        final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: RichText(
-              text: TextSpan(
-                children: [
-                  if (role != null)
+            child: InkWell(
+              onTap: message.userId == null ? null : () => _showUserProfile(message.userId!, fallbackName: displayName),
+              child: RichText(
+                text: TextSpan(
+                  children: [
+                    if (liveRole != null)
+                      TextSpan(
+                        text: '[$liveRole] ',
+                        style: const TextStyle(color: Color(0xFFFFC857), fontSize: 9, fontWeight: FontWeight.w900),
+                      ),
                     TextSpan(
-                      text: '[$role] ',
-                      style: const TextStyle(color: Color(0xFFFFC857), fontSize: 9, fontWeight: FontWeight.w900),
+                      text: '$displayName: ',
+                      style: TextStyle(
+                        color: message.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  TextSpan(
-                    text: '$displayName: ',
-                    style: TextStyle(
-                      color: message.system ? const Color(0xFFFFC857) : const Color(0xFFFF8CAE),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
+                    TextSpan(
+                      text: message.text,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10),
                     ),
-                  ),
-                  TextSpan(
-                    text: message.text,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 10),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
