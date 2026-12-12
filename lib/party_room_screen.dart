@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
 import 'services/party_voice_service.dart';
@@ -271,6 +272,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _applyMemberRows(List<Map<String, dynamic>> rows) {
     _memberRows..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, r)));
     _memberRoles..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, _roleLabel(r['member_role'] as String? ?? 'singer'))));
+    for (var i = 0; i < _seats.length; i++) {
+      final seat = _seats[i];
+      if (seat != null) {
+        _seats[i] = seat.copyWith(role: _memberRoles[seat.userId] ?? (seat.userId == widget.room.hostUserId ? 'Owner' : 'Member'));
+      }
+    }
   }
   bool get _canSwitchMode => _myRole == 'Owner' || _myRole == 'Co-owner';
   bool get _canManageRoles => _myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin';
@@ -998,8 +1005,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (!mounted) return;
       final rows = await _partyService.loadRoomMembers(widget.room.dbId);
       if (mounted) setState(() => _applyMemberRows(rows));
-      if (action == 'kick') _addSystemMessage(name + ' was removed from the room');
-      else _info('Room member updated: ' + name);
+      _info(action == 'kick' ? name + ' was removed from the room.' : 'Room member updated: ' + name);
     } catch (e) { if (mounted) _info('Room management failed: $e'); }
   }
 
