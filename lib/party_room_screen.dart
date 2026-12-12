@@ -349,6 +349,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       }, onError: (Object error) { if (mounted) _info('Song queue update failed: ' + error.toString()); });
       _memberSubscription = _partyService.watchRoomMembers(widget.room.dbId).listen((rows) {
         if (!mounted) return;
+        final currentId = Supabase.instance.client.auth.currentUser?.id;
+        if (currentId != null && !rows.any((row) => row['user_id'] == currentId)) {
+          _voiceService.disconnect();
+          _info('You were removed from this room.');
+          Navigator.of(context).maybePop();
+          return;
+        }
         setState(() {
           _liveOnlineCount = rows.length;
           _applyMemberRows(rows);
