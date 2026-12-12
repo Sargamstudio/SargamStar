@@ -173,7 +173,7 @@ class PartyService {
 
   Future<Map<String, dynamic>> loadRoomSettings(String roomId) async {
     final row = await _client.from('party_rooms')
-        .select('room_name,room_background_theme,room_photo_url')
+        .select('room_name,room_background_theme,room_background_url')
         .eq('id', roomId).single();
     return Map<String, dynamic>.from(row);
   }
