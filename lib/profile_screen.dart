@@ -1,1556 +1,432 @@
 import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'services/audio_file_access.dart';
-import 'services/coin_payment_service.dart';
 import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
 
-/// StarMaker-inspired SargamStar profile (Tab 5 - Me).
-///
-/// Account identity, progress, wallet and recordings are read from the existing
-/// SargamStar services. Family, public moments, albums and gift sending are
-/// previews until their respective backend features are connected.
+String generate16DigitSid() {
+  final r = Random.secure();
+  return (r.nextInt(9) + 1).toString() +
+      List.generate(15, (_) => r.nextInt(10).toString()).join();
+}
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
-
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-/// Generates a numeric SID with exactly 16 digits (first digit is never zero).
-/// The generated SID should be persisted once for an account, not regenerated
-/// every time the profile screen is opened.
-String generate16DigitSid() {
-  final random = Random.secure();
-  final first = random.nextInt(9) + 1;
-  final rest = List<int>.generate(15, (_) => random.nextInt(10));
-  return '$first${rest.join()}';
-}
-
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const Color ink = Color(0xFF252536);
-  static const Color muted = Color(0xFF89899A);
-  static const Color pink = Color(0xFFFF4D7D);
-  static const Color purple = Color(0xFF8065D8);
-  static const int expTarget = 2000;
+  static const coral = Color(0xFFFF5A79);
+  static const ink = Color(0xFF25232B);
+  static const muted = Color(0xFF9997A0);
+  static const gold = Color(0xFFFFD700);
 
-  int level = 1;
-  int exp = 0;
-  int coins = 0;
-  int diamonds = 0;
-  int wealthLevel = 1;
-  int followerCount = 0;
-  int followingCount = 0;
-  int friendCount = 0;
-  int giftValueReceived = 0;
-  int coinsSpentOnGifts = 0;
-  int selectedTab = 0;
-  bool loading = true;
-  bool checkedIn = false;
-  bool recorded = false;
   String name = 'Sargam Singer';
-  String bio = 'Music is my passion 🎵 Keep singing, keep smiling!';
   String sid = '';
-  String gender = 'Prefer not to say';
-  int? age;
+  String bio = 'Music is my passion';
   String? avatarUrl;
   String? coverUrl;
-  List<String> drafts = <String>[];
-  List<Map<String, dynamic>> cloudRecordings = <Map<String, dynamic>>[];
-  final AudioPlayer draftPlayer = AudioPlayer();
-  final CoinPaymentService coinPayment = CoinPaymentService();
-  String? playingPath;
-
-  String get userId =>
-      Supabase.instance.client.auth.currentUser?.id ?? 'Not signed in';
+  int level = 1, exp = 0, coins = 0, diamonds = 0;
+  int followers = 0, following = 0, gifts = 0;
+  bool checkedIn = false;
+  int tab = 0;
+  bool busy = true;
+  List<Map<String, dynamic>> songs = [];
 
   @override
   void initState() {
     super.initState();
-    loadProfile();
+    _load();
   }
 
-  @override
-  void dispose() {
-    draftPlayer.dispose();
-    coinPayment.dispose();
-    super.dispose();
-  }
-
-  Future<void> loadProfile() async {
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    String? remoteName;
-    Map<String, dynamic>? profileDetails;
+    Map<String, dynamic>? profile;
     Map<String, int>? stats;
     Map<String, int>? progress;
     List<Map<String, dynamic>>? recordings;
-
     try {
       final service = ProfileService();
-      profileDetails = await service.loadProfileDetails();
-      remoteName = profileDetails?['display_name'] as String?;
+      profile = await service.loadProfileDetails();
       stats = await service.loadAccountStats();
       progress = await service.loadProgress();
       recordings = await RecordingCloudService().loadMyRecordings();
-    } catch (_) {
-      // Keep cached display values if the network is temporarily unavailable.
+    } catch (_) {}
+    var savedSid = profile?['sid'] as String?;
+    if (savedSid == null || !RegExp(r'^[0-9]{16}$').hasMatch(savedSid)) {
+      savedSid = prefs.getString('sargam_profile_sid');
+      if (savedSid == null || !RegExp(r'^[0-9]{16}$').hasMatch(savedSid)) {
+        savedSid = generate16DigitSid();
+        await prefs.setString('sargam_profile_sid', savedSid);
+      }
     }
-
     if (!mounted) return;
     setState(() {
-      sid = profileDetails?['sid'] as String? ?? '';
-      gender = profileDetails?['gender'] as String? ?? 'Prefer not to say';
-      age = (profileDetails?['age'] as num?)?.toInt();
-      avatarUrl = profileDetails?['avatar_url'] as String?;
-      coverUrl = profileDetails?['cover_url'] as String?;
-      name = remoteName ??
-          prefs.getString('profile_name') ??
-          (Supabase.instance.client.auth.currentUser?.userMetadata?['display_name']
-                  as String? ??
-              'Sargam Singer');
-      bio = profileDetails?['bio'] as String? ??
-          prefs.getString('profile_bio') ??
-          bio;
-      level = progress?['level'] ?? prefs.getInt('profile_user_level') ?? 1;
-      exp = progress?['exp'] ?? prefs.getInt('profile_user_exp') ?? 0;
+      sid = savedSid!;
+      name = profile?['display_name'] as String? ??
+          Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ??
+          'Sargam Singer';
+      bio = profile?['bio'] as String? ?? bio;
+      avatarUrl = profile?['avatar_url'] as String?;
+      coverUrl = profile?['cover_url'] as String?;
+      followers = stats?['followers'] ?? 0;
+      following = stats?['following'] ?? 0;
+      gifts = stats?['gift_value'] ?? 0;
       coins = stats?['coins'] ?? 0;
       diamonds = stats?['diamonds'] ?? 0;
-      followerCount = stats?['followers'] ?? 0;
-      followingCount = stats?['following'] ?? 0;
-      friendCount = stats?['friends'] ?? 0;
-      giftValueReceived = stats?['gift_value'] ?? 0;
-      coinsSpentOnGifts = stats?['coins_spent'] ?? 0;
-      wealthLevel = prefs.getInt('profile_wealth_level') ?? 1;
+      level = progress?['level'] ?? 1;
+      exp = progress?['exp'] ?? 0;
       checkedIn = progress?['checkin'] == 1;
-      recorded = progress?['record'] == 1;
-      drafts = prefs.getStringList('sargam_star_recording_drafts') ?? <String>[];
-      cloudRecordings = recordings ?? <Map<String, dynamic>>[];
-      loading = false;
+      songs = recordings ?? [];
+      busy = false;
     });
   }
 
-  Future<void> saveLocalProfile() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('profile_name', name);
-    await prefs.setString('profile_bio', bio);
-    await prefs.setInt('profile_user_level', level);
-    await prefs.setInt('profile_user_exp', exp);
-  }
-
-  void showNotice(String message) {
+  void _notice(String value) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(value), behavior: SnackBarBehavior.floating),
     );
   }
 
-  Future<void> copySid() async {
+  Future<void> _copySid() async {
     await Clipboard.setData(ClipboardData(text: sid));
-    showNotice('16-Digit SID Copied!');
+    _notice('16-Digit SID Copied!');
   }
 
-  Future<void> editProfile() async {
-    final nameController = TextEditingController(text: name);
-    final bioController = TextEditingController(text: bio);
-    final ageController = TextEditingController(text: age?.toString() ?? '');
-    var selectedGender = gender;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit profile'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              maxLength: 28,
-              decoration: const InputDecoration(labelText: 'Username'),
-            ),
-            DropdownButtonFormField<String>(
-              value: selectedGender,
-              decoration: const InputDecoration(labelText: 'Gender'),
-              items: const ['Prefer not to say', 'Male', 'Female', 'Other']
-                  .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-                  .toList(),
-              onChanged: (value) { if (value != null) selectedGender = value; },
-            ),
-            TextField(
-              controller: ageController,
-              keyboardType: TextInputType.number,
-              maxLength: 3,
-              decoration: const InputDecoration(labelText: 'Age (optional)'),
-            ),
-            TextField(
-              controller: bioController,
-              maxLength: 100,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Bio'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-
-    if (result == true) {
-      final newName = nameController.text.trim();
-      setState(() {
-        if (newName.isNotEmpty) name = newName;
-        bio = bioController.text.trim();
-        gender = selectedGender;
-        age = ageController.text.trim().isEmpty ? null : int.tryParse(ageController.text.trim());
-      });
-      try {
-        await ProfileService().saveProfileDetails(
-          displayName: name,
-          bio: bio,
-          gender: gender,
-          age: age,
-        );
-        await saveLocalProfile();
-        showNotice('Profile updated to your account.');
-      } catch (error) {
-        showNotice('Profile save failed: $error');
-        await loadProfile();
-      }
-    }
-    nameController.dispose();
-    bioController.dispose();
-    ageController.dispose();
-  }
-
-  Future<void> shareProfile() async {
-    await Clipboard.setData(
-      ClipboardData(text: 'SargamStar profile: $name • SID: $sid'),
-    );
-    showNotice('Profile details copied to share.');
-  }
-
-  Future<void> showSettings() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text(
-                'Settings',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Edit profile'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                editProfile();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.notifications_outlined),
-              title: const Text('Notifications'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                showNotice('Notification preferences are not connected yet.');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.lock_outline),
-              title: const Text('Privacy & security'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                showNotice('Account security is managed by your sign-in provider.');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.logout, color: pink),
-              title: const Text('Sign out'),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                await Supabase.instance.client.auth.signOut();
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> completeTask(String task) async {
-    if (task == 'gift') {
-      showNotice('Gift EXP unlocks when real gift sending is connected.');
-      return;
-    }
-    if ((task == 'checkin' && checkedIn) || (task == 'record' && recorded)) {
-      showNotice('This daily task is already completed.');
-      return;
-    }
-    try {
-      final result = await ProfileService().completeDailyTask(task);
-      if (!mounted) return;
-      setState(() {
-        level = result['level'] ?? level;
-        exp = result['exp'] ?? exp;
-        checkedIn = result['checkin'] == 1;
-        recorded = result['record'] == 1;
-      });
-      showNotice(task == 'record'
-          ? 'Recording task completed! +150 EXP'
-          : 'Daily check-in completed! +100 EXP');
-    } catch (error) {
-      showNotice('Task could not be completed: $error');
-    }
-  }
-
-  Widget progressBar() {
-    final progress = (exp / expTarget).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              '$exp / $expTarget EXP',
-              style: const TextStyle(
-                color: purple,
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              'Next: Lv.${level + 1}',
-              style: const TextStyle(color: muted, fontSize: 11),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 9,
-            backgroundColor: const Color(0xFFECE8F8),
-            color: purple,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> showLevelDetails() async {
-    await showModalBottomSheet<void>(
+  Future<void> _editProfile() async {
+    final n = TextEditingController(text: name);
+    final b = TextEditingController(text: bio);
+    final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, refreshSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.black12,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'My Level & Daily EXP Tasks',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: ink,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Level $level',
-                  style: const TextStyle(color: purple, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 12),
-                progressBar(),
-                const SizedBox(height: 18),
-                taskTile(
-                  'Daily Check-in',
-                  '+100 EXP',
-                  Icons.calendar_today_rounded,
-                  checkedIn,
-                  () async {
-                    await completeTask('checkin');
-                    refreshSheet(() {});
-                  },
-                ),
-                taskTile(
-                  'Record 1 Song',
-                  '+150 EXP',
-                  Icons.mic_rounded,
-                  recorded,
-                  () async {
-                    await completeTask('record');
-                    refreshSheet(() {});
-                  },
-                ),
-                taskTile(
-                  'Send a Gift',
-                  '+200 EXP',
-                  Icons.card_giftcard_rounded,
-                  false,
-                  () => completeTask('gift'),
-                  enabled: false,
-                ),
-                const Text(
-                  'Rewards shown here are the rewards configured by the SargamStar account service. Gift sending is not active yet.',
-                  style: TextStyle(color: muted, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(c).viewInsets.bottom + 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Edit Profile', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 16),
+          TextField(controller: n, maxLength: 28, decoration: const InputDecoration(labelText: 'Username')),
+          TextField(controller: b, maxLength: 160, decoration: const InputDecoration(labelText: 'Bio')),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
+          ]),
+        ]),
       ),
     );
+    if (ok == true) {
+      try {
+        await ProfileService().saveProfileDetails(
+          displayName: n.text.trim(), bio: b.text.trim(), gender: 'Prefer not to say', age: null,
+        );
+        if (mounted) setState(() { name = n.text.trim(); bio = b.text.trim(); });
+        _notice('Profile updated');
+      } catch (e) { _notice('Could not save profile: ' + e.toString()); }
+    }
+    n.dispose();
+    b.dispose();
   }
 
-  Widget taskTile(
-    String title,
-    String reward,
-    IconData icon,
-    bool done,
-    VoidCallback action, {
-    bool enabled = true,
-  }) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: const Color(0xFFFFEDF2),
-        child: Icon(icon, color: pink),
-      ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: Text(reward),
-      trailing: done
-          ? const Icon(Icons.check_circle, color: Colors.green)
-          : TextButton(
-              onPressed: enabled ? action : null,
-              child: Text(enabled ? 'Do' : 'Soon'),
-            ),
-    );
-  }
-
-  Future<void> showFamilyPreview() async {
+  Future<void> _sheet(String title, String description, {Widget? child}) async {
     await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircleAvatar(
-                radius: 32,
-                backgroundColor: Color(0xFFFFF0D5),
-                child: Icon(Icons.shield_rounded, color: Color(0xFFCA8B25), size: 36),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Family Hub',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Family membership and live member details are not connected to this profile yet.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () => Navigator.pop(sheetContext),
-                child: const Text('Close'),
-              ),
-            ],
-          ),
-        ),
-      ),
+      context: context, isScrollControlled: true, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(5)))),
+          const SizedBox(height: 18),
+          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
+          const SizedBox(height: 8),
+          Text(description, style: const TextStyle(color: muted, height: 1.4)),
+          if (child != null) ...[const SizedBox(height: 16), child],
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))),
+        ]),
+      )),
     );
   }
 
-  Future<void> showWallet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Coins & Diamonds Wallet',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(child: walletBalance(Icons.monetization_on, 'Coins', '$coins', const Color(0xFFFFA726))),
-                  const SizedBox(width: 10),
-                  Expanded(child: walletBalance(Icons.diamond, 'Diamonds', '$diamonds', const Color(0xFF28BFD0))),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (!coinPayment.isSupported)
-                const Text(
-                  'Coin recharge is available in the Android app, not in the web preview.',
-                  style: TextStyle(color: muted, fontSize: 11),
-                )
-              else ...[
-                const Text(
-                  'Choose an amount. Coins are added only after payment verification.',
-                  style: TextStyle(color: muted, fontSize: 11),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [10, 50, 100, 200, 500]
-                      .map(
-                        (amount) => OutlinedButton(
-                          onPressed: () async {
-                            Navigator.pop(sheetContext);
-                            try {
-                              await coinPayment.startRecharge(amount);
-                              final stats = await ProfileService().loadAccountStats();
-                              if (!mounted) return;
-                              setState(() => coins = stats['coins'] ?? coins);
-                              showNotice('Payment verified. Wallet updated.');
-                            } catch (error) {
-                              showNotice('Recharge not completed: $error');
-                            }
-                          },
-                          child: Text('₹$amount'),
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Razorpay keys must be configured in Supabase before checkout can succeed.',
-                  style: TextStyle(color: muted, fontSize: 10),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _levelSheet() => _sheet('User Level & EXP',
+      'Level ' + level.toString() + ' • ' + exp.toString() + ' / 2000 EXP to reach the next level.',
+      child: _progress(exp / 2000));
+  Future<void> _vipSheet() => _sheet('VIP Privileges', 'VIP status and paid privileges are account-dependent. Your current VIP membership is not connected to this profile yet.');
+  Future<void> _wealthSheet() => _sheet('Wealth Level', 'Your wealth level is calculated from verified gift transactions. Current wallet: ' + diamonds.toString() + ' diamonds.');
+  Future<void> _verifiedSheet() => _sheet('Verified Singer', 'Verification should be granted only after the account meets the platform’s published eligibility and identity checks. This profile does not claim external StarMaker verification.');
+  Future<void> _friendshipSheet() => _sheet('Friendship / CP', 'Bestie and Couple (CP) slots are not connected to a live friendship service yet.');
+  Future<void> _familySheet() => _sheet('Family Hub & EXP', 'Family membership, captain role, family rank and family EXP require a connected family backend. The card shown is a visual sample, not a real membership.');
+  Future<void> _applicationsSheet() => _sheet('Applications', 'Pending friend and family applications will appear here when request services are connected.');
+  Future<void> _addTag() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Add interest tag'),
+      content: TextField(controller: controller, maxLength: 24, decoration: const InputDecoration(hintText: 'e.g. Classical music')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('Add'))],
+    ));
+    if (value != null && value.isNotEmpty && mounted) setState(() => tags.add(value));
+    controller.dispose();
   }
 
-  Widget walletBalance(IconData icon, String title, String value, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .09),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 25),
+  final List<String> tags = ['Singing', 'Music', 'Sensitive, Romantic'];
+
+  Widget _progress(double value) => ClipRRect(
+    borderRadius: BorderRadius.circular(20),
+    child: LinearProgressIndicator(value: value.clamp(0.0, 1.0), minHeight: 9, color: coral, backgroundColor: const Color(0xFFFFE4EA)),
+  );
+
+  Widget _pill(String text, Color color, Color foreground, VoidCallback action) => InkWell(
+    onTap: action, borderRadius: BorderRadius.circular(14),
+    child: Container(margin: const EdgeInsets.only(right: 5), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+      child: Text(text, style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w900))),
+  );
+
+  Widget _avatar(double radius) => CircleAvatar(
+    radius: radius, backgroundColor: const Color(0xFF51435F),
+    backgroundImage: avatarUrl == null || avatarUrl!.isEmpty ? null : NetworkImage(avatarUrl!),
+    child: avatarUrl == null || avatarUrl!.isEmpty ? Icon(Icons.person, size: radius, color: Colors.white70) : null,
+  );
+
+  Widget _cover() => Container(
+    height: 390, width: double.infinity,
+    decoration: BoxDecoration(
+      image: coverUrl != null && coverUrl!.isNotEmpty
+        ? DecorationImage(image: NetworkImage(coverUrl!), fit: BoxFit.cover)
+        : null,
+      gradient: coverUrl == null || coverUrl!.isEmpty
+        ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF30283D), Color(0xFF11111C)])
+        : null,
+    ),
+    child: Stack(fit: StackFit.expand, children: [
+      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black26, Colors.black87]))),
+      SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+        child: Row(children: [
+          IconButton(onPressed: () { if (Navigator.canPop(context)) Navigator.pop(context); }, icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20)),
+          const Spacer(),
+          _topIcon(Icons.person_add_alt_1_outlined, () => _sheet('Add Friend', 'Search and send friend requests after the friend service is connected.')),
           const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(color: muted, fontSize: 11)),
-                Text(
-                  value,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+          InkWell(onTap: () => _sheet('Facebook', 'Facebook account linking is not configured.'), child: const CircleAvatar(radius: 14, backgroundColor: Colors.white, child: Icon(Icons.facebook, color: Color(0xFF1877F2), size: 20))),
+          const SizedBox(width: 12),
+          _topIcon(Icons.ios_share, () async { await Clipboard.setData(ClipboardData(text: 'SargamStar: ' + name + ' • ID: ' + sid)); _notice('Profile link details copied.'); }),
+          const SizedBox(width: 12),
+          _topIcon(Icons.settings_outlined, () => _sheet('Settings', 'Account settings are managed by your SargamStar account.')),
+        ]),
+      )),
+      Positioned(left: 20, right: 16, top: 88, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
+          Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(35)),
+          Positioned(bottom: -7, child: Transform.rotate(angle: .785, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF25C8E8), border: Border.all(color: gold, width: 1.5), borderRadius: BorderRadius.circular(2)))))
+        ]),
+        const SizedBox(height: 13),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
+          const SizedBox(width: 7),
+          InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(6), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.edit_note, color: Colors.white, size: 18))),
+        ]),
+        const SizedBox(height: 4),
+        InkWell(onTap: _copySid, child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('ID: ' + sid, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(width: 5), const Icon(Icons.copy, color: Colors.white70, size: 13),
+        ])),
+        const SizedBox(height: 9),
+        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          _pill('🎙 ' + level.toString(), const Color(0xFFFF5722), Colors.white, _levelSheet),
+          _pill('👍 VIP 4', const Color(0xFF3E2723), gold, _vipSheet),
+          _pill('💎 17', const Color(0xFF00BCD4), Colors.white, _wealthSheet),
+          _pill('🔥 FB ✨', const Color(0xFF673AB7), Colors.white, () => _sheet('Event tag', 'Event and clan labels are decorative until connected to events.')),
+        ])),
+        const SizedBox(height: 8),
+        InkWell(onTap: _verifiedSheet, borderRadius: BorderRadius.circular(20), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFFF6B4A), borderRadius: BorderRadius.circular(20)), child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.verified_user, color: Colors.white, size: 15), SizedBox(width: 6),
+          Flexible(child: Text('Verified Singer ; Party Guru of Room 1264095', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+        ]))),
+        const SizedBox(height: 8),
+        Wrap(spacing: 5, runSpacing: 5, children: [
+          ...tags.map((t) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(16)), child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 10)))),
+          InkWell(onTap: _addTag, child: Container(width: 25, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle), child: const Icon(Icons.add, color: Colors.white, size: 16))),
+        ]),
+        const SizedBox(height: 8),
+        InkWell(onTap: _friendshipSheet, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFB7C9), child: Icon(Icons.person, size: 10, color: Colors.white)),
+          Transform.translate(offset: const Offset(-4, 0), child: const CircleAvatar(radius: 8, backgroundColor: Color(0xFF8ABCEB), child: Icon(Icons.person, size: 10, color: Colors.white))),
+          const Text('Friendship', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+        ]))),
+      ])),
+    ]),
+  );
+
+  Widget _topIcon(IconData icon, VoidCallback action) => IconButton(onPressed: action, icon: Icon(icon, color: Colors.white, size: 21), padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28, minHeight: 34));
+
+  Widget _stat(String value, String label, {bool rank = false, required VoidCallback onTap}) => Expanded(child: InkWell(onTap: onTap, child: Column(children: [
+    Stack(clipBehavior: Clip.none, children: [
+      Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
+      if (rank) Positioned(right: -18, top: -5, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), decoration: BoxDecoration(color: const Color(0xFFFF4081), borderRadius: BorderRadius.circular(7)), child: const Text('+5', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)))),
+    ]),
+    const SizedBox(height: 4), Text(label, style: const TextStyle(color: muted, fontSize: 11)),
+  ])));
+
+  Widget _familyCard() => InkWell(onTap: _familySheet, child: Container(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: const Color(0xFFFFF0F3), borderRadius: BorderRadius.circular(14)),
+    child: Row(children: [
+      Stack(clipBehavior: Clip.none, children: [
+        Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFFFFC9D7), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.groups_rounded, color: Color(0xFFDF5278), size: 29)),
+        Positioned(right: -4, top: -5, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2), decoration: BoxDecoration(color: coral, borderRadius: BorderRadius.circular(8)), child: const Text('3', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)))),
+      ]),
+      const SizedBox(width: 11),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text("🔥 FireBee's 🐝", style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
+        SizedBox(height: 6),
+        Row(children: [
+          _tinyTag('Captain', Color(0xFFFFD6E0), Color(0xFFD94B73)),
+          SizedBox(width: 5), _tinyTag('Boss', Color(0xFFD6ECFF), Color(0xFF3987C8)),
+        ]),
+      ])),
+      const Icon(Icons.chevron_right, color: Color(0xFFAAA6AD), size: 25),
+    ]),
+  ));
+
+  Widget _gridItem(String label, IconData icon, VoidCallback action) => InkWell(
+    onTap: action, borderRadius: BorderRadius.circular(12),
+    child: SizedBox(height: 78, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, color: coral, size: 26),
+      const SizedBox(height: 7),
+      Text(label, maxLines: 1, style: const TextStyle(color: Color(0xFF77747C), fontSize: 10, letterSpacing: .3, fontWeight: FontWeight.w700)),
+    ])),
+  );
+
+  Widget _shortcutGrid() => Padding(padding: const EdgeInsets.symmetric(horizontal: 13), child: Column(children: [
+    GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 4, mainAxisSpacing: 2, childAspectRatio: 1.12, children: [
+      _gridItem('DRAFTS', Icons.mic_none_outlined, () => _sheet('Drafts', 'Local unfinished recordings saved on this device will appear here.')),
+      _gridItem('MY SONGS', Icons.audio_file_outlined, () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\n'))),
+      _gridItem('RINGTONES', Icons.notifications_active_outlined, () => _sheet('Ringtones', 'Ringtone trimming and setting as a phone ringtone require audio editing and device permissions; this feature is not enabled yet.')),
+      _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask),
+      _gridItem('GAME', Icons.sports_esports_outlined, () => _sheet('Mini-Games', 'Mini-games are not connected yet.')),
+      _gridItem('BADGE', Icons.military_tech_outlined, () => _sheet('Achievement Badges', 'Badges will be awarded from verified SargamStar achievements. No unearned badges are shown.')),
+      _gridItem('RECHARGE', Icons.monetization_on_outlined, () => _sheet('Coins & Diamonds Wallet', 'Coins: ' + coins.toString() + '\nDiamonds: ' + diamonds.toString() + '\nRecharge payment is not started from this preview.')),
+      _gridItem('FRIENDSHIP', Icons.diversity_1_outlined, _friendshipSheet),
+    ]),
+    const SizedBox(height: 4),
+    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Text('•', style: TextStyle(color: coral, fontSize: 20)),
+      Text('  •  •', style: TextStyle(color: Colors.grey.shade300, fontSize: 20)),
+    ]),
+  ]));
+
+  Future<void> _dailyTask() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => StatefulBuilder(builder: (c, refresh) => SafeArea(child: Padding(
+        padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Daily Check-in & EXP', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8), Text(exp.toString() + ' / 2000 EXP'),
+          const SizedBox(height: 8), _progress(exp / 2000),
+          const SizedBox(height: 16),
+          ListTile(leading: const Icon(Icons.calendar_today, color: coral), title: const Text('Daily Check-in'), trailing: checkedIn ? const Icon(Icons.check_circle, color: Colors.green) : FilledButton(onPressed: () async {
+            try {
+              final result = await ProfileService().completeDailyTask('checkin');
+              if (!mounted) return;
+              setState(() { exp = result['exp'] ?? exp; level = result['level'] ?? level; checkedIn = true; });
+              refresh(() {});
+              _notice('Daily check-in completed');
+            } catch (e) { _notice('Check-in failed: ' + e.toString()); }
+          }, child: const Text('Check in'))),
+          const Text('Target: 1650 / 2000 EXP is the sample shown in the requested design; your actual progress is displayed above.', style: TextStyle(color: muted, fontSize: 11)),
+        ]),
+      ))));
   }
 
-  Future<void> refreshDrafts() async {
-    final prefs = await SharedPreferences.getInstance();
-    List<Map<String, dynamic>> remote = cloudRecordings;
-    try {
-      remote = await RecordingCloudService().loadMyRecordings();
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() {
-      drafts = prefs.getStringList('sargam_star_recording_drafts') ?? <String>[];
-      cloudRecordings = remote;
-    });
-  }
+  Widget _tabs() => Container(color: Colors.white, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: List.generate(6, (i) {
+    const labels = ['Homepage', 'Moment', 'Playlist', 'Cover', 'Duet', 'Short'];
+    final active = tab == i;
+    return InkWell(onTap: () => setState(() => tab = i), child: Container(padding: const EdgeInsets.fromLTRB(17, 13, 17, 11), decoration: BoxDecoration(border: Border(bottom: BorderSide(color: active ? coral : Colors.transparent, width: 2))), child: Text(labels[i], style: TextStyle(color: active ? ink : muted, fontSize: 12, fontWeight: active ? FontWeight.w900 : FontWeight.w600))));
+  }))));
 
-  List<_Draft> get parsedDrafts => drafts
-      .map((entry) {
-        final parts = entry.split('|');
-        if (parts.length < 5) return null;
-        return _Draft(
-          parts[0],
-          parts[1],
-          parts[2],
-          parts[3],
-          parts.sublist(4).join('|'),
-        );
-      })
-      .whereType<_Draft>()
-      .toList();
-
-  Future<void> playCloudRecording(Map<String, dynamic> row) async {
-    final key = 'cloud:${row['id']}';
-    try {
-      if (playingPath == key) {
-        await draftPlayer.pause();
-        if (mounted) setState(() => playingPath = null);
-      } else {
-        final url = await RecordingCloudService().createPlaybackUrl(
-          row['audio_path'] as String,
-        );
-        await draftPlayer.setUrl(url);
-        if (mounted) setState(() => playingPath = key);
-        await draftPlayer.play();
-      }
-    } catch (error) {
-      showNotice('Playback failed: $error');
+  Widget _tabContent() {
+    if (busy) return const Padding(padding: EdgeInsets.all(35), child: Center(child: CircularProgressIndicator()));
+    if (tab == 0 || tab == 3 || tab == 4) {
+      if (songs.isEmpty) return _empty('No covers yet', 'Your uploaded or published performances will appear here.');
+      return Column(children: songs.map((s) => ListTile(leading: const CircleAvatar(backgroundColor: Color(0xFFFFE5EB), child: Icon(Icons.music_note, color: coral)), title: Text((s['title'] ?? 'My song').toString()), subtitle: const Text('Private recording'), trailing: const Icon(Icons.lock_outline, color: muted))).toList());
     }
+    if (tab == 2) return _empty('No playlists yet', 'Create a playlist after adding songs.');
+    if (tab == 1 || tab == 5) return _empty('Nothing here yet', 'Your moments and short videos will appear here.');
+    return _empty('No content', 'Start by recording a song.');
   }
 
-  Future<void> playDraft(_Draft draft) async {
-    if (!await recordingExists(draft.path)) {
-      showNotice('Recording file is missing on this device.');
-      await refreshDrafts();
-      return;
-    }
-    try {
-      if (playingPath == draft.path) {
-        await draftPlayer.pause();
-        if (mounted) setState(() => playingPath = null);
-      } else {
-        await playRecordingFile(draftPlayer, draft.path);
-        if (mounted) setState(() => playingPath = draft.path);
-        await draftPlayer.play();
-      }
-    } catch (error) {
-      showNotice('Could not play recording: $error');
-    }
-  }
-
-  Future<void> deleteDraft(_Draft draft) async {
-    final prefs = await SharedPreferences.getInstance();
-    final updated = List<String>.from(drafts)
-      ..removeWhere((entry) => entry.contains('|${draft.path}|'));
-    await prefs.setStringList('sargam_star_recording_drafts', updated);
-    try {
-      await deleteRecordingFile(draft.path);
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() {
-      drafts = updated;
-      if (playingPath == draft.path) playingPath = null;
-    });
-    showNotice('Draft deleted from this device.');
-  }
+  Widget _empty(String title, String subtitle) => Container(width: double.infinity, color: Colors.white, padding: const EdgeInsets.fromLTRB(20, 28, 20, 40), child: Column(children: [
+    const Icon(Icons.music_note, size: 42, color: Color(0xFFD4D1D8)),
+    const SizedBox(height: 9), Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 5), Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 11)),
+  ]));
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return const Center(child: CircularProgressIndicator(color: pink));
-    }
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: loadProfile,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(child: profileHeader()),
-            SliverToBoxAdapter(child: familyBanner()),
-            SliverToBoxAdapter(child: shortcutGrid()),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _ProfileTabHeaderDelegate(
-                child: profileTabs(),
-              ),
-            ),
-            SliverToBoxAdapter(child: selectedContent()),
-            const SliverToBoxAdapter(child: SizedBox(height: 30)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget profileHeader() {
-    // Classic StarMaker v7-style profile header.
-    return Container(
-      color: Colors.white,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 174,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: coverUrl != null && coverUrl!.isNotEmpty
-                      ? Image.network(coverUrl!, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _defaultCover())
-                      : _defaultCover(),
-                ),
-                Positioned(
-                  top: 5,
-                  right: 5,
-                  child: Row(children: [
-                    _coverAction(Icons.qr_code_rounded, 'Share / QR', shareProfile),
-                    _coverAction(Icons.edit_outlined, 'Edit profile', editProfile),
-                    _coverAction(Icons.settings_outlined, 'Settings', showSettings),
-                  ]),
-                ),
-                Positioned(
-                  left: 16,
-                  bottom: -38,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                        child: CircleAvatar(
-                          radius: 43,
-                          backgroundColor: const Color(0xFFF2F2F5),
-                          backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty ? NetworkImage(avatarUrl!) : null,
-                          child: avatarUrl == null || avatarUrl!.isEmpty
-                              ? const Icon(Icons.person, size: 48, color: Color(0xFFB8B8C2))
-                              : null,
-                        ),
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 1,
-                        child: InkWell(
-                          onTap: () => showNotice('Profile photo upload is not connected yet.'),
-                          child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: const BoxDecoration(
-                              color: pink,
-                              shape: BoxShape.circle,
-                              border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
-                            ),
-                            child: const Icon(Icons.camera_alt, size: 12, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 43, 15, 0),
-            child: Row(
-              children: [
-                const SizedBox(width: 112),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Color(0xFF292933), fontSize: 17, fontWeight: FontWeight.w800)),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: const Color(0xFFF2F1F6), borderRadius: BorderRadius.circular(8)),
-                            child: Text(
-                              '${gender == 'Male' ? '♂' : gender == 'Female' ? '♀' : '•'} ${age ?? '—'}',
-                              style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(children: [
-                        Expanded(child: Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: muted, fontSize: 10))),
-                        InkWell(onTap: copySid, child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                          child: Icon(Icons.copy, size: 13, color: pink))),
-                      ]),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [
-                    _profileBadge(Icons.verified, 'Verified Singer', const Color(0xFF2778D8), () => showBadgeSheet('verified')),
-                    _profileBadge(Icons.workspace_premium, 'VIP 0', const Color(0xFFB98225), () => showBadgeSheet('vip')),
-                    _profileBadge(Icons.music_note, 'Lv.$level', const Color(0xFF19AFC3), showLevelDetails),
-                    _profileBadge(Icons.diamond, 'Wealth ' + (coinsSpentOnGifts * 10).toString(), const Color(0xFFE27B32), () => showBadgeSheet('wealth')),
-                  ]),
-                ),
-                const SizedBox(height: 10),
-                Text(bio.isEmpty ? 'Add a short bio about yourself.' : bio,
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 12, height: 1.35)),
-                const SizedBox(height: 14),
-                Row(children: [
-                  _stat('Following', followingCount.toString(), () => showStatSheet('following')),
-                  _statDivider(),
-                  _stat('Followers', followerCount.toString(), () => showStatSheet('followers')),
-                  _statDivider(),
-                  _stat('Friends', friendCount.toString(), () => showStatSheet('friends')),
-                  _statDivider(),
-                  _stat('Gifts', giftValueReceived.toString(), () => showStatSheet('gifts')),
-                ]),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _defaultCover() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFE7DDEB), Color(0xFFF6E8EA), Color(0xFFE9EAF3)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: const Center(child: Icon(Icons.music_note_rounded, size: 64, color: Color(0x55A18AA8))),
-    );
-  }
-
-  Widget _coverAction(IconData icon, String tooltip, VoidCallback action) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: action,
-      icon: Icon(icon, color: Colors.white, size: 21),
-    );
-  }
-
-  Widget _profileBadge(IconData icon, String label, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-      margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: .38)),
-      ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 13),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900),
-          ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> showBadgeSheet(String badge) async {
-    String title;
-    String body;
-    if (badge == 'verified') {
-      title = 'Verified Singer';
-      body = 'Unlock rule: Singer Level 15 or above and at least 3 published SSS-grade covers. Current level: $level. Published SSS-grade cover count cannot be verified because the current recordings table does not store a grade or public-cover status.';
-    } else if (badge == 'vip') {
-      title = 'VIP Privileges';
-      body = 'VIP subscription tiers, expiry, coin purchase and voice-effect entitlements are not yet backed by subscription records or a secure purchase RPC. No VIP tier is being shown as active.';
-    } else {
-      title = 'Wealth Progress';
-      body = 'Wealth EXP from gift spending: ${coinsSpentOnGifts * 10}. Rule: 1 Coin spent on a gift = 10 Wealth EXP. Only completed gift transactions are counted. A next-level target is not configured in the current app rules.';
-    }
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
-            const SizedBox(height: 12),
-            Text(body, style: const TextStyle(fontSize: 13, color: muted, height: 1.5)),
-            const SizedBox(height: 18),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))),
+    return Scaffold(backgroundColor: const Color(0xFFF7F7F9), body: Stack(children: [
+      CustomScrollView( slivers: [
+        SliverToBoxAdapter(child: _cover()),
+        SliverToBoxAdapter(child: Container(
+          margin: const EdgeInsets.only(top: -35),
+          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(12, 20, 12, 14), child: Row(children: [
+              _stat(_format(followers), 'Followers', onTap: () => _sheet('Followers', followers.toString() + ' followers')),
+              _stat(_format(following), 'Following', onTap: () => _sheet('Following', following.toString() + ' following')),
+              _stat('—', 'Rank', rank: true, onTap: () => _sheet('Rank', 'Ranking data is not available yet.')),
+              _stat(_format(gifts), 'Gifts', onTap: () => _sheet('Gifts', gifts.toString() + ' gift value received')),
+            ])),
+            InkWell(onTap: _applicationsSheet, child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFD6E0), child: Icon(Icons.person, size: 10, color: coral)),
+              const SizedBox(width: 6), const Text('1 application', style: TextStyle(color: muted, fontSize: 10)),
+            ]))),
+            _familyCard(),
+            _shortcutGrid(),
+            const SizedBox(height: 4),
           ]),
-        ),
-      ),
-    );
+        )),
+        SliverPersistentHeader(pinned: true, delegate: _TabDelegate(_tabs())),
+        SliverToBoxAdapter(child: _tabContent()),
+      ]),
+      Positioned(right: 17, bottom: 22, child: FloatingActionButton(
+        heroTag: 'profileCreatePost', backgroundColor: coral, elevation: 5, onPressed: () => _sheet('Create', 'Choose a post, moment or cover type after publishing tools are connected.'),
+        child: const Icon(Icons.add, color: Colors.white, size: 29),
+      )),
+    ]));
   }
 
-  Widget _stat(String label, String value, VoidCallback onTap) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Column(
-            children: [
-              Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(label, style: const TextStyle(color: muted, fontSize: 10)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> showStatSheet(String type) async {
-    final client = Supabase.instance.client;
-    final uid = client.auth.currentUser?.id;
-    if (uid == null) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => FutureBuilder<List<Map<String, dynamic>>>(
-        future: () async {
-          if (type == 'gifts') {
-            final rows = await client.from('gift_transactions')
-                .select('sender_id,coin_cost,gift_code,created_at')
-                .eq('recipient_id', uid).order('created_at', ascending: false).limit(100);
-            return List<Map<String, dynamic>>.from(rows);
-          }
-          final followers = await client.from('singer_follows')
-              .select('follower_id').eq('following_id', uid);
-          final following = await client.from('singer_follows')
-              .select('following_id').eq('follower_id', uid);
-          final followerIds = followers.map((r) => r['follower_id'] as String).toSet();
-          final followingIds = following.map((r) => r['following_id'] as String).toSet();
-          final ids = type == 'followers'
-              ? followerIds.toList()
-              : type == 'following'
-                  ? followingIds.toList()
-                  : followerIds.intersection(followingIds).toList();
-          if (ids.isEmpty) return <Map<String, dynamic>>[];
-          final profiles = await client.from('profiles')
-              .select('id,display_name,avatar_url').inFilter('id', ids);
-          return List<Map<String, dynamic>>.from(profiles);
-        }(),
-        builder: (context, snapshot) {
-          final title = type == 'gifts' ? 'Gifts received' : type[0].toUpperCase() + type.substring(1);
-          return SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * .62,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                  ),
-                  if (snapshot.connectionState == ConnectionState.waiting)
-                    const Expanded(child: Center(child: CircularProgressIndicator()))
-                  else if (snapshot.hasError)
-                    Expanded(child: Center(child: Text('Could not load $title: ${snapshot.error}')))
-                  else if ((snapshot.data ?? []).isEmpty)
-                    const Expanded(child: Center(child: Text('Nothing to show yet.')))
-                  else
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: snapshot.data!.length,
-                        itemBuilder: (context, index) {
-                          final row = snapshot.data![index];
-                          if (type == 'gifts') {
-                            return ListTile(
-                              leading: const CircleAvatar(child: Icon(Icons.card_giftcard)),
-                              title: Text(row['gift_code'] as String? ?? 'Gift'),
-                              subtitle: Text('From ${row['sender_id']}'),
-                              trailing: Text('${row['coin_cost']} Coins'),
-                            );
-                          }
-                          return ListTile(
-                            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                            title: Text(row['display_name'] as String? ?? 'Singer'),
-                            subtitle: Text('SargamStar member'),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _statDivider() =>
-      Container(height: 28, width: 1, color: const Color(0xFFECECF2));
-
-  Widget familyBanner() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
-      child: InkWell(
-        onTap: showFamilyPreview,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFF4DD), Color(0xFFFFE9C6)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF1D9A9)),
-          ),
-          child: Row(
-            children: [
-              const CircleAvatar(
-                radius: 23,
-                backgroundColor: Color(0xFFFFDFA2),
-                child: Icon(Icons.shield_rounded, color: Color(0xFFB47A1F), size: 27),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '★ ROYAL SINGERS ★',
-                      style: TextStyle(
-                        color: Color(0xFF8B5B18),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        for (var i = 0; i < 3; i++)
-                          Align(
-                            widthFactor: .78,
-                            child: CircleAvatar(
-                              radius: 10,
-                              backgroundColor: [pink, purple, Colors.teal][i],
-                              child: const Icon(Icons.person, size: 11, color: Colors.white),
-                            ),
-                          ),
-                        const SizedBox(width: 7),
-                        const Text(
-                          'Family preview',
-                          style: TextStyle(color: Color(0xFF9B7A4A), fontSize: 9),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFB98225),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Lv.15',
-                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
-                ),
-              ),
-              const SizedBox(width: 5),
-              const Icon(Icons.chevron_right, color: Color(0xFF9B7A4A)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget levelCard() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 0, 15, 14),
-      child: InkWell(
-        onTap: showLevelDetails,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFECECF2)),
-            boxShadow: const [
-              BoxShadow(color: Color(0x08000000), blurRadius: 10, offset: Offset(0, 3)),
-            ],
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  _levelPill('Lv.$level'),
-                  const SizedBox(width: 9),
-                  const Expanded(
-                    child: Text(
-                      'My Level & EXP',
-                      style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                  Text(
-                    'Lv.${level + 1}',
-                    style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w800),
-                  ),
-                  const Icon(Icons.chevron_right, color: muted),
-                ],
-              ),
-              const SizedBox(height: 12),
-              progressBar(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _levelPill(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: purple.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(color: purple, fontSize: 11, fontWeight: FontWeight.w900),
-      ),
-    );
-  }
-
-  Widget shortcutGrid() {
-    final items = <_Shortcut>[
-      _Shortcut('Drafts', Icons.mic_none_rounded, const Color(0xFFFF668A), () { setState(() => selectedTab = 3); refreshDrafts(); }, count: drafts.length),
-      _Shortcut('My Songs', Icons.library_music_rounded, const Color(0xFF8D6BDB), () { setState(() => selectedTab = 0); refreshDrafts(); }, count: cloudRecordings.length),
-      _Shortcut('Ringtones', Icons.notifications_active_outlined, const Color(0xFFE5A12D), () => showNotice('Ringtones are not connected yet.')),
-      _Shortcut('Daily Task', Icons.event_available_rounded, const Color(0xFF35A9C2), showLevelDetails),
-      _Shortcut('Game', Icons.sports_esports_rounded, const Color(0xFF5D9DE5), () => showNotice('Games are not available yet.')),
-      _Shortcut('Badge', Icons.workspace_premium_rounded, const Color(0xFFE5A12D), () => showNotice('Badge collection is not connected yet.')),
-      _Shortcut('Recharge', Icons.currency_exchange_rounded, const Color(0xFFFF9B43), showWallet),
-      _Shortcut('Friendship', Icons.people_alt_rounded, const Color(0xFF4BB99A), () => showNotice('Friendship features are not connected yet.')),
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 7),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: const Color(0xFFECECF2)),
-        ),
-        child: GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 4,
-            childAspectRatio: .92,
-          ),
-          itemBuilder: (context, index) {
-            final item = items[index];
-            return InkWell(
-              onTap: item.action,
-              borderRadius: BorderRadius.circular(12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: item.color.withValues(alpha: .13),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(item.icon, color: item.color, size: 24),
-                      ),
-                      if (item.count != null && item.count! > 0)
-                        Positioned(
-                          right: -5,
-                          top: -4,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                            decoration: const BoxDecoration(color: pink, shape: BoxShape.circle),
-                            child: Text(
-                              item.count.toString(),
-                              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget profileTabs() {
-    const labels = ['Homepage', 'Moment', 'Playlist', 'Cover', 'Duet', 'Short'];
-    return Container(
-      color: const Color(0xFFF7F7FA),
-      child: Row(
-        children: List.generate(labels.length, (index) {
-          final selected = selectedTab == index;
-          return Expanded(
-            child: InkWell(
-              onTap: () => setState(() => selectedTab = index),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: selected ? pink : Colors.transparent,
-                      width: 2,
-                    ),
-                  ),
-                ),
-                child: Text(
-                  labels[index],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: selected ? pink : muted,
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget selectedContent() {
-    if (selectedTab == 0 || selectedTab == 3 || selectedTab == 4) return coversContent();
-    if (selectedTab == 1 || selectedTab == 5) return momentsContent();
-    if (selectedTab == 2) return albumsContent();
-    return draftsContent();
-  }
-
-  Widget coversContent() {
-    if (cloudRecordings.isEmpty) {
-      return _emptyContent(
-        Icons.mic_none_rounded,
-        'No covers published yet',
-        'Your published solo and duet performances will appear here.',
-      );
-    }
-    return Container(
-      color: Colors.white,
-      child: Column(
-        children: cloudRecordings.map((row) {
-          final id = row['id'] as String? ?? '';
-          final key = 'cloud:$id';
-          final title = row['title'] as String? ?? 'My recording';
-          final seconds = (row['duration_seconds'] as num?)?.toInt() ?? 0;
-          return ListTile(
-            leading: Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFFFF789D), Color(0xFF8D70D9)]),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 28),
-            ),
-            title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-            subtitle: Text(
-              '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} • Private recording',
-              style: const TextStyle(fontSize: 10, color: muted),
-            ),
-            trailing: IconButton(
-              onPressed: () => playCloudRecording(row),
-              icon: Icon(
-                playingPath == key ? Icons.pause_circle_filled : Icons.play_circle_fill,
-                color: pink,
-                size: 29,
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget momentsContent() => _emptyContent(
-        Icons.auto_awesome_outlined,
-        'No moments yet',
-        'Your photo and status posts will appear here when Moments is connected.',
-      );
-
-  Widget albumsContent() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.all(12),
-      child: GridView.count(
-        crossAxisCount: 3,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 5,
-        mainAxisSpacing: 5,
-        children: [
-          InkWell(
-            onTap: () => showNotice('Photo gallery upload is not connected yet.'),
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7F5FA),
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: const Color(0xFFE8E5ED)),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.add, size: 32, color: muted),
-                  SizedBox(height: 4),
-                  Text('Add photo', style: TextStyle(color: muted, fontSize: 10)),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget draftsContent() {
-    final localDrafts = parsedDrafts;
-    if (localDrafts.isEmpty && cloudRecordings.isEmpty) {
-      return _emptyContent(
-        Icons.drafts_outlined,
-        'No songs saved yet',
-        'Your saved recordings and private cloud songs will appear here.',
-        action: OutlinedButton.icon(
-          onPressed: refreshDrafts,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Refresh'),
-        ),
-      );
-    }
-
-    return Container(
-      color: Colors.white,
-      child: Column(
-        children: [
-          if (cloudRecordings.isNotEmpty)
-            ...cloudRecordings.map((row) {
-              final id = row['id'] as String? ?? '';
-              final key = 'cloud:$id';
-              return ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFFECE6FA),
-                  child: Icon(Icons.cloud_done, color: purple),
-                ),
-                title: Text(
-                  row['title'] as String? ?? 'My recording',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: const Text('Private cloud recording'),
-                trailing: IconButton(
-                  onPressed: () => playCloudRecording(row),
-                  icon: Icon(
-                    playingPath == key ? Icons.pause_circle : Icons.play_circle,
-                    color: pink,
-                  ),
-                ),
-              );
-            }),
-          ...localDrafts.map(
-            (draft) => ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: Color(0xFFFFEDF2),
-                child: Icon(Icons.music_note, color: pink),
-              ),
-              title: Text(draft.song, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${draft.artist} • ${draft.duration}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    onPressed: () => playDraft(draft),
-                    icon: Icon(
-                      playingPath == draft.path ? Icons.pause_circle : Icons.play_circle,
-                      color: pink,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => deleteDraft(draft),
-                    icon: const Icon(Icons.delete_outline, color: muted),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _emptyContent(
-    IconData icon,
-    String title,
-    String subtitle, {
-    Widget? action,
-  }) {
-    return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(22, 34, 22, 40),
-      child: Column(
-        children: [
-          Icon(icon, size: 46, color: const Color(0xFFD0CFD9)),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: muted, fontSize: 11),
-          ),
-          if (action != null) ...[
-            const SizedBox(height: 12),
-            action,
-          ],
-        ],
-      ),
-    );
+  String _format(int n) {
+    if (n >= 1000000) return (n / 1000000).toStringAsFixed(1) + 'M';
+    if (n >= 1000) return (n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1) + 'K';
+    return n.toString();
   }
 }
 
-class _ProfileTabHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _ProfileTabHeaderDelegate({required this.child});
+class _tinyTag extends StatelessWidget {
+  const _tinyTag(this.text, this.bg, this.fg);
+  final String text;
+  final Color bg, fg;
+  @override
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)), child: Text(text, style: TextStyle(color: fg, fontSize: 9, fontWeight: FontWeight.w800)));
+}
 
+class _TabDelegate extends SliverPersistentHeaderDelegate {
+  _TabDelegate(this.child);
   final Widget child;
-
   @override
-  double get minExtent => 45;
-
+  double get minExtent => 43;
   @override
-  double get maxExtent => 45;
-
+  double get maxExtent => 43;
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return child;
-  }
-
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => child;
   @override
-  bool shouldRebuild(covariant _ProfileTabHeaderDelegate oldDelegate) {
-    return oldDelegate.child != child;
-  }
-}
-
-class _Shortcut {
-  const _Shortcut(
-    this.label,
-    this.icon,
-    this.color,
-    this.action, {
-    this.count,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback action;
-  final int? count;
-}
-
-class _Draft {
-  const _Draft(this.date, this.path, this.song, this.artist, this.duration);
-
-  final String date;
-  final String path;
-  final String song;
-  final String artist;
-  final String duration;
+  bool shouldRebuild(covariant _TabDelegate oldDelegate) => oldDelegate.child != child;
 }
