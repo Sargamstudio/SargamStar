@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'recording_screen.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -346,19 +347,19 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
                   icon: Icons.mic_rounded,
                   title: 'Solo',
                   subtitle: 'Sing this song by yourself',
-                  onTap: () => _showComingSoon(sheetContext, 'Solo'),
+                  onTap: () => _openRecording(sheetContext, song, isDuet: false),
                 ),
                 _SingOptionTile(
                   icon: Icons.queue_music_rounded,
                   title: 'Start Duet',
                   subtitle: 'Record your part and invite others',
-                  onTap: () => _showComingSoon(sheetContext, 'Start Duet'),
+                  onTap: () => _openRecording(sheetContext, song, isDuet: true),
                 ),
                 _SingOptionTile(
                   icon: Icons.people_alt_rounded,
                   title: 'Join Duet',
                   subtitle: 'Find someone to sing with',
-                  onTap: () => _showComingSoon(sheetContext, 'Join Duet'),
+                  onTap: () => _openRecording(sheetContext, song, isDuet: true),
                 ),
               ],
             ),
@@ -374,6 +375,20 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
       SnackBar(
         content: Text('$feature recording will be added in a later part.'),
         behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _openRecording(BuildContext sheetContext, _Song song,
+      {required bool isDuet}) {
+    Navigator.pop(sheetContext);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => KaraokeRecordingScreen(
+          songName: song.title,
+          artistName: song.artist,
+          isDuet: isDuet,
+        ),
       ),
     );
   }
