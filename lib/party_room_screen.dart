@@ -988,8 +988,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       Expanded(child: Container(height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(24)), child: TextField(controller: _chatController, style: const TextStyle(color: Colors.white, fontSize: 11), textInputAction: TextInputAction.send, onSubmitted: (_) => _sendChat(), decoration: const InputDecoration(hintText: 'Say something...', hintStyle: TextStyle(color: Colors.white38, fontSize: 10), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11), border: InputBorder.none)))),
       if (_canPickSongs) ...[
         const SizedBox(width: 5),
-        _dockButton(_micOn ? Icons.mic : Icons.mic_off, _togglePartyMic, active: _micOn, size: 36),
-        const SizedBox(width: 4),
         _dockButton(Icons.queue_music_rounded, _showQueue, badge: _songQueue.length, size: 36),
       ],
       const SizedBox(width: 4),
