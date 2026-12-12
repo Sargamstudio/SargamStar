@@ -35,7 +35,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   Timer? _timer;
   double _music = .55, _score = 0;
   int _seconds = 0;
-  String? _recordingPath;
   String? _recordingError;
   bool _paused = false, _hook = true, _finished = false, _recording = false;
 
@@ -73,7 +72,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     try {
       final path = await _audio.start();
       if (!mounted) return;
-      setState(() { _recordingPath = path; _recording = true; _recordingError = null; });
+      setState(() { _recording = true; _recordingError = null; });
       _startTimer();
     } catch (error) {
       if (!mounted) return;
@@ -135,7 +134,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     try { if (_recording) await _audio.stop(); } catch (_) {}
     try { await _musicPlayer.seek(Duration.zero); await _musicPlayer.play(); } catch (_) {}
     if (!mounted) return;
-    setState(() { _seconds = 0; _score = 0; _paused = false; _finished = false; _recording = false; _recordingPath = null; });
+    setState(() { _seconds = 0; _score = 0; _paused = false; _finished = false; _recording = false; });
     if (_lyricsScroll.hasClients) _lyricsScroll.jumpTo(0);
     await _beginRecording();
   }
@@ -155,10 +154,11 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       return;
     }
     if (!await File(path).exists()) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The recording file could not be found. Please record again.')));
       return;
     }
-    setState(() { _finished = true; _paused = true; _recording = false; _recordingPath = path; });
+    setState(() { _finished = true; _paused = true; _recording = false; });
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => VoiceEditorScreen(
