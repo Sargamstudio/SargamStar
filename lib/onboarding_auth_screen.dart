@@ -177,7 +177,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       var sid = user.userMetadata?['sid']?.toString();
       final existing = await client.from('profiles').select('sid,display_name')
           .eq('id', user.id).maybeSingle();
-      sid = (sid == null || sid.length != 16) ? existing?['sid']?.toString() : sid;
+      sid = (sid == null || sid.length != 16) ? (existing == null ? null : existing['sid']?.toString()) : sid;
       sid ??= generate16DigitSid();
       final displayName = (user.userMetadata?['display_name'] ??
           user.userMetadata?['full_name'] ?? existing?['display_name'] ??
@@ -324,7 +324,7 @@ class _StarMakerAuthScreenState extends State<StarMakerAuthScreen> {
         ]),
         TextButton(onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => const LanguageSelectScreen())),
           child: const Text('CHANGE LANGUAGE', style: TextStyle(color: Colors.white70)))
-      ]))))));
+      ])))))));
 }
 
 
@@ -505,7 +505,6 @@ class _EmailSheetState extends State<_EmailSheet> {
     try {
       final auth = Supabase.instance.client.auth;
       if (signup && auth.currentUser != null && auth.currentUser!.isAnonymous) {
-        final current = auth.currentUser!;
         await auth.updateUser(UserAttributes(email: email.text.trim(), password: password.text,
           data: {'display_name': name.text.trim(), 'sid': UserSession.instance.userSid, 'level': UserSession.instance.userLevel}));
         await UserSession.instance.save(name: name.text.trim(), method: 'Phone',
@@ -549,7 +548,7 @@ class _EmailSheetState extends State<_EmailSheet> {
       const Text('SargamStar Account', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
       Row(children: [
         Expanded(child: TextButton(onPressed: () => setState(() => signup = false), child: const Text('Log In'))),
-        Expanded(child: TextButton(onPressed: () => setState(() => signup = true), child: const Text('Sign Up'))
+        Expanded(child: TextButton(onPressed: () => setState(() => signup = true), child: const Text('Sign Up')))
       ]),
       if (signup) TextField(controller: name, decoration: const InputDecoration(labelText: 'Username')),
       TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
