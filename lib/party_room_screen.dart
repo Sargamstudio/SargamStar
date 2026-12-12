@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
 import 'services/party_voice_service.dart';
+import 'onboarding_auth_screen.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -727,6 +728,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final activateGuard = isOfficialStaff ? false : await _confirmRoomGuardPayment();
       if (!isOfficialStaff && !activateGuard) return;
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard, hostUserId: widget.room.hostUserId);
+      await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
       // The entry event is written by the join RPC before the room event stream
       // is attached below. Show the verified developer's entry locally now,
@@ -910,6 +912,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _angelWingTimer?.cancel();
     _presenceTimer?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
+    if (UserSession.instance.roomId == widget.room.id) {
+      UserSession.instance.setRoomId('');
+    }
     _voiceService.disconnect();
     _chatController.dispose();
     super.dispose();
