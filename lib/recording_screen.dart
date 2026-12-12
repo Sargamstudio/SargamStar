@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'services/audio_recording_service.dart';
+import 'services/audio_file_access.dart';
+import 'services/recording_cloud_service.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
 /// camera capture and server publishing require track URLs/backend configuration.
@@ -153,7 +154,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No audio was recorded. Please check microphone permission and try again.')));
       return;
     }
-    if (!await File(path).exists()) {
+    if (!await recordingExists(path)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The recording file could not be found. Please record again.')));
       return;
@@ -451,6 +452,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   final AudioPlayer _previewPlayer = AudioPlayer();
   bool _previewing = false;
   bool _saving = false;
+  bool _uploaded = false;
 
   Color get _gradeColor => widget.grade == 'SSS' ? const Color(0xFFFFD45C)
       : widget.grade == 'SS' ? const Color(0xFFFF8B67)
@@ -462,7 +464,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         await _previewPlayer.pause();
         if (mounted) setState(() => _previewing = false);
       } else {
-        await _previewPlayer.setFilePath(widget.recordingPath);
+        await playRecordingFile(_previewPlayer, widget.recordingPath);
         if (mounted) setState(() => _previewing = true);
         unawaited(_previewPlayer.play().whenComplete(() {
           if (mounted) setState(() => _previewing = false);
@@ -470,6 +472,30 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Audio preview failed: $error')));
+    }
+  }
+
+  Future<void> _publishRecording() async {
+    if (_saving || _uploaded) return;
+    setState(() => _saving = true);
+    try {
+      await RecordingCloudService().publish(
+        localPath: widget.recordingPath,
+        title: widget.songName,
+        duration: widget.duration,
+      );
+      if (mounted) {
+        setState(() => _uploaded = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Recording uploaded to your account as private.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cloud upload failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -619,9 +645,9 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         )),
         const SizedBox(width: 12),
         Expanded(child: ElevatedButton.icon(
-          onPressed: null,
-          icon: const Icon(Icons.cloud_upload_outlined),
-          label: const Text('Post (backend needed)'),
+          onPressed: _saving || _uploaded ? null : _publishRecording,
+          icon: Icon(_uploaded ? Icons.cloud_done : Icons.cloud_upload_outlined),
+          label: Text(_uploaded ? 'Uploaded' : _saving ? 'Uploading…' : 'Upload to cloud'),
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
         )),
