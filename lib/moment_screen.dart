@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/moment_service.dart';
 
@@ -202,18 +203,68 @@ class _MomentScreenState extends State<MomentScreen> {
 }
 
 class _MomentPost {
-  const _MomentPost({required this.id, required this.authorId, required this.name, required this.handle, required this.song, required this.artist, required this.grade, required this.level, required this.wealth, required this.likes, required this.comments, required this.avatar, required this.color, required this.caption, required this.audioUrl});
+  const _MomentPost({required this.id, required this.authorId, required this.name, required this.handle, required this.song, required this.artist, required this.grade, required this.level, required this.wealth, required this.likes, required this.comments, required this.avatar, required this.color, required this.caption, required this.audioUrl, required this.videoUrl});
   factory _MomentPost.fromMap(Map<String, dynamic> row) {
     final name = row['author_name'] as String? ?? 'Singer';
     final palette = [const Color(0xFFFFB4C8), const Color(0xFFB8C9FF), const Color(0xFFFFD6A5)];
     final color = palette[name.hashCode.abs() % palette.length];
-    return _MomentPost(id: row['id'] as String, authorId: row['user_id'] as String, name: name, handle: '@singer', song: 'Sargam Moment', artist: 'SargamStar', grade: 'NEW', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '', audioUrl: row['audio_url'] as String?);
+    return _MomentPost(id: row['id'] as String, authorId: row['user_id'] as String, name: name, handle: '@singer', song: 'Sargam Moment', artist: 'SargamStar', grade: 'NEW', level: 1, wealth: 1, likes: row['likes_count'] as int? ?? 0, comments: row['comments_count'] as int? ?? 0, avatar: name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color: color, caption: row['caption'] as String? ?? '', audioUrl: row['audio_url'] as String?, videoUrl: row['video_url'] as String?);
   }
   final String id, authorId;
   final String name, handle, song, artist, grade, avatar, caption;
-  final String? audioUrl;
+  final String? audioUrl, videoUrl;
   final int level, wealth, likes, comments;
   final Color color;
+}
+
+class _MomentVideoPreview extends StatefulWidget {
+  const _MomentVideoPreview({required this.url});
+  final String url;
+
+  @override
+  State<_MomentVideoPreview> createState() => _MomentVideoPreviewState();
+}
+
+class _MomentVideoPreviewState extends State<_MomentVideoPreview> {
+  late final VideoPlayerController _controller;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) { if (mounted) setState(() {}); })
+        .catchError((_) { if (mounted) setState(() => _failed = true); });
+  }
+
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) return const SizedBox.shrink();
+    if (!_controller.value.isInitialized) {
+      return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: AspectRatio(
+        aspectRatio: _controller.value.aspectRatio,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            VideoPlayer(_controller),
+            IconButton.filled(
+              onPressed: () => setState(() {
+                _controller.value.isPlaying ? _controller.pause() : _controller.play();
+              }),
+              icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _MomentPostCard extends StatelessWidget {
@@ -261,6 +312,11 @@ class _MomentPostCard extends StatelessWidget {
           Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: const Color(0xFFFFD166), borderRadius: BorderRadius.circular(15)), child: Text(post.grade, style: const TextStyle(color: Color(0xFF553500), fontWeight: FontWeight.w900, fontSize: 12))),
         ]),
       )),
+      if (post.videoUrl != null && post.videoUrl!.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: _MomentVideoPreview(url: post.videoUrl!),
+        ),
       Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 4), child: Row(children: [
         _action(Icons.favorite_rounded, liked ? _pink : _muted, liked ? 'Liked' : 'Like', onLike),
         _action(Icons.mode_comment_outlined, _muted, 'Comment', onComment),
