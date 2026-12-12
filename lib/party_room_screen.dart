@@ -232,6 +232,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final PartyVoiceService _voiceService = PartyVoiceService();
   final List<_ChatLine> _messages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _songSubscription;
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
@@ -263,6 +264,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _messages.addAll(initial.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
         _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
       });
+      _songSubscription = _partyService.watchSongQueue(widget.room.dbId).listen((rows) {
+        if (!mounted) return;
+        setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
+      }, onError: (Object error) { if (mounted) _info('Song queue update failed: ' + error.toString()); });
       _messageSubscription = _partyService.watchMessages(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         setState(() {
@@ -281,6 +286,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   @override
   void dispose() {
     _messageSubscription?.cancel();
+    _songSubscription?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
     _chatController.dispose();
