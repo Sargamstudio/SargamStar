@@ -598,6 +598,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _giftTimer = Timer(const Duration(seconds: 4), () {
             if (mounted) setState(() => _floatingGiftBanner = null);
           });
+          _refreshRoomGiftRanking();
         }
       }, onError: (Object error) { if (mounted) _info('Room event updates failed: $error'); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
