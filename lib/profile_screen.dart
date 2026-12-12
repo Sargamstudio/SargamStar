@@ -343,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ? DecorationImage(image: NetworkImage(coverUrl!), fit: BoxFit.cover)
         : null,
       gradient: coverUrl == null || coverUrl!.isEmpty
-        ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: const [[Color(0xFF30283D), Color(0xFF11111C)], [Color(0xFF143B5A), Color(0xFF5B9DB2)], [Color(0xFF5A244B), Color(0xFFD77B91)], [Color(0xFF75512C), Color(0xFFE2B96B)]][coverPresetIndex.clamp(0, 3).toInt()])
+        ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <List<Color>>[[const Color(0xFF30283D), const Color(0xFF11111C)], [const Color(0xFF143B5A), const Color(0xFF5B9DB2)], [const Color(0xFF5A244B), const Color(0xFFD77B91)], [const Color(0xFF75512C), const Color(0xFFE2B96B)]][coverPresetIndex.clamp(0, 3).toInt()])
         : null,
     ),
     child: Stack(fit: StackFit.expand, children: [
