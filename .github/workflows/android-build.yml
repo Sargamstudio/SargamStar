@@ -66,17 +66,17 @@ jobs:
       # Release builds use ABI-specific APKs so each phone downloads only
       # its own native libraries. Flutter release mode also tree-shakes icons.
       - name: Build optimized release APKs
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]')
         run: |
           flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols/apk
 
       - name: Build optimized Android App Bundle
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]')
         run: |
           flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/appbundle
 
       - name: Upload optimized Android builds
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]')
         uses: actions/upload-artifact@v4
         with:
           name: sargamstar-optimized-release
