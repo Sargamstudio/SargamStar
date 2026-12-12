@@ -519,7 +519,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   }
 
   Future<void> _applySelectedEffect() async {
-    if (_processing || _effect == 'None' && _reverb <= 0.001) return;
+    if (_processing || (_effect == 'None' && _reverb <= 0.001 && _voiceVolume == 1 && _sync == 0)) return;
     if (!_effectsService.isSupported) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Voice effects are available in the Android app.')),
@@ -759,7 +759,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           Text('+200 ms', style: TextStyle(color: muted, fontSize: 9)),
         ]),
         _editorSlider(Icons.mic, 'Voice volume', _voiceVolume, (v) => setState(() => _voiceVolume = v)),
-        _editorSlider(Icons.music_note, 'Music volume', _musicVolume, (v) => setState(() => _musicVolume = v)),
+        const Padding(padding: EdgeInsets.only(top: 4), child: Text('Music mix becomes available when a licensed backing track is loaded for this song.', style: TextStyle(color: muted, fontSize: 10))),
         const SizedBox(height: 12),
         SizedBox(width: double.infinity, child: ElevatedButton.icon(
           onPressed: _processing ? null : _applySelectedEffect,
