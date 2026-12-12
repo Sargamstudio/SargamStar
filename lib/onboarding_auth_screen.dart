@@ -121,7 +121,7 @@ class UserSession extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void>> clear() async {
+  Future<void> clear() async {
     final p = await SharedPreferences.getInstance();
     for (final k in ['sargam_session_logged_in','sargam_session_name','sargam_session_method',
       'sargam_session_contact','sargam_session_sid','sargam_session_level','sargam_session_coins',
@@ -489,13 +489,18 @@ class _EmailSheetState extends State<_EmailSheet> {
           data: {'display_name': name.text.trim(), 'sid': sid, 'level': 1});
         if (result.session != null) {
           final user = auth.currentUser;
-          if (user != null) await Supabase.instance.client.from('profiles').upsert({
-            'id': user.id, 'sid': sid, 'display_name': name.text.trim(), 'username': 'singer' + sid.substring(10)
-          }, onConflict: 'id');
+          if (user != null) {
+            await UserSession.instance.loadFromSupabaseUser(user);
+            await Supabase.instance.client.from('profiles').upsert({
+              'id': user.id, 'sid': sid, 'display_name': name.text.trim(), 'username': 'singer' + sid.substring(10)
+            }, onConflict: 'id');
+          }
           if (mounted) Navigator.pop(context);
         } else { setState(() => message = 'Verify your email, then log in.'); }
       } else {
         await auth.signInWithPassword(email: email.text.trim(), password: password.text);
+        final user = auth.currentUser;
+        if (user != null) await UserSession.instance.loadFromSupabaseUser(user);
         if (mounted) Navigator.pop(context);
       }
     } catch (e) { if (mounted) setState(() => message = e.toString()); }
