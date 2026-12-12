@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PartyVoiceService {
   Room? _room;
-  bool get isConnected => _room?.connectionState == ConnectionState.connected;
+  bool get isConnected => _room != null;
 
   Future<void> connect(String partyRoomId) async {
     if (isConnected) return;
