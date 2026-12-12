@@ -369,15 +369,6 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
     );
   }
 
-  void _showComingSoon(BuildContext sheetContext, String feature) {
-    Navigator.pop(sheetContext);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature recording will be added in a later part.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
 
   void _openRecording(BuildContext sheetContext, _Song song,
       {required bool isDuet}) {
