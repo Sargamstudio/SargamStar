@@ -258,10 +258,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   bool _isMultiMode = true;
   bool _roomMinimized = false;
   final Map<String, String> _memberRoles = <String, String>{};
+  final Map<String, Map<String, dynamic>> _memberRows = <String, Map<String, dynamic>>{};
   String get _myRole {
     final uid = Supabase.instance.client.auth.currentUser?.id ?? '';
     if (uid.isNotEmpty && uid == widget.room.hostUserId) return 'Owner';
     return _memberRoles[uid] ?? 'Member';
+  }
+  String _roleLabel(String role) => switch (role) {
+    'host' => 'Owner', 'co_owner' => 'Co-owner', 'admin' => 'Admin',
+    'lead_singer' => 'Lead Singer', 'singer' => 'Member', _ => role,
+  };
+  void _applyMemberRows(List<Map<String, dynamic>> rows) {
+    _memberRows..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, r)));
+    _memberRoles..clear()..addEntries(rows.map((r) => MapEntry(r['user_id'] as String, _roleLabel(r['member_role'] as String? ?? 'singer'))));
   }
   bool get _canSwitchMode => _myRole == 'Owner' || _myRole == 'Co-owner';
   bool get _canManageRoles => _myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin';
@@ -316,9 +325,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final initialMembers = await _partyService.loadRoomMembers(widget.room.dbId);
       if (mounted) setState(() {
         _liveOnlineCount = initialMembers.length;
+        _applyMemberRows(initialMembers);
         _applySeatRows(initialSeats);
         _messages.clear();
-        _messages.addAll(initial.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
+        _messages.addAll(initial.map((r) => _ChatLine(
+          r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false,
+          userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
+        )));
         _songQueue..clear()..addAll(queuedSongs.map((r) => r['title'] as String? ?? 'Song'));
       });
       _songSubscription = _partyService.watchSongQueue(widget.room.dbId).listen((rows) {
@@ -327,7 +340,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       }, onError: (Object error) { if (mounted) _info('Song queue update failed: ' + error.toString()); });
       _memberSubscription = _partyService.watchRoomMembers(widget.room.dbId).listen((rows) {
         if (!mounted) return;
-        setState(() => _liveOnlineCount = rows.length);
+        setState(() {
+          _liveOnlineCount = rows.length;
+          _applyMemberRows(rows);
+        });
       }, onError: (Object error) { if (mounted) _info('Online count update failed: ' + error.toString()); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
         if (!mounted) return;
@@ -338,7 +354,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         if (!mounted) return;
         setState(() {
           _messages.clear();
-          _messages.addAll(rows.map((r) => _ChatLine(r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false)));
+          _messages.addAll(rows.map((r) => _ChatLine(
+            r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', false,
+            userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
+          )));
         });
       }, onError: (Object error) { if (mounted) _info('Live chat update failed: ' + error.toString()); });
       try {
@@ -484,6 +503,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         host: number == 1,
         muted: row['muted'] as bool? ?? true,
         userId: id,
+        role: _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member'),
       );
     }
     _seats.setAll(0, next);
@@ -655,11 +675,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
   }
 
-  Future<void> _showGifts() async {
+  Future<void> _showGifts({String? recipientUserId}) async {
     try {
       final members = await _partyService.loadRoomMembers(widget.room.dbId);
       final currentId = Supabase.instance.client.auth.currentUser?.id;
-      final recipients = members.where((m) => m['user_id'] != currentId).toList();
+      final recipients = members.where((m) => m['user_id'] != currentId &&
+          (recipientUserId == null || m['user_id'] == recipientUserId)).toList();
       if (!mounted) return;
       if (recipients.isEmpty) {
         _info('Another singer must join the room before you can send a gift.');
@@ -862,27 +883,144 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   void _showUserCard(int seatIndex) {
     final member = _seats[seatIndex];
-    if (member == null) return;
-    final owner = member.userId == widget.room.hostUserId;
-    final role = _memberRoles[member.userId] ?? (owner ? 'Owner' : 'Member');
-    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheetContext) => SafeArea(child: Padding(padding: const EdgeInsets.all(20),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          CircleAvatar(radius: 30, backgroundColor: _partyPink, child: Text(member.name.isEmpty ? '?' : member.name[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900))),
-          const SizedBox(height: 9), Text(member.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-          Text(role, style: const TextStyle(color: Colors.white60, fontSize: 11)),
-          if (!owner && _canManageRoles) ...[
-            const SizedBox(height: 12),
-            SizedBox(width: double.infinity, child: ElevatedButton.icon(
-              onPressed: () { Navigator.pop(sheetContext); _showMemberRoleOptions(member); },
-              icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('Manage'),
-              style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white),
-            )),
-          ],
-        ]),
-      )),
-    );
+    if (member != null) _showUserProfile(member.userId, fallbackName: member.name);
+  }
+
+  Future<void> _showUserProfile(String userId, {String fallbackName = 'Singer'}) async {
+    try {
+      final profile = await _partyService.loadPublicProfile(userId);
+      final follows = await _partyService.loadFollowingIds();
+      if (!mounted) return;
+      final name = ((profile['display_name'] as String?)?.trim().isNotEmpty == true)
+          ? (profile['display_name'] as String).trim()
+          : ((profile['username'] as String?) ?? fallbackName);
+      final role = userId == widget.room.hostUserId ? 'Owner' : (_memberRoles[userId] ?? 'Member');
+      var following = follows.contains(userId);
+      await showModalBottomSheet<void>(
+        context: context, backgroundColor: _partyPanel, isScrollControlled: true,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (sheet) => StatefulBuilder(builder: (context, setSheetState) => SafeArea(
+          child: Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                const Spacer(),
+                if (_canManageRoles && role != 'Owner')
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: Colors.white),
+                    color: const Color(0xFF292936),
+                    onSelected: (action) async {
+                      Navigator.pop(sheet);
+                      await _manageMemberAction(userId, name, action);
+                    },
+                    itemBuilder: (_) => _memberManagementItems(role),
+                  ),
+              ]),
+              CircleAvatar(radius: 37, backgroundColor: const Color(0xFFFFD45C),
+                child: CircleAvatar(radius: 33, backgroundColor: const Color(0xFF49365F),
+                  backgroundImage: (profile['avatar_url'] as String?)?.isNotEmpty == true ? NetworkImage(profile['avatar_url'] as String) : null,
+                  child: (profile['avatar_url'] as String?)?.isNotEmpty == true ? null :
+                    Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)))),
+              const SizedBox(height: 9),
+              Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 7),
+              Wrap(spacing: 6, children: [
+                if (profile['gender'] != null || profile['age'] != null)
+                  _profilePill((profile['gender'] ?? '—').toString() + (profile['age'] == null ? '' : ' • ' + profile['age'].toString())),
+                _profilePill(role),
+              ]),
+              const SizedBox(height: 8),
+              InkWell(onTap: () {
+                final sid = (profile['sid'] as String?) ?? '';
+                if (sid.isEmpty) { _info('SID not available.'); return; }
+                Clipboard.setData(ClipboardData(text: sid));
+                _info('SID copied.');
+              }, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('SID: ' + ((profile['sid'] as String?) ?? 'Not set'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                const SizedBox(width: 5), const Icon(Icons.copy, size: 13, color: Colors.white54),
+              ])),
+              const SizedBox(height: 17),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: role == 'Owner' ? null : () async {
+                  try {
+                    if (following) { await _partyService.unfollowUser(userId); }
+                    else { await _partyService.followUser(userId); }
+                    setSheetState(() => following = !following);
+                  } catch (e) { _info('Follow failed: $e'); }
+                }, child: Text(following ? 'Following' : 'Follow'))),
+                const SizedBox(width: 7),
+                Expanded(child: OutlinedButton(onPressed: () {
+                  Navigator.pop(sheet);
+                  _chatController.text = '@' + name + ' ';
+                  _info('Mention added to chat input.');
+                }, child: const Text('@Mention'))),
+                const SizedBox(width: 7),
+                Expanded(child: ElevatedButton(
+                  onPressed: () { Navigator.pop(sheet); _showGifts(recipientUserId: userId); },
+                  style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white),
+                  child: const Text('Send Gift'))),
+              ]),
+            ]),
+          ),
+        )),
+      );
+    } catch (e) { if (mounted) _info('Could not open profile: $e'); }
+  }
+
+  Widget _profilePill(String value) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(18)),
+    child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+  );
+
+  List<PopupMenuEntry<String>> _memberManagementItems(String role) {
+    final items = <PopupMenuEntry<String>>[];
+    if (_myRole == 'Owner') items.add(PopupMenuItem(
+      value: role == 'Co-owner' ? 'remove_co_owner' : 'set_co_owner',
+      child: Text(role == 'Co-owner' ? 'Remove Co-owner' : 'Set as Co-owner', style: const TextStyle(color: Color(0xFFFFD45C)))));
+    if (_myRole == 'Owner' || _myRole == 'Co-owner') items.add(PopupMenuItem(
+      value: role == 'Admin' ? 'remove_admin' : 'set_admin',
+      child: Text(role == 'Admin' ? 'Remove Admin' : 'Set as Admin', style: const TextStyle(color: Color(0xFF65B7FF)))));
+    if (_canManageRoles) {
+      items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer',
+        child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer', style: const TextStyle(color: Color(0xFFFF8B83)))));
+      items.add(const PopupMenuItem(value: 'invite_to_mic', child: Text('Invite to Mic')));
+      items.add(const PopupMenuItem(value: 'remove_from_mic', child: Text('Remove from Mic Seat')));
+      items.add(const PopupMenuItem(value: 'mute', child: Text('Mute in Room')));
+      items.add(const PopupMenuItem(value: 'unmute', child: Text('Unmute in Room')));
+      items.add(const PopupMenuItem(value: 'kick', child: Text('Remove from Room (Kick)', style: TextStyle(color: Colors.redAccent))));
+    }
+    return items;
+  }
+
+  Future<void> _manageMemberAction(String userId, String name, String action) async {
+    try {
+      await _partyService.manageRoomMember(widget.room.dbId, userId, action);
+      if (!mounted) return;
+      final rows = await _partyService.loadRoomMembers(widget.room.dbId);
+      if (mounted) setState(() => _applyMemberRows(rows));
+      if (action == 'kick') _addSystemMessage(name + ' was removed from the room');
+      else _info('Room member updated: ' + name);
+    } catch (e) { if (mounted) _info('Room management failed: $e'); }
+  }
+
+  Future<void> _showOnlineViewers() async {
+    try {
+      final rows = await _partyService.loadRoomMembers(widget.room.dbId);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (sheet) => SafeArea(child: ListView(shrinkWrap: true, children: [
+          const Padding(padding: EdgeInsets.all(18), child: Text('Online Viewers', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+          for (final row in rows)
+            ListTile(
+              leading: const CircleAvatar(backgroundColor: Color(0xFF49365F), child: Icon(Icons.person, color: Colors.white)),
+              title: Text(_memberRoles[row['user_id']] ?? 'Member', style: const TextStyle(color: Colors.white)),
+              subtitle: Text(row['user_id'].toString().substring(0, 8), style: const TextStyle(color: Colors.white54, fontSize: 10)),
+              onTap: () { Navigator.pop(sheet); _showUserProfile(row['user_id'] as String); },
+            ),
+        ]))),
+      );
+    } catch (e) { if (mounted) _info('Could not load viewers: $e'); }
   }
 
   void _showMemberRoleOptions(_PartySeat member) {
@@ -1044,10 +1182,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           ),
         ),
         const SizedBox(width: 7),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-          decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(16)),
-          child: Text('● $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+        InkWell(
+          onTap: _showOnlineViewers,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+            decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(16)),
+            child: Text('👁 $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+          ),
         ),
         const SizedBox(width: 3),
         TextButton(
@@ -1176,14 +1318,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 }
 
 class _PartySeat {
-  const _PartySeat({required this.name, required this.host, required this.muted, required this.userId});
+  const _PartySeat({required this.name, required this.host, required this.muted, required this.userId, this.role = 'Member'});
   final String name;
   final bool host;
   final bool muted;
   final String userId;
-  _PartySeat copyWith({String? name, bool? host, bool? muted, String? userId}) => _PartySeat(
+  final String role;
+  _PartySeat copyWith({String? name, bool? host, bool? muted, String? userId, String? role}) => _PartySeat(
     name: name ?? this.name, host: host ?? this.host, muted: muted ?? this.muted,
-    userId: userId ?? this.userId,
+    userId: userId ?? this.userId, role: role ?? this.role,
   );
 }
 
@@ -1216,6 +1359,8 @@ class _SeatWidget extends StatelessWidget {
         ]),
         const SizedBox(height: 5),
         Text(occupied ? seat!.name : 'Seat ${index + 1}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: occupied ? Colors.white : Colors.white54, fontSize: crown ? 10 : 9, fontWeight: FontWeight.w700)),
+        if (occupied && seat!.role != 'Member')
+          Text(seat!.role.toUpperCase(), style: TextStyle(color: seat!.role == 'Co-owner' ? const Color(0xFFFFD45C) : seat!.role == 'Admin' ? const Color(0xFF65B7FF) : seat!.role == 'Lead Singer' ? const Color(0xFFFF8B83) : const Color(0xFFFFC857), fontSize: 7, fontWeight: FontWeight.w900)),
         if (crown) const Text('HOST', style: TextStyle(color: Color(0xFFFFC857), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
       ]),
     );
@@ -1223,10 +1368,11 @@ class _SeatWidget extends StatelessWidget {
 }
 
 class _ChatLine {
-  const _ChatLine(this.name, this.text, this.system);
+  const _ChatLine(this.name, this.text, this.system, {this.userId});
   final String name;
   final String text;
   final bool system;
+  final String? userId;
 }
 class _Gift {
   const _Gift(this.name, this.emoji, this.coins, this.exp);
