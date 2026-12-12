@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/profile_service.dart';
+import 'services/audio_file_access.dart';
 
 /// Profile screen. Account stats, tasks and wallet are device-local demo data
 /// until a SargamStar backend and payment provider are connected.
@@ -309,7 +309,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }).whereType<_Draft>().toList();
 
   Future<void> playDraft(_Draft draft) async {
-    if (!await File(draft.path).exists()) {
+    if (!await recordingExists(draft.path)) {
       notice('Recording file is missing on this device.');
       await refreshDrafts();
       return;
@@ -319,7 +319,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         await draftPlayer.pause();
         setState(() => playingPath = null);
       } else {
-        await draftPlayer.setFilePath(draft.path);
+        await playRecordingFile(draftPlayer, draft.path);
         setState(() => playingPath = draft.path);
         await draftPlayer.play();
       }
@@ -334,8 +334,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ..removeWhere((entry) => entry.contains('|' + draft.path + '|'));
     await p.setStringList('sargam_star_recording_drafts', updated);
     try {
-      final file = File(draft.path);
-      if (await file.exists()) await file.delete();
+      await deleteRecordingFile(draft.path);
     } catch (_) {}
     if (!mounted) return;
     setState(() {
