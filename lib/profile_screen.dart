@@ -146,6 +146,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _showPhotoViewer({required bool cover}) async {
+    final imageUrl = cover ? coverUrl : avatarUrl;
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+              ),
+            ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(
+                aspectRatio: cover ? 4 / 3 : 1,
+                child: imageUrl != null && imageUrl.isNotEmpty
+                    ? Image.network(imageUrl, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => _photoPlaceholder(cover))
+                    : _photoPlaceholder(cover),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: coral,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _changeProfileImage(cover: cover);
+                },
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(cover ? 'Change background photo' : 'Change profile photo'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _photoPlaceholder(bool cover) => Container(
+    color: const Color(0xFF51435F),
+    alignment: Alignment.center,
+    child: Icon(cover ? Icons.landscape_outlined : Icons.person,
+      color: Colors.white70, size: cover ? 70 : 100),
+  );
+
   Future<void> _copySid() async {
     await Clipboard.setData(ClipboardData(text: sid));
     _notice('16-Digit SID Copied!');
@@ -250,7 +308,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     child: avatarUrl == null || avatarUrl!.isEmpty ? Icon(Icons.person, size: radius, color: Colors.white70) : null,
   );
 
-  Widget _cover() => Container(
+  Widget _cover() => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => _showPhotoViewer(cover: true),
+    child: Container(
     height: 390, width: double.infinity,
     decoration: BoxDecoration(
       image: coverUrl != null && coverUrl!.isNotEmpty
@@ -273,13 +334,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _topIcon(Icons.ios_share, () async { await Clipboard.setData(ClipboardData(text: 'SargamStar: ' + name + ' • ID: ' + sid)); _notice('Profile link details copied.'); }),
           const SizedBox(width: 12),
           _topIcon(Icons.settings_outlined, () => _sheet('Settings', 'Account settings are managed by your SargamStar account.')),
-          _topIcon(Icons.photo_camera_outlined, () => _changeProfileImage(cover: true)),
         ]),
       )),
       Positioned(left: 20, right: 16, top: 88, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
-          Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(35)),
-          Positioned(right: -5, bottom: -4, child: InkWell(onTap: () => _changeProfileImage(cover: false), child: Container(padding: const EdgeInsets.all(5), decoration: const BoxDecoration(color: coral, shape: BoxShape.circle), child: const Icon(Icons.camera_alt, color: Colors.white, size: 13)))),
+          InkWell(onTap: () => _showPhotoViewer(cover: false), borderRadius: BorderRadius.circular(50), child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(35))),
           Positioned(bottom: -7, child: Transform.rotate(angle: .785, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF25C8E8), border: Border.all(color: gold, width: 1.5), borderRadius: BorderRadius.circular(2)))))
         ]),
         const SizedBox(height: 13),
@@ -318,19 +377,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]))),
       ])),
     ]),
-  );
+  ));
 
   Widget _topIcon(IconData icon, VoidCallback action) => IconButton(onPressed: action, icon: Icon(icon, color: Colors.white, size: 21), padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28, minHeight: 34));
 
-  Widget _stat(String value, String label, {required IconData icon, bool rank = false, required VoidCallback onTap}) => Expanded(child: InkWell(onTap: onTap, child: Column(children: [
-    Icon(icon, color: coral, size: 19),
-    const SizedBox(height: 4),
-    Stack(clipBehavior: Clip.none, children: [
-      Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
-      if (rank) Positioned(right: -18, top: -5, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), decoration: BoxDecoration(color: const Color(0xFFFF4081), borderRadius: BorderRadius.circular(7)), child: const Text('+5', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)))),
-    ]),
-    const SizedBox(height: 4), Text(label, style: const TextStyle(color: muted, fontSize: 11)),
-  ])));
+  Widget _stat(String value, String label, {required IconData icon, bool rank = false, required VoidCallback onTap}) => Expanded(
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: coral, size: 22),
+            const SizedBox(height: 5),
+            Stack(clipBehavior: Clip.none, children: [
+              Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
+              if (rank) Positioned(right: -18, top: -5, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), decoration: BoxDecoration(color: const Color(0xFFFF4081), borderRadius: BorderRadius.circular(7)), child: const Text('+5', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)))),
+            ]),
+            const SizedBox(height: 4),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    ),
+  );
 
   Widget _familyCard() => InkWell(onTap: _familySheet, child: Container(
     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), padding: const EdgeInsets.all(12),
