@@ -1977,8 +1977,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel)),
     child: Scaffold(backgroundColor: _partyBg, body: Stack(children: [
       Positioned.fill(child: _buildRoomBackground()),
-      if (_angelWingEntry != null)
-        Positioned(top: 170, left: 12, right: 12, child: _buildAngelWingEntry()),
       SafeArea(child: Column(children: [
         _buildHeader(),
         Expanded(child: _roomMinimized
@@ -2029,6 +2027,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             ])),
         _buildActions(),
       ])),
+      if (_angelWingEntry != null)
+        Positioned(top: 170, left: 12, right: 12, child: _buildAngelWingEntry()),
     ])),
   );
 
