@@ -2058,6 +2058,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ])),
   );
 
+  // ignore: unused_element
   Future<void> _showChatComposer() async {
     await showModalBottomSheet<void>(context: context, isScrollControlled: true,
       backgroundColor: _partyPanel,
