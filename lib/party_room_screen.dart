@@ -1012,17 +1012,34 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _showOnlineViewers() async {
     try {
       final rows = await _partyService.loadRoomMembers(widget.room.dbId);
+      final profiles = await Future.wait(rows.map((row) =>
+        _partyService.loadPublicProfile(row['user_id'] as String)));
       if (!mounted) return;
       await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
         builder: (sheet) => SafeArea(child: ListView(shrinkWrap: true, children: [
           const Padding(padding: EdgeInsets.all(18), child: Text('Online Viewers', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
-          for (final row in rows)
+          for (var i = 0; i < rows.length; i++)
             ListTile(
-              leading: const CircleAvatar(backgroundColor: Color(0xFF49365F), child: Icon(Icons.person, color: Colors.white)),
-              title: Text(_memberRoles[row['user_id']] ?? 'Member', style: const TextStyle(color: Colors.white)),
-              subtitle: Text(row['user_id'].toString().substring(0, 8), style: const TextStyle(color: Colors.white54, fontSize: 10)),
-              onTap: () { Navigator.pop(sheet); _showUserProfile(row['user_id'] as String); },
+              leading: CircleAvatar(
+                backgroundColor: const Color(0xFF49365F),
+                backgroundImage: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
+                    ? NetworkImage(profiles[i]['avatar_url'] as String) : null,
+                child: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
+                    ? null : const Icon(Icons.person, color: Colors.white),
+              ),
+              title: Text(
+                ((profiles[i]['display_name'] as String?)?.trim().isNotEmpty == true)
+                    ? (profiles[i]['display_name'] as String).trim()
+                    : ((profiles[i]['username'] as String?) ?? 'Singer'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(_memberRoles[rows[i]['user_id']] ?? 'Member',
+                  style: const TextStyle(color: Colors.white54, fontSize: 10)),
+              onTap: () {
+                Navigator.pop(sheet);
+                _showUserProfile(rows[i]['user_id'] as String);
+              },
             ),
         ]))),
       );
