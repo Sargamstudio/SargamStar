@@ -252,6 +252,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   int _roomLevel = 12;
   int _selectedSeat = -1;
   int _stageIndex = 0;
+  bool _isMultiMode = true;
+  bool _roomMinimized = false;
+  final Map<String, String> _memberRoles = <String, String>{};
+  String get _myRole {
+    final uid = Supabase.instance.client.auth.currentUser?.id ?? '';
+    if (uid.isNotEmpty && uid == widget.room.hostUserId) return 'Owner';
+    return _memberRoles[uid] ?? 'Member';
+  }
+  bool get _canSwitchMode => _myRole == 'Owner' || _myRole == 'Co-owner';
+  bool get _canManageRoles => _myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin';
+  int get _expTarget => 3000;
 
   static const List<String> _lyrics = ['Rang jo lagyo re...', 'Tere sang yaara...', 'Tu jo mila toh...', 'Dil se re, dil se re...'];
 
@@ -326,7 +337,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   int get _onlineCount => _liveOnlineCount;
-  double get _levelProgress => (_roomExp % 1000) / 1000;
+  double get _levelProgress => (_roomExp % _expTarget) / _expTarget;
 
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
 
@@ -354,7 +365,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   void _showLevelTasks() {
-    final remaining = 1000 - (_roomExp % 1000);
+    final remaining = _expTarget - (_roomExp % _expTarget);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _partyPanel,
@@ -371,7 +382,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Level $_roomLevel  →  Level ${_roomLevel + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
             const SizedBox(height: 5),
-            Text('$_roomExp / 1000 EXP  •  $remaining EXP remaining', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+            Text('$_roomExp / $_expTarget EXP  •  $remaining EXP remaining', style: const TextStyle(color: Colors.white60, fontSize: 11)),
           ])),
         ]),
         const SizedBox(height: 12),
@@ -457,6 +468,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _seatOptions(int index) {
     final seat = _seats[index];
     if (seat == null) { _takeSeat(index); return; }
+    if (seat.userId != Supabase.instance.client.auth.currentUser?.id) { _showUserCard(index); return; }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _partyPanel,
@@ -502,7 +514,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final author = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-      await _partyService.sendMessage(widget.room.dbId, author, text);
+      final role = _myRole;
+      final prefix = const <String>{'Owner', 'Co-owner', 'Admin', 'Lead Singer'}.contains(role) ? '[$role] ' : '';
+      await _partyService.sendMessage(widget.room.dbId, '$prefix$author', text);
       _chatController.clear();
     } catch (e) { _info('Message not sent: ' + e.toString()); }
   }
@@ -637,6 +651,164 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
+
+  void _switchMode(bool multi) {
+    if (!_canSwitchMode) { _info('Only Owner or Co-owner can switch room mode'); return; }
+    if (_isMultiMode == multi) return;
+    setState(() => _isMultiMode = multi);
+    _addSystemMessage('Room switched to ${multi ? 'Multi' : 'Solo'} Mode.');
+    _info('Switched to ${multi ? 'Multi' : 'Solo'} Mode');
+  }
+
+  void _showModeSelector() {
+    if (!_canSwitchMode) { _info('Only Owner or Co-owner can switch room mode'); return; }
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: _partyPanel,
+      title: const Text('Choose Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        _modeCard(dialogContext, multi: true, icon: Icons.grid_view_rounded, title: 'Multi Mode', subtitle: 'Up to 8 users on mic, group chat & singing'),
+        const SizedBox(height: 10),
+        _modeCard(dialogContext, multi: false, icon: Icons.mic_external_on_rounded, title: 'Solo Mode', subtitle: '1-by-1 karaoke singing stage with song queue'),
+      ]),
+    ));
+  }
+
+  Widget _modeCard(BuildContext dialogContext, {required bool multi, required IconData icon, required String title, required String subtitle}) {
+    final selected = _isMultiMode == multi;
+    return InkWell(onTap: () { Navigator.pop(dialogContext); _switchMode(multi); }, borderRadius: BorderRadius.circular(15),
+      child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(
+        color: selected ? _partyPink.withValues(alpha: .15) : Colors.white.withValues(alpha: .04),
+        borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? _partyPink : Colors.white12)),
+        child: Row(children: [
+          Icon(icon, color: selected ? _partyPink : Colors.white70, size: 30), const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4), Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+          ])),
+          if (selected) const Icon(Icons.check_circle, color: _partyPink),
+        ]),
+      ),
+    );
+  }
+
+  void _showRoomTools() {
+    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel, isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8))),
+          const SizedBox(height: 16),
+          const Align(alignment: Alignment.centerLeft, child: Text('Room Tools', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+          ListTile(leading: const Icon(Icons.swap_horizontal_circle_outlined, color: _partyPink), title: const Text('Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), subtitle: Text(_isMultiMode ? 'Currently Multi Mode' : 'Currently Solo Mode', style: const TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showModeSelector(); }),
+          ListTile(leading: const Icon(Icons.admin_panel_settings_outlined, color: Colors.amber), title: const Text('Room Management', style: TextStyle(color: Colors.white)), subtitle: const Text('Owner, Co-owner, Admin & Lead Singer', style: TextStyle(color: Colors.white54)), onTap: () { Navigator.pop(sheetContext); _showRoleManager(); }),
+          ListTile(leading: Icon(_roomLocked ? Icons.lock_open : Icons.lock, color: Colors.white70), title: Text(_roomLocked ? 'Unlock All Seats' : 'Lock All Seats', style: const TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); setState(() => _roomLocked = !_roomLocked); _addSystemMessage(_roomLocked ? 'All guest seats locked.' : 'All guest seats unlocked.'); }),
+          ListTile(leading: const Icon(Icons.delete_sweep_outlined, color: Colors.redAccent), title: const Text('Clear Chat (this view)', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheetContext); setState(() => _messages.clear()); _info('Chat cleared from this screen.'); }),
+        ]),
+      )),
+    );
+  }
+
+  void _showRoleManager() {
+    if (!_canManageRoles) { _info('Only Owner, Co-owner or Admin can manage room roles.'); return; }
+    const roleDescriptions = <String, String>{
+      'Owner': 'Controls the room, mode, roles and all room settings.',
+      'Co-owner': 'Can switch room mode and help manage members.',
+      'Admin': 'Can moderate chat and manage singer access.',
+      'Lead Singer': 'Featured singer role with a highlighted mic tag.',
+    };
+    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel, isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) {
+        var selectedRole = 'Co-owner';
+        return StatefulBuilder(builder: (context, setSheetState) => SafeArea(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Room Management', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, children: roleDescriptions.keys.map((role) => ChoiceChip(
+              label: Text(role), selected: selectedRole == role,
+              onSelected: (_) => setSheetState(() => selectedRole = role),
+              selectedColor: _partyPink, backgroundColor: Colors.white10,
+              labelStyle: const TextStyle(color: Colors.white, fontSize: 10),
+            )).toList()),
+            const SizedBox(height: 8),
+            Text(roleDescriptions[selectedRole]!, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+            const SizedBox(height: 10),
+            Flexible(child: ListView(shrinkWrap: true, children: _seats.asMap().entries.where((e) => e.value != null).map((entry) {
+              final member = entry.value!;
+              final owner = member.userId == widget.room.hostUserId;
+              return ListTile(
+                leading: CircleAvatar(backgroundColor: _partyPink.withValues(alpha: .2), child: Text(member.name.isEmpty ? '?' : member.name[0].toUpperCase(), style: const TextStyle(color: Colors.white))),
+                title: Text(member.name, style: const TextStyle(color: Colors.white)),
+                subtitle: Text(_memberRoles[member.userId] ?? (owner ? 'Owner' : 'Member'), style: const TextStyle(color: Colors.white54)),
+                trailing: owner ? const Text('OWNER', style: TextStyle(color: Colors.amber, fontSize: 9, fontWeight: FontWeight.w900)) : PopupMenuButton<String>(
+                  onSelected: (role) {
+                    setState(() { if (role == 'Remove role') { _memberRoles.remove(member.userId); } else { _memberRoles[member.userId] = role; } });
+                    setSheetState(() {});
+                    _addSystemMessage(role == 'Remove role' ? '${member.name} role removed.' : '${member.name} promoted to $role.');
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'Co-owner', child: Text('Assign Co-owner')),
+                    PopupMenuItem(value: 'Admin', child: Text('Assign Admin')),
+                    PopupMenuItem(value: 'Lead Singer', child: Text('Assign Lead Singer')),
+                    PopupMenuItem(value: 'Remove role', child: Text('Remove role')),
+                  ],
+                  icon: const Icon(Icons.more_vert, color: Colors.white70),
+                ),
+              );
+            }).toList())),
+            const SizedBox(height: 6),
+            const Text('Role assignments here are session-local. Persistent roles require a room-members role column and server-side authorization.', style: TextStyle(color: Colors.white30, fontSize: 9)),
+          ]),
+        )));
+      },
+    );
+  }
+
+  void _showUserCard(int seatIndex) {
+    final member = _seats[seatIndex];
+    if (member == null) return;
+    final owner = member.userId == widget.room.hostUserId;
+    final role = _memberRoles[member.userId] ?? (owner ? 'Owner' : 'Member');
+    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(child: Padding(padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          CircleAvatar(radius: 30, backgroundColor: _partyPink, child: Text(member.name.isEmpty ? '?' : member.name[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900))),
+          const SizedBox(height: 9), Text(member.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          Text(role, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          if (!owner && _canManageRoles) ...[
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: ElevatedButton.icon(
+              onPressed: () { Navigator.pop(sheetContext); _showMemberRoleOptions(member); },
+              icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('Manage'),
+              style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white),
+            )),
+          ],
+        ]),
+      )),
+    );
+  }
+
+  void _showMemberRoleOptions(_PartySeat member) {
+    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      builder: (sheetContext) => SafeArea(child: Wrap(children: [
+        const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 4), child: Text('Manage member role', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16))),
+        for (final role in const ['Co-owner', 'Admin', 'Lead Singer'])
+          ListTile(title: Text('Assign $role', style: const TextStyle(color: Colors.white)), onTap: () { setState(() => _memberRoles[member.userId] = role); Navigator.pop(sheetContext); _addSystemMessage('${member.name} is now $role.'); }),
+        ListTile(leading: const Icon(Icons.remove_circle_outline, color: Colors.redAccent), title: const Text('Remove elevated role', style: TextStyle(color: Colors.white)), onTap: () { setState(() => _memberRoles.remove(member.userId)); Navigator.pop(sheetContext); _addSystemMessage('${member.name} role removed.'); }),
+      ])),
+    );
+  }
+
+  void _skipCurrentSong() {
+    if (!_canSwitchMode && _myRole != 'Lead Singer') { _info('Only Host or Lead Singer can skip the song.'); return; }
+    setState(() { if (_songQueue.isNotEmpty) _songQueue.removeAt(0); _stageIndex = (_stageIndex + 1) % _lyrics.length; });
+    _addSystemMessage('Current song skipped by $_myRole.');
+  }
+
+  void _showGiftSheet() => _showGifts();
+
   @override
   Widget build(BuildContext context) => Theme(
     data: ThemeData.dark().copyWith(scaffoldBackgroundColor: _partyBg, colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel)),
@@ -647,8 +819,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(13, 7, 13, 10), child: Column(children: [
           _buildLevelProgress(),
           const SizedBox(height: 15),
-          _buildSeats(),
-          const SizedBox(height: 15),
+          if (_isMultiMode) ...[_buildSeats(), const SizedBox(height: 15)],
           _buildStage(),
           const SizedBox(height: 13),
           _buildChat(),
@@ -659,17 +830,25 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   );
 
   Widget _buildHeader() => Container(
-    padding: const EdgeInsets.fromLTRB(8, 7, 12, 12),
+    padding: const EdgeInsets.fromLTRB(8, 7, 10, 10),
     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.white10))),
     child: Row(children: [
-      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 19)),
+      Container(width: 40, height: 40, decoration: BoxDecoration(gradient: const LinearGradient(colors: [_partyPink, Color(0xFF7654C8)]), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.graphic_eq, color: Colors.white)),
+      const SizedBox(width: 9),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.room.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 4),
-        Text('ID: ${widget.room.id}  •  $_onlineCount online', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+        Text(widget.room.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
+        Text('ID: ${widget.room.id}', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+        InkWell(onTap: _showLevelTasks, child: Row(children: [
+          Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(5)), child: Text('Lv.$_roomLevel', style: const TextStyle(color: Color(0xFF4B2500), fontSize: 9, fontWeight: FontWeight.w900))),
+          const SizedBox(width: 5),
+          SizedBox(width: 64, child: LinearProgressIndicator(value: _levelProgress, minHeight: 4, backgroundColor: Colors.white12, color: const Color(0xFFFFC857))),
+          const SizedBox(width: 4), Text('$_roomExp/$_expTarget', style: const TextStyle(color: Colors.white54, fontSize: 8)),
+        ])),
       ])),
-      IconButton(onPressed: () => _info('Room sharing will be connected to the app share service.'), icon: const Icon(Icons.share_outlined, color: Colors.white70)),
-      IconButton(onPressed: () => _info('Room settings are available to the host.'), icon: const Icon(Icons.more_vert_rounded, color: Colors.white70)),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(20)), child: Text('👥 $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+      if (_canSwitchMode) IconButton(tooltip: 'Switch room mode', onPressed: _showModeSelector, icon: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.swap_horiz, color: _partyPink, size: 18), Text(_isMultiMode ? 'Multi' : 'Solo', style: const TextStyle(color: Colors.white, fontSize: 9))])),
+      IconButton(onPressed: () => setState(() => _roomMinimized = !_roomMinimized), icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white70)),
+      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white70)),
     ]),
   );
 
@@ -685,12 +864,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Expanded(child: Text('Room EXP', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700))),
-            Text('$_roomExp / 1000', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w800)),
+            Text('$_roomExp / $_expTarget', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 7),
           ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _levelProgress, minHeight: 7, backgroundColor: Colors.white12, color: const Color(0xFFFFC857))),
           const SizedBox(height: 4),
-          Text('${1000 - (_roomExp % 1000)} EXP to next level', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+          Text('${_expTarget - (_roomExp % _expTarget)} EXP to next level', style: const TextStyle(color: Colors.white54, fontSize: 9)),
         ])),
         const SizedBox(width: 7),
         const Icon(Icons.chevron_right_rounded, color: Colors.white54),
@@ -704,50 +883,52 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     child: Column(children: [
       Row(children: [
         const Text('MIC SEATS', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
-        const Spacer(),
-        Text('${_seats.where((s) => s != null).length}/8 occupied', style: const TextStyle(color: Colors.white38, fontSize: 10)),
-        IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _roomLocked = !_roomLocked), icon: Icon(_roomLocked ? Icons.lock_rounded : Icons.lock_open_rounded, color: _roomLocked ? Colors.orangeAccent : Colors.white54, size: 17), tooltip: 'Lock/unlock guest seats'),
+        const Spacer(), Text('${_seats.where((s) => s != null).length}/8 occupied', style: const TextStyle(color: Colors.white38, fontSize: 10)),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _roomLocked = !_roomLocked), icon: Icon(_roomLocked ? Icons.lock : Icons.lock_open, color: _roomLocked ? Colors.orangeAccent : Colors.white54, size: 17)),
       ]),
       const SizedBox(height: 5),
       Center(child: _SeatWidget(index: 0, seat: _seats[0], crown: true, selected: _selectedSeat == 0, onTap: () => _seatOptions(0))),
-      const SizedBox(height: 15),
-      GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: 7,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 13, crossAxisSpacing: 5, childAspectRatio: 0.91),
-        itemBuilder: (context, item) { final i = item + 1; return _SeatWidget(index: i, seat: _seats[i], selected: _selectedSeat == i, onTap: () => _seatOptions(i)); },
-      ),
-      const SizedBox(height: 4),
-      const Text('Tap an empty seat to join • Tap a seat for options', style: TextStyle(color: Colors.white30, fontSize: 9)),
+      const SizedBox(height: 13),
+      GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: 7,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 12, crossAxisSpacing: 4, childAspectRatio: .88),
+        itemBuilder: (context, item) { final i = item + 1; return _SeatWidget(index: i, seat: _seats[i], selected: _selectedSeat == i, onTap: () => _seatOptions(i)); }),
+      const SizedBox(height: 5),
+      const Text('Tap an empty seat to join • Tap an occupied seat to view profile and manage', style: TextStyle(color: Colors.white30, fontSize: 9)),
     ]),
   );
 
   Widget _buildStage() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(14, 13, 14, 15),
+    width: double.infinity, padding: const EdgeInsets.fromLTRB(14, 13, 14, 15),
     decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF33213D), Color(0xFF1A263B)]), border: Border.all(color: Colors.white10)),
     child: Column(children: [
       Row(children: [
-        const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 18),
-        const SizedBox(width: 7),
-        const Expanded(child: Text('LIVE KARAOKE STAGE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1))),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)), child: const Text('● LIVE', style: TextStyle(color: Color(0xFFFF7373), fontSize: 9, fontWeight: FontWeight.w900))),
+        const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 18), const SizedBox(width: 7),
+        Expanded(child: Text(_isMultiMode ? 'MULTI MODE • LIVE LYRICS' : 'SOLO KARAOKE STAGE', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.red.withValues(alpha: .18), borderRadius: BorderRadius.circular(10)), child: const Text('● LIVE', style: TextStyle(color: Color(0xFFFF7373), fontSize: 9, fontWeight: FontWeight.w900))),
       ]),
-      const SizedBox(height: 14),
-      const Text('🎵  Kesariya  •  Arijit Singh', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 15),
-      AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: Text(_lyrics[_stageIndex % _lyrics.length], key: ValueKey(_stageIndex % _lyrics.length), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 19, height: 1.35, fontWeight: FontWeight.w900))),
       const SizedBox(height: 13),
-      const Text('VOICE SCORE • NOT CONNECTED', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)),
-      const SizedBox(height: 8),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(onPressed: () => setState(() => _stageIndex = (_stageIndex + 1) % _lyrics.length),
-          icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 31)),
-        const Text('Preview next sample lyric', style: TextStyle(color: Colors.white54, fontSize: 10)),
+      if (!_isMultiMode) ...[
+        Container(width: 92, height: 92, decoration: BoxDecoration(shape: BoxShape.circle, gradient: const LinearGradient(colors: [_partyPink, Color(0xFF7654C8)]), boxShadow: [BoxShadow(color: _partyPink.withValues(alpha: .35), blurRadius: 25)]), child: const Icon(Icons.mic, color: Colors.white, size: 44)),
+        const SizedBox(height: 8), const Text('Now Singing', style: TextStyle(color: Colors.white54, fontSize: 10)),
+        Text(_songQueue.isNotEmpty ? _songQueue.first : 'Waiting for a song', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+        const SizedBox(height: 8),
+      ] else
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          CircleAvatar(radius: 17, backgroundColor: _partyPink, child: const Icon(Icons.mic, color: Colors.white, size: 18)),
+          const SizedBox(width: 8), const Text('Current singer', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 8), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFFFC857).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: const Text('SSS', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w900, fontSize: 10))),
+        ]),
+      AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: Text(_lyrics[_stageIndex % _lyrics.length], key: ValueKey(_stageIndex % _lyrics.length), textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: _isMultiMode ? 17 : 21, height: 1.4, fontWeight: FontWeight.w900))),
+      const SizedBox(height: 10),
+      Row(children: [const Text('VOCAL SCORE', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)), const Spacer(), Text(_isMultiMode ? 'SS' : 'A  •  S  •  SS  •  SSS', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900))]),
+      const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: .78, minHeight: 5, backgroundColor: Colors.white12, color: _partyPink)),
+      const SizedBox(height: 7),
+      if (!_isMultiMode) Container(width: double.infinity, padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(10)), child: Text('Next in Queue  •  ${_songQueue.length > 1 ? _songQueue[1] : 'No next song'}', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
+      if (_isMultiMode && _songQueue.isNotEmpty) Row(children: [
+        Expanded(child: Text('♫ ${_songQueue.first}', style: const TextStyle(color: Colors.white70, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        TextButton(onPressed: _skipCurrentSong, child: const Text('Skip', style: TextStyle(color: _partyPink, fontWeight: FontWeight.w900))),
       ]),
-      const SizedBox(height: 4),
-      const Text('Sample lyrics only • no backing track or live pitch score is connected yet', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
+      const SizedBox(height: 3), const Text('Demo lyric and vocal grade display • pitch analysis is not connected', textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9)),
     ]),
   );
 
@@ -790,23 +971,22 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   );
 
   Widget _buildActions() => Container(
-    padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+    padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
     decoration: const BoxDecoration(color: Color(0xFF191923), border: Border(top: BorderSide(color: Colors.white10))),
     child: SafeArea(top: false, child: Row(children: [
-      _ActionIcon(icon: _micOn ? Icons.mic_rounded : Icons.mic_off_rounded, label: _micOn ? 'Mic On' : 'Mic Off', active: _micOn, onTap: _togglePartyMic),
-      const SizedBox(width: 5),
-      Expanded(child: SizedBox(height: 43, child: ElevatedButton.icon(
-        onPressed: _showQueue,
-        icon: const Icon(Icons.queue_music_rounded, size: 18),
-        label: const Text('Queue Song', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-        style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)), padding: const EdgeInsets.symmetric(horizontal: 8)),
-      ))),
-      const SizedBox(width: 5),
-      _ActionIcon(icon: Icons.sports_esports_rounded, label: 'Games', onTap: _showMiniGames),
-      const SizedBox(width: 5),
-      _ActionIcon(icon: Icons.card_giftcard_rounded, label: 'Gifts', active: true, onTap: _showGifts),
+      Expanded(child: Container(height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(24)), child: TextField(controller: _chatController, style: const TextStyle(color: Colors.white, fontSize: 11), textInputAction: TextInputAction.send, onSubmitted: (_) => _sendChat(), decoration: const InputDecoration(hintText: 'Say something...', hintStyle: TextStyle(color: Colors.white38, fontSize: 10), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11), border: InputBorder.none)))),
+      const SizedBox(width: 6), _dockButton(_micOn ? Icons.mic : Icons.mic_off, _togglePartyMic, active: _micOn),
+      _dockButton(Icons.queue_music, _showQueue, badge: _songQueue.length),
+      _dockButton(Icons.card_giftcard, _showGiftSheet, active: true),
+      _dockButton(Icons.more_horiz, _showRoomTools),
     ])),
   );
+
+  Widget _dockButton(IconData icon, VoidCallback onTap, {int badge = 0, bool active = false}) => SizedBox(width: 43, height: 43, child: Stack(clipBehavior: Clip.none, children: [
+    Material(color: active ? _partyPink : Colors.white.withValues(alpha: .08), shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Center(child: Icon(icon, color: Colors.white, size: 20)))),
+    if (badge > 0) Positioned(right: -2, top: -3, child: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle), child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)))),
+  ]));
+
 }
 
 class _PartySeat {
