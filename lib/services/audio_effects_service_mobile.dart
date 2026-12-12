@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:io';\nimport 'dart:typed_data';
 import 'package:flutter_audio_fx/flutter_audio_fx.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -71,7 +71,7 @@ class AudioEffectsService {
           effects.add(Reverb(roomSize: 0.5, damping: 0.55, mix: reverbMix));
       }
       engine.setChain(effects);
-      await engine.processFile(inputPath: inputPath, outputPath: outputPath);
+      await engine.processFile(inputPath: preparedPath, outputPath: outputPath);
       if (!await output.exists() || await output.length() < 44) {
         throw StateError('The processed audio file was not created.');
       }
