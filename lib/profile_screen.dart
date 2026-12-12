@@ -101,7 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       sid = savedSid!;
       name = profile?['display_name'] as String? ??
           Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ??
-          UserSession.instance.userName.isNotEmpty ? UserSession.instance.userName : 'Sargam Singer';
+          (UserSession.instance.userName.isNotEmpty ? UserSession.instance.userName : 'Sargam Singer');
       bio = profile?['bio'] as String? ?? bio;
       avatarUrl = profile?['avatar_url'] as String? ?? UserSession.instance.avatarUrl;
       coverUrl = profile?['cover_url'] as String?;
@@ -365,12 +365,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             _topIcon(Icons.person_add_alt_1_outlined, _showFindFriendsSheet, size: 20),
             const SizedBox(width: 12),
-            InkWell(
-              onTap: _showLinkedSocialDialog,
-              borderRadius: BorderRadius.circular(20),
-              child: const SizedBox(width: 22, height: 28, child: Center(
-                child: Icon(Icons.facebook, color: Colors.white, size: 21),
-              )),
+            AnimatedBuilder(
+              animation: UserSession.instance,
+              builder: (context, _) => InkWell(
+                onTap: _showLinkedSocialDialog,
+                borderRadius: BorderRadius.circular(20),
+                child: SizedBox(width: 25, height: 28, child: Stack(clipBehavior: Clip.none, children: [
+                  const Center(child: Icon(Icons.facebook, color: Colors.white, size: 21)),
+                  if (UserSession.instance.facebookConnected)
+                    const Positioned(right: -2, bottom: 0, child: Icon(Icons.check_circle, color: Color(0xFF57D68D), size: 11)),
+                ])),
+              ),
             ),
             const SizedBox(width: 12),
             _topIcon(Icons.ios_share, _showShareProfileSheet, size: 20),
