@@ -255,7 +255,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _activeSongTitle;
   bool get isOnMicSeat => _selectedSeat >= 0;
   bool get isCurrentSinger => _micOn;
-  bool get _canPickSongs => isOnMicSeat || isCurrentSinger;
   bool _isMultiMode = true;
   bool _roomMinimized = false;
   final Map<String, String> _memberRoles = <String, String>{};
@@ -632,42 +631,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
   }
 
-  void _showQueue() {
-    final song = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: _partyPanel,
-        title: const Text('Queue a Song', style: TextStyle(color: Colors.white)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: song, style: const TextStyle(color: Colors.white), decoration: _partyInputDecoration('Song name or singer')),
-          const SizedBox(height: 12),
-          ..._songQueue.map((s) => ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.music_note, color: _partyPink), title: Text(s, style: const TextStyle(color: Colors.white70, fontSize: 12)))),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white),
-            onPressed: () async {
-              final value = song.text.trim();
-              if (value.isEmpty) return;
-              try {
-                final user = Supabase.instance.client.auth.currentUser;
-                final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-                await _partyService.requestSong(widget.room.dbId, requester, value);
-                final rows = await _partyService.loadSongQueue(widget.room.dbId);
-                if (mounted) setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
-                if (context.mounted) Navigator.pop(context);
-                if (mounted) _info('Song added to the shared room queue.');
-              } catch (e) { if (mounted) _info('Song could not be queued: ' + e.toString()); }
-            },
-            child: const Text('Add to Queue'),
-          ),
-        ],
-      ),
-    ).whenComplete(song.dispose);
-  }
-
   Future<void> _showGifts() async {
     try {
       final members = await _partyService.loadRoomMembers(widget.room.dbId);
@@ -913,12 +876,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
-  void _skipCurrentSong() {
-    if (!_canSwitchMode && _myRole != 'Lead Singer') { _info('Only Host or Lead Singer can skip the song.'); return; }
-    setState(() { if (_songQueue.isNotEmpty) _songQueue.removeAt(0); _stageIndex = (_stageIndex + 1) % _lyrics.length; });
-    _addSystemMessage('Current song skipped by $_myRole.');
-  }
-
   void _showGiftSheet() => _showGifts();
 
   @override
@@ -1076,31 +1033,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           icon: const Icon(Icons.close, color: Colors.white70, size: 20),
         ),
       ],
-    ),
-  );
-
-  Widget _buildLevelProgress() => InkWell(
-    onTap: _showLevelTasks,
-    borderRadius: BorderRadius.circular(14),
-    child: Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF382B37), Color(0xFF29233A)]), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFFC857).withValues(alpha: 0.25))),
-      child: Row(children: [
-        _levelBadge(),
-        const SizedBox(width: 11),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Expanded(child: Text('Room EXP', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700))),
-            Text('$_roomExp / $_expTarget', style: const TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w800)),
-          ]),
-          const SizedBox(height: 7),
-          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _levelProgress, minHeight: 7, backgroundColor: Colors.white12, color: const Color(0xFFFFC857))),
-          const SizedBox(height: 4),
-          Text('${_expTarget - (_roomExp % _expTarget)} EXP to next level', style: const TextStyle(color: Colors.white54, fontSize: 9)),
-        ])),
-        const SizedBox(width: 7),
-        const Icon(Icons.chevron_right_rounded, color: Colors.white54),
-      ]),
     ),
   );
 
