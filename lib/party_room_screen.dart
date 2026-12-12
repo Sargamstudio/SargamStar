@@ -845,6 +845,338 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
+  _RoomWallpaperTheme get _selectedWallpaper => _roomWallpaperThemes.firstWhere(
+    (theme) => theme.id == _roomBackgroundTheme,
+    orElse: () => _roomWallpaperThemes.first,
+  );
+
+  Future<void> _showRoomSettings() async {
+    if (!_canManageRoles) {
+      _info('Only Owner, Co-owner, or Admin can change room background');
+      return;
+    }
+    final nameController = TextEditingController(
+      text: _roomDisplayName.isEmpty ? widget.room.name : _roomDisplayName,
+    );
+    final updatedName = await showModalBottomSheet<String?>(
+      context: context,
+      backgroundColor: _partyPanel,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            18, 16, 18, 18 + MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Room Settings', style: TextStyle(
+                color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900,
+              )),
+              const SizedBox(height: 16),
+              const Text('Room Name', style: TextStyle(
+                color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700,
+              )),
+              const SizedBox(height: 7),
+              TextField(
+                controller: nameController,
+                maxLength: 32,
+                style: const TextStyle(color: Colors.white),
+                decoration: _partyInputDecoration('Enter room name'),
+              ),
+              const SizedBox(height: 8),
+              Material(
+                color: Colors.white.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _showWallpaperSelector,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(11),
+                          gradient: LinearGradient(
+                            colors: _selectedWallpaper.colors,
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        child: const Icon(Icons.wallpaper, color: Colors.white, size: 25),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Room Background / Wallpaper', style: TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12,
+                          )),
+                          const SizedBox(height: 4),
+                          Text(
+                            _roomBackgroundUrl != null && _roomBackgroundUrl!.isNotEmpty
+                                ? 'Custom Photo'
+                                : _selectedWallpaper.title,
+                            style: const TextStyle(color: Colors.white60, fontSize: 10),
+                          ),
+                        ],
+                      )),
+                      const Icon(Icons.chevron_right, color: Colors.white60),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _partyPink,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () => Navigator.pop(sheetContext, nameController.text.trim()),
+                  child: const Text('Save Room Name', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    nameController.dispose();
+    if (updatedName != null && updatedName.trim().isNotEmpty) {
+      await _saveRoomName(updatedName.trim());
+    }
+  }
+
+  Future<void> _saveRoomName(String name) async {
+    if (!_canManageRoles) {
+      _info('Only Owner, Co-owner, or Admin can change room settings');
+      return;
+    }
+    if (name.isEmpty || name.length > 32) {
+      _info('Room name must be 1–32 characters.');
+      return;
+    }
+    try {
+      await _partyService.updateRoomSettings(widget.room.dbId, roomName: name);
+      if (mounted) setState(() => _roomDisplayName = name);
+    } catch (e) {
+      if (mounted) _info('Room name could not be updated: $e');
+    }
+  }
+
+  Future<void> _showWallpaperSelector() async {
+    if (!_canManageRoles) {
+      _info('Only Owner, Co-owner, or Admin can change room background');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _partyPanel,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 42, height: 4, decoration: BoxDecoration(
+                color: Colors.white24, borderRadius: BorderRadius.circular(8),
+              )),
+              const SizedBox(height: 14),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Room Background / Wallpaper', style: TextStyle(
+                  color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900,
+                )),
+              ),
+              const SizedBox(height: 12),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 1.55,
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(13),
+                    onTap: () => _pickCustomRoomBackground(sheetContext),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.07),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_photo_alternate_outlined, color: Colors.white, size: 27),
+                          SizedBox(height: 7),
+                          Text('+ Custom Photo', style: TextStyle(
+                            color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800,
+                          )),
+                        ],
+                      ),
+                    ),
+                  ),
+                  for (final theme in _roomWallpaperThemes)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(13),
+                      onTap: () async {
+                        Navigator.pop(sheetContext);
+                        await _applyRoomBackground(theme.id);
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: theme.colors,
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          border: Border.all(
+                            color: _roomBackgroundTheme == theme.id &&
+                                    (_roomBackgroundUrl == null || _roomBackgroundUrl!.isEmpty)
+                                ? Colors.white
+                                : Colors.white24,
+                            width: _roomBackgroundTheme == theme.id ? 2 : 1,
+                          ),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(theme.icon, color: Colors.white, size: 21),
+                            const SizedBox(height: 5),
+                            Text(theme.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                            Text(theme.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white70, fontSize: 8)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickCustomRoomBackground(BuildContext sheetContext) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 86,
+        maxWidth: 1920,
+        maxHeight: 1920,
+      );
+      if (picked == null) return;
+      final uid = Supabase.instance.client.auth.currentUser?.id;
+      if (uid == null) throw StateError('Please sign in again.');
+      final extension = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase()
+          : 'jpg';
+      if (!const {'jpg', 'jpeg', 'png', 'webp'}.contains(extension)) {
+        throw const FormatException('Choose a JPG, PNG, or WEBP image.');
+      }
+      final path = '$uid/${widget.room.dbId}/background_${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final contentType = extension == 'png'
+          ? 'image/png'
+          : extension == 'webp' ? 'image/webp' : 'image/jpeg';
+      await Supabase.instance.client.storage
+          .from('party-room-covers')
+          .uploadBinary(
+            path,
+            await picked.readAsBytes(),
+            fileOptions: FileOptions(contentType: contentType, upsert: false),
+          );
+      final url = Supabase.instance.client.storage
+          .from('party-room-covers')
+          .getPublicUrl(path);
+      if (Navigator.of(sheetContext).canPop()) Navigator.pop(sheetContext);
+      await _applyRoomBackground('neon_laser_stage', photoUrl: url);
+    } catch (e) {
+      if (mounted) _info('Custom wallpaper upload failed: $e');
+    }
+  }
+
+  Future<void> _applyRoomBackground(String theme, {String? photoUrl}) async {
+    if (!_canManageRoles) {
+      _info('Only Owner, Co-owner, or Admin can change room background');
+      return;
+    }
+    try {
+      await _partyService.updateRoomSettings(
+        widget.room.dbId,
+        backgroundTheme: theme,
+        backgroundUrl: photoUrl ?? '',
+      );
+      if (!mounted) return;
+      setState(() {
+        _roomBackgroundTheme = theme;
+        _roomBackgroundUrl = photoUrl;
+      });
+    } catch (e) {
+      if (mounted) _info('Room wallpaper could not be updated: $e');
+    }
+  }
+
+  Widget _buildRoomBackground() {
+    final theme = _selectedWallpaper;
+    if (_roomBackgroundUrl != null && _roomBackgroundUrl!.isNotEmpty) {
+      return Stack(fit: StackFit.expand, children: [
+        Image.network(
+          _roomBackgroundUrl!,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => DecoratedBox(
+            decoration: BoxDecoration(gradient: LinearGradient(
+              colors: theme.colors, begin: Alignment.topLeft, end: Alignment.bottomRight,
+            )),
+          ),
+        ),
+        Container(color: Colors.black.withOpacity(0.35)),
+      ]);
+    }
+    return Stack(fit: StackFit.expand, children: [
+      DecoratedBox(
+        decoration: BoxDecoration(gradient: LinearGradient(
+          colors: theme.colors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        )),
+      ),
+      if (theme.id == 'neon_laser_stage' || theme.id == 'cyberpunk_music_club')
+        Positioned(
+          top: 45,
+          left: -35,
+          right: -35,
+          height: 2,
+          child: Transform.rotate(
+            angle: -0.18,
+            child: Container(color: const Color(0x66FF4D9D)),
+          ),
+        ),
+      Container(color: Colors.black.withOpacity(0.35)),
+    ]);
+  }
+
   Future<void> _showRoleManager() async {
     if (!_canManageRoles) { _info('Only Owner, Co-owner or Admin can manage room roles.'); return; }
     try {
