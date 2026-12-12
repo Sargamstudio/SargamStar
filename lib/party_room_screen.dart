@@ -6,7 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
 import 'services/party_voice_service.dart';
-import 'onboarding_auth_screen.dart';
+import 'onboarding_auth_screen.dart' hide Navigator;
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
