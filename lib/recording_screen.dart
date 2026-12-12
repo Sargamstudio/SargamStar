@@ -4,7 +4,7 @@ import 'package:just_audio/just_audio.dart';\nimport 'package:supabase_flutter/s
 import 'services/audio_recording_service.dart';
 import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
-import 'services/audio_effects_service.dart';
+import 'services/audio_effects_service.dart';\nimport 'services/audio_pitch_analyzer.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
 /// camera capture and server publishing require track URLs/backend configuration.
@@ -43,7 +43,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   double _music = .55, _mic = 1, _score = 0;
   int _seconds = 0;
   String? _recordingError;
-  bool _paused = false, _hook = true, _cameraOn = false, _finished = false, _recording = false;
+  bool _paused = false, _hook = true, _cameraOn = false, _finished = false, _recording = false, _pitchAnalyzed = false;
 
   final List<_LyricLine> _lyrics = const [
     _LyricLine('दिल की राहों में', _Part.a),
@@ -88,7 +88,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     }
   }
 
-  String get _grade => '—';
+  String get _grade => !_pitchAnalyzed ? '—' : _score >= 90 ? 'SSS' : _score >= 80 ? 'SS' : _score >= 70 ? 'S' : _score >= 55 ? 'A' : 'B';
   String get _time => '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
   Color get _gradeColor => _grade == 'SSS'
       ? const Color(0xFFFFD45C)
@@ -184,7 +184,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The recording file could not be found. Please record again.')));
       return;
     }
-    setState(() { _finished = true; _paused = true; _recording = false; });
+    double? pitchScore;\n    try { pitchScore = await AudioPitchAnalyzer.analyze(path); } catch (_) {}\n    if (!mounted) return;\n    setState(() { _finished = true; _paused = true; _recording = false; _pitchAnalyzed = pitchScore != null; _score = pitchScore ?? 0; });
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => VoiceEditorScreen(
@@ -267,14 +267,14 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
                 child: CircularProgressIndicator(value: _score / 100, strokeWidth: 5,
                     backgroundColor: Colors.white12, valueColor: AlwaysStoppedAnimation<Color>(_gradeColor))),
               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Text('--', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                Text(_pitchAnalyzed ? _score.round().toString() : '--', style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
                 const Text('SCORE', style: TextStyle(color: muted, fontSize: 7)),
               ]),
             ]),
           ),
           const SizedBox(width: 13),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('VOCAL GRADE • SCORE ENGINE NOT CONNECTED', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+            const Text('PITCH STABILITY • ESTIMATE ONLY', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
             const SizedBox(height: 3),
             Text(_grade, style: TextStyle(color: _gradeColor, fontSize: 27, height: 1, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
