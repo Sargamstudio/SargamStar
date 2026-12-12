@@ -43,6 +43,25 @@ class RecordingCloudService {
     }
   }
 
+  Future<List<Map<String, dynamic>>> loadMyRecordings() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in to view cloud recordings.');
+    final rows = await _client.from('recordings').select()
+        .eq('user_id', user.id).order('created_at', ascending: false).limit(100);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<String> createPlaybackUrl(String objectPath) {
+    return _client.storage.from('recordings').createSignedUrl(objectPath, 3600);
+  }
+
+  Future<void> deleteRecording(Map<String, dynamic> row) async {
+    final id = row['id'] as String;
+    final path = row['audio_path'] as String;
+    await _client.storage.from('recordings').remove([path]);
+    await _client.from('recordings').delete().eq('id', id);
+  }
+
   int _durationSeconds(String value) {
     final parts = value.split(':');
     if (parts.length != 2) return 0;
