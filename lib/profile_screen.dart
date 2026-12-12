@@ -222,13 +222,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _photoPlaceholder(bool cover) => Container(
-    color: const Color(0xFF51435F),
-    alignment: Alignment.center,
-    child: Icon(cover ? Icons.landscape_outlined : Icons.person,
-      color: Colors.white70, size: cover ? 70 : 100),
-  );
-
   Future<void> _copySid() async {
     await Clipboard.setData(ClipboardData(text: sid));
     _notice('16-Digit SID Copied!');
@@ -1045,15 +1038,3 @@ class _tinyTag extends StatelessWidget {
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)), child: Text(text, style: TextStyle(color: fg, fontSize: 9, fontWeight: FontWeight.w800)));
 }
 
-class _TabDelegate extends SliverPersistentHeaderDelegate {
-  _TabDelegate(this.child);
-  final Widget child;
-  @override
-  double get minExtent => 43;
-  @override
-  double get maxExtent => 43;
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => child;
-  @override
-  bool shouldRebuild(covariant _TabDelegate oldDelegate) => oldDelegate.child != child;
-}
