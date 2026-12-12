@@ -1,0 +1,549 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Profile screen. Account stats, tasks and wallet are device-local demo data
+/// until a SargamStar backend and payment provider are connected.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  static const Color ink = Color(0xFF252536);
+  static const Color muted = Color(0xFF89899A);
+  static const Color pink = Color(0xFFFF4D7D);
+  static const Color purple = Color(0xFF8065D8);
+  static const int expTarget = 2000;
+  static const String userId = 'SARGAM2026123456';
+
+  int level = 18, exp = 1450, coins = 1250, diamonds = 85, wealthLevel = 6;
+  int coinsSpent = 5000, tab = 0;
+  bool vip = true, loading = true, checkedIn = false, recorded = false, gifted = false;
+  String name = 'Sargam Singer';
+  String bio = 'Music is my passion 🎵 Keep singing, keep smiling!';
+  List<String> drafts = <String>[];
+  final AudioPlayer draftPlayer = AudioPlayer();
+  String? playingPath;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfile();
+  }
+
+  @override
+  void dispose() {
+    draftPlayer.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadProfile() async {
+    final p = await SharedPreferences.getInstance();
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (p.getString('profile_task_day') != today) {
+      await p.setString('profile_task_day', today);
+      await p.setBool('profile_checkin_done', false);
+      await p.setBool('profile_record_done', false);
+      await p.setBool('profile_gift_done', false);
+    }
+    if (!mounted) return;
+    setState(() {
+      level = p.getInt('profile_user_level') ?? 18;
+      exp = p.getInt('profile_user_exp') ?? 1450;
+      coins = p.getInt('profile_coins') ?? 1250;
+      diamonds = p.getInt('profile_diamonds') ?? 85;
+      wealthLevel = p.getInt('profile_wealth_level') ?? 6;
+      coinsSpent = p.getInt('profile_coins_spent_total') ?? 5000;
+      vip = p.getBool('profile_vip') ?? true;
+      name = p.getString('profile_name') ?? 'Sargam Singer';
+      bio = p.getString('profile_bio') ?? bio;
+      checkedIn = p.getBool('profile_checkin_done') ?? false;
+      recorded = p.getBool('profile_record_done') ?? false;
+      gifted = p.getBool('profile_gift_done') ?? false;
+      drafts = p.getStringList('sargam_star_recording_drafts') ?? <String>[];
+      loading = false;
+    });
+  }
+
+  Future<void> save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('profile_user_level', level);
+    await p.setInt('profile_user_exp', exp);
+    await p.setInt('profile_coins', coins);
+    await p.setInt('profile_diamonds', diamonds);
+    await p.setInt('profile_wealth_level', wealthLevel);
+    await p.setInt('profile_coins_spent_total', coinsSpent);
+    await p.setBool('profile_vip', vip);
+    await p.setString('profile_name', name);
+    await p.setString('profile_bio', bio);
+    await p.setBool('profile_checkin_done', checkedIn);
+    await p.setBool('profile_record_done', recorded);
+    await p.setBool('profile_gift_done', gifted);
+  }
+
+  void notice(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+  }
+
+  Future<void> addExp(int amount) async {
+    setState(() {
+      exp += amount;
+      while (exp >= expTarget) {
+        exp -= expTarget;
+        level++;
+      }
+    });
+    await save();
+  }
+
+  Future<void> completeTask(String task) async {
+    if ((task == 'checkin' && checkedIn) ||
+        (task == 'record' && recorded) || (task == 'gift' && gifted)) {
+      notice('This daily task is already completed.');
+      return;
+    }
+    setState(() {
+      if (task == 'checkin') checkedIn = true;
+      if (task == 'record') recorded = true;
+      if (task == 'gift') gifted = true;
+    });
+    final reward = task == 'checkin' ? 100 : 150;
+    await addExp(reward);
+    notice('Task completed! +' + reward.toString() + ' EXP');
+  }
+
+  Future<void> copyId() async {
+    await Clipboard.setData(const ClipboardData(text: userId));
+    notice('User ID copied');
+  }
+
+  Future<void> editProfile() async {
+    final n = TextEditingController(text: name);
+    final b = TextEditingController(text: bio);
+    final ok = await showDialog<bool>(context: context, builder: (d) =>
+      AlertDialog(title: const Text('Edit profile'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: n, maxLength: 28, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(controller: b, maxLength: 100, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Save')),
+        ]));
+    if (ok == true) {
+      setState(() {
+        if (n.text.trim().isNotEmpty) name = n.text.trim();
+        bio = b.text.trim();
+      });
+      await save();
+    }
+    n.dispose();
+    b.dispose();
+  }
+
+  Widget progressBar() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [
+      Text(exp.toString() + ' / ' + expTarget.toString() + ' EXP',
+        style: const TextStyle(color: purple, fontWeight: FontWeight.w800)),
+      const Spacer(),
+      Text('Next: Lv.' + (level + 1).toString(),
+        style: const TextStyle(color: muted, fontSize: 11)),
+    ]),
+    const SizedBox(height: 7),
+    ClipRRect(borderRadius: BorderRadius.circular(10),
+      child: LinearProgressIndicator(value: exp / expTarget, minHeight: 9,
+        backgroundColor: const Color(0xFFECE8F8), color: purple)),
+  ]);
+
+  Widget taskTile(String title, String reward, IconData icon, bool done, VoidCallback action) =>
+    ListTile(contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(backgroundColor: const Color(0xFFFFEDF2),
+        child: Icon(icon, color: pink)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(reward),
+      trailing: done ? const Icon(Icons.check_circle, color: Colors.green)
+        : TextButton(onPressed: action, child: const Text('Do')));
+
+  Future<void> showLevelDetails() async {
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheet) => StatefulBuilder(builder: (context, refresh) =>
+        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(
+              color: Colors.black12, borderRadius: BorderRadius.circular(8)))),
+            const SizedBox(height: 18),
+            Text('User Level  Lv.' + level.toString(),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            progressBar(),
+            const SizedBox(height: 18),
+            const Text('DAILY TASKS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+            taskTile('Daily check-in', 'Earn 100 EXP', Icons.calendar_today, checkedIn, () async {
+              await completeTask('checkin'); refresh(() {});
+            }),
+            taskTile('Record a song', 'Earn 150 EXP', Icons.mic, recorded, () async {
+              await completeTask('record'); refresh(() {});
+            }),
+            taskTile('Send a gift', 'Earn 150 EXP', Icons.card_giftcard, gifted, () async {
+              Navigator.pop(sheet);
+              await showGiftSheet();
+            }),
+            const Text('Daily tasks reset every day. Progress is saved on this device.',
+              style: TextStyle(color: muted, fontSize: 11)),
+          ]))));
+  }
+
+  Future<void> showGiftSheet() async {
+    final gifts = <Map<String, Object>>[
+      {'name': 'Rose', 'cost': 100, 'icon': Icons.local_florist},
+      {'name': 'Heart', 'cost': 300, 'icon': Icons.favorite},
+      {'name': 'Star', 'cost': 500, 'icon': Icons.star},
+    ];
+    await showModalBottomSheet<void>(context: context, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) => SafeArea(child: Padding(padding: const EdgeInsets.all(18),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Send a gift', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          ...gifts.map((gift) => ListTile(
+            leading: Icon(gift['icon'] as IconData, color: pink),
+            title: Text(gift['name'] as String),
+            trailing: Text(gift['cost'].toString() + ' coins'),
+            onTap: () async {
+              Navigator.pop(sheet);
+              await spendCoins(gift['cost'] as int);
+            })),
+        ]))));
+  }
+
+  Future<void> spendCoins(int amount) async {
+    if (coins < amount) {
+      notice('Not enough coins. Recharge your wallet first.');
+      return;
+    }
+    setState(() {
+      coins -= amount;
+      coinsSpent += amount;
+      wealthLevel = 1 + coinsSpent ~/ 1000;
+    });
+    await save();
+    await completeTask('gift');
+    notice('Gift sent. Wealth level progress updated.');
+  }
+
+  Future<void> showWallet(bool diamondWallet) async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) => SafeArea(child: Padding(padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(diamondWallet ? 'Diamonds & Rewards' : 'Recharge Coins',
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Text(diamondWallet ? 'Balance: ' + diamonds.toString() + ' diamonds'
+            : 'Balance: ' + coins.toString() + ' coins',
+            style: const TextStyle(color: muted)),
+          if (diamondWallet) ...[
+            const ListTile(leading: Icon(Icons.emoji_events, color: Colors.amber),
+              title: Text('Daily reward'), subtitle: Text('Claim 5 demo diamonds')),
+            FilledButton(onPressed: () async {
+              Navigator.pop(sheet);
+              setState(() => diamonds += 5);
+              await save();
+              notice('5 demo diamonds added. No real payment or reward service is connected.');
+            }, child: const Text('Claim reward')),
+          ] else ...[
+            const Padding(padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Demo recharge only. No real payment is processed.',
+                style: TextStyle(color: muted, fontSize: 11))),
+            ...[500, 1200, 3000].map((amount) => ListTile(
+              leading: const Icon(Icons.monetization_on, color: Colors.orange),
+              title: Text(amount.toString() + ' coins'),
+              trailing: const Text('DEMO', style: TextStyle(color: pink, fontWeight: FontWeight.w900)),
+              onTap: () async {
+                Navigator.pop(sheet);
+                setState(() => coins += amount);
+                await save();
+                notice(amount.toString() + ' demo coins added. No payment taken.');
+              })),
+          ],
+        ]))));
+  }
+
+  Future<void> refreshDrafts() async {
+    final p = await SharedPreferences.getInstance();
+    if (mounted) setState(() => drafts = p.getStringList('sargam_star_recording_drafts') ?? <String>[]);
+  }
+
+  List<_Draft> get parsedDrafts => drafts.map((entry) {
+    final parts = entry.split('|');
+    if (parts.length < 5) return null;
+    return _Draft(parts[0], parts[1], parts[2], parts[3], parts.sublist(4).join('|'));
+  }).whereType<_Draft>().toList();
+
+  Future<void> playDraft(_Draft draft) async {
+    if (!await File(draft.path).exists()) {
+      notice('Recording file is missing on this device.');
+      await refreshDrafts();
+      return;
+    }
+    try {
+      if (playingPath == draft.path) {
+        await draftPlayer.pause();
+        setState(() => playingPath = null);
+      } else {
+        await draftPlayer.setFilePath(draft.path);
+        setState(() => playingPath = draft.path);
+        await draftPlayer.play();
+      }
+    } catch (e) {
+      notice('Could not play recording: ' + e.toString());
+    }
+  }
+
+  Future<void> deleteDraft(_Draft draft) async {
+    final p = await SharedPreferences.getInstance();
+    final updated = List<String>.from(drafts)
+      ..removeWhere((entry) => entry.contains('|' + draft.path + '|'));
+    await p.setStringList('sargam_star_recording_drafts', updated);
+    try {
+      final file = File(draft.path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      drafts = updated;
+      if (playingPath == draft.path) playingPath = null;
+    });
+    notice('Draft deleted from this device.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator(color: pink));
+    return SafeArea(child: RefreshIndicator(onRefresh: loadProfile,
+      child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
+        SliverToBoxAdapter(child: profileHeader()),
+        SliverToBoxAdapter(child: levelWalletSection()),
+        SliverToBoxAdapter(child: contentTabs()),
+        SliverToBoxAdapter(child: selectedContent()),
+        const SliverToBoxAdapter(child: SizedBox(height: 28)),
+      ])));
+  }
+
+  Widget profileHeader() => Column(children: [
+    SizedBox(height: 154, child: Stack(clipBehavior: Clip.none, children: [
+      Container(height: 126, width: double.infinity,
+        decoration: const BoxDecoration(gradient: LinearGradient(
+          colors: [Color(0xFF6655A9), Color(0xFFFF7D9E)],
+          begin: Alignment.topLeft, end: Alignment.bottomRight)),
+        child: Stack(children: [
+          Positioned(right: 18, top: 12, child: Icon(Icons.music_note, size: 110,
+            color: Colors.white.withValues(alpha: .15))),
+          const Positioned(left: 18, top: 18, child: Text('MY MUSIC SPACE',
+            style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 2))),
+          Positioned(right: 8, top: 4, child: IconButton(onPressed: editProfile,
+            icon: const Icon(Icons.edit, color: Colors.white))),
+        ])),
+      Positioned(left: 18, bottom: 0, child: Container(padding: const EdgeInsets.all(3),
+        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+        child: const CircleAvatar(radius: 43, backgroundColor: Color(0xFFFFE2EB),
+          child: Icon(Icons.person, color: pink, size: 48)))),
+      Positioned(left: 116, right: 12, bottom: 4, child: Row(children: [
+        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ink))),
+        if (vip) ...[
+          const SizedBox(width: 6),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(gradient: const LinearGradient(
+              colors: [Color(0xFFFFD979), Color(0xFFFFA33B)]), borderRadius: BorderRadius.circular(5)),
+            child: const Text('VIP', style: TextStyle(color: Color(0xFF713D0A),
+              fontSize: 9, fontWeight: FontWeight.w900))),
+        ],
+        const Spacer(),
+        IconButton(onPressed: editProfile, icon: const Icon(Icons.edit_outlined, size: 19)),
+      ])),
+    ])),
+    Padding(padding: const EdgeInsets.fromLTRB(18, 2, 18, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('ID: ', style: TextStyle(color: muted, fontSize: 11)),
+          const Text(userId, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 4),
+          InkWell(onTap: copyId, child: const Icon(Icons.copy, size: 14, color: muted)),
+          const Spacer(),
+          Text('Lv.' + level.toString(), style: const TextStyle(color: purple, fontSize: 11, fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 7),
+        Text(bio.isEmpty ? 'Add a short bio about yourself.' : bio,
+          maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: muted, fontSize: 12, height: 1.35)),
+        const SizedBox(height: 14),
+        Row(children: [
+          countItem('Following', '328'), verticalDivider(),
+          countItem('Followers', '1.2K'), verticalDivider(),
+          countItem('Gifts', '856'),
+        ]),
+      ])),
+  ]);
+
+  Widget countItem(String label, String value) => Expanded(child: Column(children: [
+    Text(value, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 2),
+    Text(label, style: const TextStyle(color: muted, fontSize: 10)),
+  ]));
+
+  Widget verticalDivider() => Container(height: 28, width: 1, color: const Color(0xFFECECF2));
+
+  Widget levelWalletSection() => Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+    child: Column(children: [
+      InkWell(onTap: showLevelDetails, borderRadius: BorderRadius.circular(16),
+        child: Container(padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFECECF2))),
+          child: Column(children: [
+            Row(children: [
+              Container(width: 42, height: 42, decoration: BoxDecoration(
+                color: const Color(0xFFF0ECFF), borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.military_tech, color: purple, size: 25)),
+              const SizedBox(width: 10),
+              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('USER LEVEL', style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w900)),
+                Text('Tap to view EXP and daily tasks', style: TextStyle(color: muted, fontSize: 10)),
+              ])),
+              Text('Lv.' + level.toString(), style: const TextStyle(color: purple, fontWeight: FontWeight.w900)),
+              const Icon(Icons.chevron_right, color: muted),
+            ]),
+            const SizedBox(height: 12),
+            progressBar(),
+          ]))),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: walletCard(Icons.monetization_on, 'Coins', coins.toString(),
+          const Color(0xFFFFA62B), () => showWallet(false))),
+        const SizedBox(width: 10),
+        Expanded(child: walletCard(Icons.diamond, 'Diamonds', diamonds.toString(),
+          const Color(0xFF43BBD2), () => showWallet(true))),
+      ]),
+      const SizedBox(height: 10),
+      InkWell(onTap: showLevelDetails, borderRadius: BorderRadius.circular(14),
+        child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(color: const Color(0xFFFFF7E9), borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFFFE4B7))),
+          child: Row(children: [
+            const Icon(Icons.workspace_premium, color: Color(0xFFE2A12D), size: 26),
+            const SizedBox(width: 9),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('WEALTH LEVEL  •  Lv.' + wealthLevel.toString(),
+                style: const TextStyle(color: Color(0xFF80551A), fontSize: 12, fontWeight: FontWeight.w900)),
+              const Text('Upgrade by spending coins on gifts',
+                style: TextStyle(color: Color(0xFF9B7846), fontSize: 10)),
+            ])),
+            const Icon(Icons.chevron_right, color: Color(0xFF9B7846)),
+          ]))),
+    ]));
+
+  Widget walletCard(IconData icon, String title, String value, Color color, VoidCallback action) =>
+    InkWell(onTap: action, borderRadius: BorderRadius.circular(14),
+      child: Container(padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFECECF2))),
+        child: Row(children: [
+          Icon(icon, color: color, size: 25), const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: muted, fontSize: 10)),
+            Text(value, style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
+          ])),
+          Icon(title == 'Coins' ? Icons.add_circle : Icons.card_giftcard, color: color, size: 18),
+        ])));
+
+  Widget contentTabs() {
+    const labels = ['Covers', 'Albums', 'Moments', 'Local Drafts'];
+    return Container(color: Colors.white, child: Row(children: List.generate(labels.length, (i) =>
+      Expanded(child: InkWell(onTap: () {
+        setState(() => tab = i);
+        if (i == 3) refreshDrafts();
+      }, child: Padding(padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(children: [
+          Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: tab == i ? pink : muted,
+              fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600)),
+          const SizedBox(height: 8),
+          Container(height: 2, width: 34, decoration: BoxDecoration(
+            color: tab == i ? pink : Colors.transparent, borderRadius: BorderRadius.circular(2))),
+        ])))))));
+  }
+
+  Widget selectedContent() {
+    if (tab == 3) return draftsContent();
+    final titles = ['No covers published yet', 'No albums yet', 'No moments yet'];
+    final subtitles = [
+      'Your published song covers will appear here.',
+      'Create an album to collect your favourite covers.',
+      'Your shared music moments will appear here.',
+    ];
+    final icons = [Icons.mic_none, Icons.library_music_outlined, Icons.photo_camera_outlined];
+    return Container(width: double.infinity, color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(24, 38, 24, 44),
+      child: Column(children: [
+        Icon(icons[tab], size: 46, color: const Color(0xFFD0CFD9)),
+        const SizedBox(height: 12),
+        Text(titles[tab], style: const TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text(subtitles[tab], textAlign: TextAlign.center,
+          style: const TextStyle(color: muted, fontSize: 11)),
+      ]));
+  }
+
+  Widget draftsContent() {
+    final list = parsedDrafts;
+    if (list.isEmpty) return Container(width: double.infinity, color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(24, 38, 24, 44),
+      child: Column(children: [
+        const Icon(Icons.drafts_outlined, size: 48, color: Color(0xFFD0CFD9)),
+        const SizedBox(height: 12),
+        const Text('No local drafts found', style: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        const Text('Finish a recording and save it as a draft to see it here.',
+          textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: refreshDrafts, icon: const Icon(Icons.refresh),
+          label: const Text('Refresh drafts')),
+      ]));
+    return Container(color: Colors.white, child: Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Row(children: [
+          const Expanded(child: Text('Saved on this device', style: TextStyle(color: muted, fontSize: 10))),
+          Text(list.length.toString() + ' drafts', style: const TextStyle(color: muted, fontSize: 10)),
+          IconButton(onPressed: refreshDrafts, icon: const Icon(Icons.refresh, size: 18, color: muted)),
+        ])),
+      ...list.map((draft) => ListTile(
+        leading: Container(width: 44, height: 44,
+          decoration: BoxDecoration(gradient: const LinearGradient(
+            colors: [Color(0xFFFF789D), Color(0xFF8D70D9)]), borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.music_note, color: Colors.white)),
+        title: Text(draft.song, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        subtitle: Text(draft.artist + ' • ' + draft.duration,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: muted)),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(onPressed: () => playDraft(draft),
+            icon: Icon(playingPath == draft.path ? Icons.pause_circle : Icons.play_circle,
+              color: pink, size: 27)),
+          IconButton(onPressed: () => deleteDraft(draft),
+            icon: const Icon(Icons.delete_outline, color: muted, size: 21)),
+        ]))),
+    ]));
+  }
+}
+
+class _Draft {
+  const _Draft(this.date, this.path, this.song, this.artist, this.duration);
+  final String date, path, song, artist, duration;
+}
