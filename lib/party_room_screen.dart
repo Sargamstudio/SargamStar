@@ -252,6 +252,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   int _roomLevel = 12;
   int _selectedSeat = -1;
   int _stageIndex = 0;
+  bool get isOnMicSeat => _selectedSeat >= 0;
+  bool get isCurrentSinger => _micOn;
+  bool get _canPickSongs => isOnMicSeat || isCurrentSinger;
   bool _isMultiMode = true;
   bool _roomMinimized = false;
   final Map<String, String> _memberRoles = <String, String>{};
@@ -847,10 +850,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         Text(widget.room.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
         Text('ID: ${widget.room.id}', style: const TextStyle(color: Colors.white54, fontSize: 9)),
         InkWell(onTap: _showLevelTasks, child: Row(children: [
-          Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(5)), child: Text('Lv.$_roomLevel', style: const TextStyle(color: Color(0xFF4B2500), fontSize: 9, fontWeight: FontWeight.w900))),
-          const SizedBox(width: 5),
-          SizedBox(width: 64, child: LinearProgressIndicator(value: _levelProgress, minHeight: 4, backgroundColor: Colors.white12, color: const Color(0xFFFFC857))),
-          const SizedBox(width: 4), Text('$_roomExp/$_expTarget', style: const TextStyle(color: Colors.white54, fontSize: 8)),
+          Container(height: 15, padding: const EdgeInsets.symmetric(horizontal: 4), alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(4)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.workspace_premium_rounded, color: Color(0xFF4B2500), size: 12), const SizedBox(width: 2), Text('Lv.$_roomLevel', style: const TextStyle(color: Color(0xFF4B2500), fontSize: 9, fontWeight: FontWeight.w900))])),
+          const SizedBox(width: 4),
+          SizedBox(width: 58, child: ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: _levelProgress, minHeight: 3.5, backgroundColor: Colors.white12, color: const Color(0xFFFFC857)))),
+          const SizedBox(width: 3), Text('$_roomExp/$_expTarget', style: const TextStyle(color: Colors.white54, fontSize: 9)),
         ])),
       ])),
       Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(20)), child: Text('👥 $_onlineCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
@@ -916,7 +919,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       ]),
       const SizedBox(height: 13),
       if (!_isMultiMode) ...[
-        Container(width: 92, height: 92, decoration: BoxDecoration(shape: BoxShape.circle, gradient: const LinearGradient(colors: [_partyPink, Color(0xFF7654C8)]), boxShadow: [BoxShadow(color: _partyPink.withValues(alpha: .35), blurRadius: 25)]), child: const Icon(Icons.mic, color: Colors.white, size: 44)),
+        if (_canPickSongs) Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: _partyPink), child: const Icon(Icons.mic, color: Colors.white, size: 20)),
         const SizedBox(height: 8), const Text('Now Singing', style: TextStyle(color: Colors.white54, fontSize: 10)),
         Text(_songQueue.isNotEmpty ? _songQueue.first : 'Waiting for a song', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
         const SizedBox(height: 8),
@@ -932,7 +935,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       const SizedBox(height: 6), ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: .78, minHeight: 5, backgroundColor: Colors.white12, color: _partyPink)),
       const SizedBox(height: 7),
       if (!_isMultiMode) Container(width: double.infinity, padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(10)), child: Text('Next in Queue  •  ${_songQueue.length > 1 ? _songQueue[1] : 'No next song'}', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
-      if (_isMultiMode && _songQueue.isNotEmpty) Row(children: [
+      if (_canPickSongs && _isMultiMode && _songQueue.isNotEmpty) Row(children: [
         Expanded(child: Text('♫ ${_songQueue.first}', style: const TextStyle(color: Colors.white70, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis)),
         TextButton(onPressed: _skipCurrentSong, child: const Text('Skip', style: TextStyle(color: _partyPink, fontWeight: FontWeight.w900))),
       ]),
@@ -983,15 +986,20 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     decoration: const BoxDecoration(color: Color(0xFF191923), border: Border(top: BorderSide(color: Colors.white10))),
     child: SafeArea(top: false, child: Row(children: [
       Expanded(child: Container(height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(24)), child: TextField(controller: _chatController, style: const TextStyle(color: Colors.white, fontSize: 11), textInputAction: TextInputAction.send, onSubmitted: (_) => _sendChat(), decoration: const InputDecoration(hintText: 'Say something...', hintStyle: TextStyle(color: Colors.white38, fontSize: 10), contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11), border: InputBorder.none)))),
-      const SizedBox(width: 6), _dockButton(_micOn ? Icons.mic : Icons.mic_off, _togglePartyMic, active: _micOn),
-      _dockButton(Icons.queue_music, _showQueue, badge: _songQueue.length),
+      if (_canPickSongs) ...[
+        const SizedBox(width: 5),
+        _dockButton(_micOn ? Icons.mic : Icons.mic_off, _togglePartyMic, active: _micOn, size: 36),
+        const SizedBox(width: 4),
+        _dockButton(Icons.queue_music_rounded, _showQueue, badge: _songQueue.length, size: 36),
+      ],
+      const SizedBox(width: 4),
       _dockButton(Icons.card_giftcard, _showGiftSheet, active: true),
       _dockButton(Icons.more_horiz, _showRoomTools),
     ])),
   );
 
-  Widget _dockButton(IconData icon, VoidCallback onTap, {int badge = 0, bool active = false}) => SizedBox(width: 43, height: 43, child: Stack(clipBehavior: Clip.none, children: [
-    Material(color: active ? _partyPink : Colors.white.withValues(alpha: .08), shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Center(child: Icon(icon, color: Colors.white, size: 20)))),
+  Widget _dockButton(IconData icon, VoidCallback onTap, {int badge = 0, bool active = false, double size = 43}) => SizedBox(width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
+    Material(color: active ? _partyPink : Colors.white.withValues(alpha: .08), shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Center(child: Icon(icon, color: Colors.white, size: size == 36 ? 20 : 20)))),
     if (badge > 0) Positioned(right: -2, top: -3, child: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle), child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)))),
   ]));
 
