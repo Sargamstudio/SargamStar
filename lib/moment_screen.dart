@@ -134,7 +134,6 @@ class _MomentScreenState extends State<MomentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final order = _tab == 0 ? [1, 0, 2] : _tab == 1 ? [2, 0, 1] : [0, 1, 2];
     return SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 8), child: Row(children: [
         const Text('Moment', style: TextStyle(color: _ink, fontSize: 23, fontWeight: FontWeight.w900)),
