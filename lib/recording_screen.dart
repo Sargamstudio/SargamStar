@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';\nimport 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/audio_recording_service.dart';
 import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
-import 'services/audio_effects_service.dart';\nimport 'services/audio_pitch_analyzer.dart';
+import 'services/audio_effects_service.dart';
+import 'services/audio_pitch_analyzer.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
 /// camera capture and server publishing require track URLs/backend configuration.
@@ -184,7 +186,10 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The recording file could not be found. Please record again.')));
       return;
     }
-    double? pitchScore;\n    try { pitchScore = await AudioPitchAnalyzer.analyze(path); } catch (_) {}\n    if (!mounted) return;\n    setState(() { _finished = true; _paused = true; _recording = false; _pitchAnalyzed = pitchScore != null; _score = pitchScore ?? 0; });
+    double? pitchScore;
+    try { pitchScore = await AudioPitchAnalyzer.analyze(path); } catch (_) {}
+    if (!mounted) return;
+    setState(() { _finished = true; _paused = true; _recording = false; _pitchAnalyzed = pitchScore != null; _score = pitchScore ?? 0; });
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => VoiceEditorScreen(
