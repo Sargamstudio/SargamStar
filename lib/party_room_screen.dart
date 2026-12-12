@@ -272,8 +272,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _micRequestsSubscription;
   List<Map<String, dynamic>> _pendingMicRequests = <Map<String, dynamic>>[];
   String? _floatingReaction;
+  String? _floatingGiftBanner;
   String? _activeGame;
   Timer? _reactionTimer;
+  Timer? _giftTimer;
   String _roomDisplayName = '';
   String _roomBackgroundTheme = 'neon_laser_stage';
   String? _roomBackgroundUrl;
@@ -459,8 +461,22 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           });
         } else if (type == 'game') {
           final game = payload['game'] as String? ?? 'Room Game';
-          setState(() => _activeGame = game);
-          _addSystemMessage('Room game started: $game');
+          final action = payload['action'] as String?;
+          if (action == null) {
+            setState(() => _activeGame = game);
+            _addSystemMessage('Room game started: $game');
+          } else {
+            final player = payload['player'] as String? ?? 'A room member';
+            final result = payload['result'] as String? ?? action;
+            _addSystemMessage('$player · $game: $result');
+          }
+        } else if (type == 'gift') {
+          final message = payload['message'] as String? ?? 'A virtual gift was sent!';
+          setState(() => _floatingGiftBanner = message);
+          _giftTimer?.cancel();
+          _giftTimer = Timer(const Duration(seconds: 4), () {
+            if (mounted) setState(() => _floatingGiftBanner = null);
+          });
         }
       }, onError: (Object error) { if (mounted) _info('Room event updates failed: $error'); });
       _seatSubscription = _partyService.watchSeats(widget.room.dbId).listen((rows) {
@@ -497,6 +513,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _roomEventsSubscription?.cancel();
     _micRequestsSubscription?.cancel();
     _reactionTimer?.cancel();
+    _giftTimer?.cancel();
     _presenceTimer?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
     _voiceService.disconnect();
@@ -886,6 +903,69 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     } catch (e) {
       if (mounted) _info('Could not load room singers: ${e.toString()}');
     }
+  }
+
+  Future<void> _showActiveGamePanel() async {
+    final game = _activeGame;
+    if (game == null) return;
+    final guessController = TextEditingController();
+    final outcomes = ['Bonus turn', 'Sing a chorus', 'Send a compliment', 'Choose the next song'];
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetContext).viewInsets.bottom + 18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(game, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          if (game == 'Ludo Room')
+            ElevatedButton.icon(onPressed: () async {
+              final roll = (DateTime.now().microsecondsSinceEpoch % 6) + 1;
+              await _sendGameAction('roll', 'rolled $roll');
+              if (sheetContext.mounted) Navigator.pop(sheetContext);
+            }, icon: const Icon(Icons.casino), label: const Text('Roll Dice')),
+          if (game == 'Guess the Song') ...[
+            TextField(controller: guessController, style: const TextStyle(color: Colors.white),
+              decoration: _partyInputDecoration('Enter your song guess')),
+            const SizedBox(height: 8),
+            ElevatedButton(onPressed: () async {
+              final guess = guessController.text.trim();
+              if (guess.isEmpty) return;
+              await _sendGameAction('guess', 'guessed "$guess"');
+              if (sheetContext.mounted) Navigator.pop(sheetContext);
+            }, child: const Text('Submit Guess')),
+          ],
+          if (game == 'Truth or Dare')
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () async {
+                await _sendGameAction('truth', 'chose Truth');
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+              }, child: const Text('Truth'))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton(onPressed: () async {
+                await _sendGameAction('dare', 'chose Dare');
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+              }, child: const Text('Dare'))),
+            ]),
+          if (game == 'Lucky Wheel')
+            ElevatedButton.icon(onPressed: () async {
+              final result = outcomes[DateTime.now().microsecondsSinceEpoch % outcomes.length];
+              await _sendGameAction('spin', 'won: $result');
+              if (sheetContext.mounted) Navigator.pop(sheetContext);
+            }, icon: const Icon(Icons.cyclone), label: const Text('Spin the Wheel')),
+        ]),
+      )),
+    );
+    guessController.dispose();
+  }
+
+  Future<void> _sendGameAction(String action, String result) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    final player = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+    try {
+      await _partyService.postRoomEvent(widget.room.dbId, 'game', {
+        'game': _activeGame ?? 'Room Game', 'action': action, 'result': result, 'player': player,
+      });
+    } catch (e) { if (mounted) _info('Game action failed: $e'); }
   }
 
   void _showMiniGames() {
@@ -1698,16 +1778,28 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   color: const Color(0xEE202033),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
                     side: const BorderSide(color: Color(0xFF4DD0E1))),
-                  child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-                    const Icon(Icons.sports_esports, color: Color(0xFF4DD0E1), size: 20),
-                    const SizedBox(width: 9),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_activeGame!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                      const Text('Room game is live · Tap to join the round', style: TextStyle(color: Colors.white60, fontSize: 10)),
+                  child: InkWell(onTap: _showActiveGamePanel, borderRadius: BorderRadius.circular(14),
+                    child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+                      const Icon(Icons.sports_esports, color: Color(0xFF4DD0E1), size: 20),
+                      const SizedBox(width: 9),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(_activeGame!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                        const Text('Room game is live · Tap to play', style: TextStyle(color: Colors.white60, fontSize: 10)),
+                      ])),
+                      const Icon(Icons.play_circle_fill, color: Color(0xFF4DD0E1), size: 22),
+                      IconButton(onPressed: () => setState(() => _activeGame = null),
+                        icon: const Icon(Icons.close, color: Colors.white54, size: 17)),
                     ])),
-                    IconButton(onPressed: () => setState(() => _activeGame = null),
-                      icon: const Icon(Icons.close, color: Colors.white54, size: 17)),
-                  ])),
+                  ),
+                )),
+              if (_floatingGiftBanner != null)
+                Positioned(left: 20, right: 20, bottom: 50, child: IgnorePointer(
+                  child: Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                    decoration: BoxDecoration(color: const Color(0xEE292034), borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFFF4081))),
+                    child: Text('🎁 $_floatingGiftBanner', textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ),
                 )),
             ])),
         _buildActions(),
