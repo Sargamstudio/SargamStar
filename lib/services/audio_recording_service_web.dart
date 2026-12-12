@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:record/record.dart';
 import 'audio_file_access.dart';
-import 'audio_recording_service.dart';
+import 'audio_recording_exception.dart';
 
 class AudioRecordingService {
   final AudioRecorder _recorder = AudioRecorder();
