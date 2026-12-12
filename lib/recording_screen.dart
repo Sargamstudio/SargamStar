@@ -43,10 +43,10 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   final AudioRecordingService _audio = AudioRecordingService();
   final AudioPlayer _musicPlayer = AudioPlayer();
   Timer? _timer;
-  double _music = .55, _mic = 1, _score = 0;
+  double _music = .55, _score = 0;
   int _seconds = 0;
   String? _recordingError;
-  bool _paused = false, _hook = true, _cameraOn = false, _finished = false, _recording = false, _pitchAnalyzed = false;
+  bool _paused = false, _hook = true, _finished = false, _recording = false, _pitchAnalyzed = false;
 
   final List<_LyricLine> _lyrics = const [
     _LyricLine('दिल की राहों में', _Part.a),
@@ -481,7 +481,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   String _effect = 'None';
   double _reverb = .35;
   double _sync = 0;
-  double _voiceVolume = 1, _musicVolume = 1;
+  double _voiceVolume = 1;
   final AudioPlayer _previewPlayer = AudioPlayer();
   bool _previewing = false;
   bool _saving = false;
