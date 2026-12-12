@@ -84,14 +84,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     List<Map<String, dynamic>>? recordings;
     var storedSid = prefs.getString('sargamstar_profile_sid');
 
-    if (storedSid == null || !RegExp(r'^\d{16}$').hasMatch(storedSid)) {
+    if (storedSid == null || !RegExp(r'^\\d{16}$').hasMatch(storedSid)) {
       storedSid = generate16DigitSid();
       await prefs.setString('sargamstar_profile_sid', storedSid);
     }
 
     try {
       final service = ProfileService();
-    if (storedSid == null || !RegExp(r'^\d{16}$').hasMatch(storedSid)) {
+      remoteName = await service.loadDisplayName();
       stats = await service.loadAccountStats();
       progress = await service.loadProgress();
       recordings = await RecordingCloudService().loadMyRecordings();
