@@ -41,10 +41,12 @@ class UserSession extends ChangeNotifier {
   String roomId = '';
   int userLevel = 1, userCoins = 0, userDiamonds = 0;
   bool isLoggedIn = false, facebookConnected = false, emailConnected = false, phoneConnected = false;
+  bool forceAuthScreen = false;
 
   Future<void> restore() async {
     final p = await SharedPreferences.getInstance();
     isLoggedIn = p.getBool('sargam_session_logged_in') ?? false;
+    forceAuthScreen = p.getBool('sargam_force_auth_screen') ?? false;
     if (!isLoggedIn) return;
     userName = p.getString('sargam_session_name') ?? 'Sargam Singer';
     loginMethod = p.getString('sargam_session_method') ?? 'Phone';
@@ -73,8 +75,10 @@ class UserSession extends ChangeNotifier {
     phoneNumber = phone; email = emailAddress; gender = userGender;
     facebookConnected = facebook; emailConnected = emailLink; phoneConnected = phoneLink;
     isLoggedIn = true;
+    forceAuthScreen = false;
     final p = await SharedPreferences.getInstance();
     await p.setBool('sargam_session_logged_in', true);
+    await p.setBool('sargam_force_auth_screen', false);
     await p.setString('sargam_session_name', userName);
     await p.setString('sargam_session_method', loginMethod);
     await p.setString('sargam_session_contact', contactInfo);
@@ -145,7 +149,8 @@ class UserSession extends ChangeNotifier {
     }
     userName = 'Sargam Singer'; loginMethod = ''; contactInfo = ''; userSid = '';
     avatarUrl = null; phoneNumber = null; email = null; gender = null;
-    userLevel = 1; userCoins = 0; userDiamonds = 0; isLoggedIn = false;
+    await p.setBool('sargam_force_auth_screen', true);
+    userLevel = 1; userCoins = 0; userDiamonds = 0; isLoggedIn = false; forceAuthScreen = true;
     facebookConnected = false; emailConnected = false; phoneConnected = false;
     notifyListeners();
   }
@@ -228,7 +233,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           return const MainNavigationScreen();
         }
         _identityCheckStarted = false;
-        return const LanguageSelectScreen();
+        return UserSession.instance.forceAuthScreen ? const StarMakerAuthScreen() : const LanguageSelectScreen();
       });
   }
 }
