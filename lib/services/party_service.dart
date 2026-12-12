@@ -62,6 +62,16 @@ class PartyService {
         'display_name': name, 'muted': false,
       }, onConflict: 'room_id,seat_number', ignoreDuplicates: true);
     }
+    await _client.rpc('cleanup_stale_party_presence', params: {'p_room_id': roomId});
+    await touchRoomPresence(roomId);
+  }
+
+  Future<void> touchRoomPresence(String roomId) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _client.from('party_room_members').update({'last_seen_at': now})
+        .eq('room_id', roomId).eq('user_id', _uid);
+    await _client.from('party_room_seats').update({'last_seen_at': now})
+        .eq('room_id', roomId).eq('user_id', _uid);
   }
 
   Future<Set<String>> loadFollowingIds() async {
