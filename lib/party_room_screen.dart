@@ -914,10 +914,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF33213D), Color(0xFF1A263B)]), border: Border.all(color: Colors.white10)),
     child: Column(children: [
       Row(children: [
-        const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 18),
-        const SizedBox(width: 7),
+        if (_isMultiMode) const Icon(Icons.graphic_eq_rounded, color: _partyPink, size: 18),
+        if (_isMultiMode) const SizedBox(width: 7),
         Expanded(child: Text(_isMultiMode ? 'MULTI MODE • LIVE LYRICS' : 'SOLO KARAOKE STAGE', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1))),
         if (!_isMultiMode && _micOn) Container(width: 27, height: 27, decoration: const BoxDecoration(color: _partyPink, shape: BoxShape.circle), child: const Icon(Icons.mic_rounded, color: Colors.white, size: 16)),
+        if (!_isMultiMode && !_micOn) const SizedBox(width: 27, height: 27),
         const SizedBox(width: 7),
         Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.red.withValues(alpha: .18), borderRadius: BorderRadius.circular(10)), child: const Text('● LIVE', style: TextStyle(color: Color(0xFFFF7373), fontSize: 9, fontWeight: FontWeight.w900))),
       ]),
