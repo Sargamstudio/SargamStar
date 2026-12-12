@@ -16,7 +16,7 @@ class AudioRecordingService {
     if (!await recordings.exists()) await recordings.create(recursive: true);
     final path = '${recordings.path}/sargam_${DateTime.now().millisecondsSinceEpoch}.wav';
     await _recorder.start(const RecordConfig(
-      encoder: AudioEncoder.wav, sampleRate: 44100, numChannels: 1,
+      encoder: AudioEncoder.wav, sampleRate: 48000, numChannels: 1,
     ), path: path);
     _currentPath = path;
     return path;
