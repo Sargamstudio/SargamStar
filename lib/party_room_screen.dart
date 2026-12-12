@@ -831,61 +831,49 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
-  void _showRoleManager() {
+  Future<void> _showRoleManager() async {
     if (!_canManageRoles) { _info('Only Owner, Co-owner or Admin can manage room roles.'); return; }
-    const roleDescriptions = <String, String>{
-      'Owner': 'Controls the room, mode, roles and all room settings.',
-      'Co-owner': 'Can switch room mode and help manage members.',
-      'Admin': 'Can moderate chat and manage singer access.',
-      'Lead Singer': 'Featured singer role with a highlighted mic tag.',
-    };
-    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel, isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheetContext) {
-        var selectedRole = 'Co-owner';
-        return StatefulBuilder(builder: (context, setSheetState) => SafeArea(child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Room Management', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            Wrap(spacing: 6, children: roleDescriptions.keys.map((role) => ChoiceChip(
-              label: Text(role), selected: selectedRole == role,
-              onSelected: (_) => setSheetState(() => selectedRole = role),
-              selectedColor: _partyPink, backgroundColor: Colors.white10,
-              labelStyle: const TextStyle(color: Colors.white, fontSize: 10),
-            )).toList()),
-            const SizedBox(height: 8),
-            Text(roleDescriptions[selectedRole]!, style: const TextStyle(color: Colors.white60, fontSize: 11)),
-            const SizedBox(height: 10),
-            Flexible(child: ListView(shrinkWrap: true, children: _seats.asMap().entries.where((e) => e.value != null).map((entry) {
-              final member = entry.value!;
-              final owner = member.userId == widget.room.hostUserId;
-              return ListTile(
-                leading: CircleAvatar(backgroundColor: _partyPink.withValues(alpha: .2), child: Text(member.name.isEmpty ? '?' : member.name[0].toUpperCase(), style: const TextStyle(color: Colors.white))),
-                title: Text(member.name, style: const TextStyle(color: Colors.white)),
-                subtitle: Text(_memberRoles[member.userId] ?? (owner ? 'Owner' : 'Member'), style: const TextStyle(color: Colors.white54)),
-                trailing: owner ? const Text('OWNER', style: TextStyle(color: Colors.amber, fontSize: 9, fontWeight: FontWeight.w900)) : PopupMenuButton<String>(
-                  onSelected: (role) {
-                    setState(() { if (role == 'Remove role') { _memberRoles.remove(member.userId); } else { _memberRoles[member.userId] = role; } });
-                    setSheetState(() {});
-                    _addSystemMessage(role == 'Remove role' ? '${member.name} role removed.' : '${member.name} promoted to $role.');
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'Co-owner', child: Text('Assign Co-owner')),
-                    PopupMenuItem(value: 'Admin', child: Text('Assign Admin')),
-                    PopupMenuItem(value: 'Lead Singer', child: Text('Assign Lead Singer')),
-                    PopupMenuItem(value: 'Remove role', child: Text('Remove role')),
-                  ],
-                  icon: const Icon(Icons.more_vert, color: Colors.white70),
+    try {
+      final members = await _partyService.loadRoomMembers(widget.room.dbId);
+      final profiles = await Future.wait(members.map((row) =>
+        _partyService.loadPublicProfile(row['user_id'] as String)));
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context, backgroundColor: _partyPanel, isScrollControlled: true,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (sheet) => SafeArea(child: SizedBox(
+          height: MediaQuery.of(sheet).size.height * .65,
+          child: ListView(children: [
+            const Padding(padding: EdgeInsets.all(18), child: Text('Room Members', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+            for (var i = 0; i < members.length; i++)
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFF49365F),
+                  backgroundImage: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
+                      ? NetworkImage(profiles[i]['avatar_url'] as String) : null,
+                  child: (profiles[i]['avatar_url'] as String?)?.isNotEmpty == true
+                      ? null : const Icon(Icons.person, color: Colors.white),
                 ),
-              );
-            }).toList())),
-            const SizedBox(height: 6),
-            const Text('Role assignments here are session-local. Persistent roles require a room-members role column and server-side authorization.', style: TextStyle(color: Colors.white30, fontSize: 9)),
+                title: Text(
+                  ((profiles[i]['display_name'] as String?)?.trim().isNotEmpty == true)
+                      ? (profiles[i]['display_name'] as String).trim()
+                      : ((profiles[i]['username'] as String?) ?? 'Singer'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(_memberRoles[members[i]['user_id']] ?? 'Member',
+                    style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                trailing: members[i]['user_id'] == widget.room.hostUserId
+                    ? const Text('OWNER', style: TextStyle(color: Color(0xFFFFD45C), fontSize: 9, fontWeight: FontWeight.w900))
+                    : const Icon(Icons.more_vert, color: Colors.white54),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _showUserProfile(members[i]['user_id'] as String);
+                },
+              ),
           ]),
-        )));
-      },
-    );
+        )),
+      );
+    } catch (e) { if (mounted) _info('Could not load room members: $e'); }
   }
 
   void _showUserCard(int seatIndex) {
