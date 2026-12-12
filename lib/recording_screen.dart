@@ -34,7 +34,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   int _seconds = 0;
   String? _recordingPath;
   String? _recordingError;
-  bool _camera = false, _paused = false, _hook = true, _finished = false, _recording = false;
+  bool _paused = false, _hook = true, _finished = false, _recording = false;
 
   final List<_LyricLine> _lyrics = const [
     _LyricLine('दिल की राहों में', _Part.a),
@@ -135,7 +135,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       return;
     }
     setState(() { _finished = true; _paused = true; _recording = false; _recordingPath = path; });
-    await _audio.dispose();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => VoiceEditorScreen(
@@ -335,8 +334,8 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       decoration: const BoxDecoration(color: Color(0xFF171721), border: Border(top: BorderSide(color: Colors.white10))),
       child: SafeArea(top: false, child: Column(children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _action(_camera ? Icons.videocam : Icons.videocam_off, _camera ? 'Camera On' : 'Camera Off',
-              () => setState(() => _camera = !_camera), active: _camera),
+          _action(Icons.videocam_off, 'Camera unavailable',
+              () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Camera recording is not enabled in this build yet.')))),
           _action(Icons.short_text_rounded, _hook ? 'Hook: On' : 'Full song',
               () => setState(() => _hook = !_hook), active: _hook),
           _action(Icons.restart_alt_rounded, 'Restart', _restart),
@@ -427,8 +426,16 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
 
   Future<void> _togglePreview() async {
     try {
-      if (_previewing) { await _previewPlayer.pause(); setState(() => _previewing = false); }
-      else { await _previewPlayer.setFilePath(recordingPath); await _previewPlayer.play(); if (mounted) setState(() => _previewing = false); }
+      if (_previewing) {
+        await _previewPlayer.pause();
+        if (mounted) setState(() => _previewing = false);
+      } else {
+        await _previewPlayer.setFilePath(recordingPath);
+        if (mounted) setState(() => _previewing = true);
+        unawaited(_previewPlayer.play().whenComplete(() {
+          if (mounted) setState(() => _previewing = false);
+        }));
+      }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Audio preview failed: $error')));
     }
