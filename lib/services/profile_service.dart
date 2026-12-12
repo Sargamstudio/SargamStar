@@ -36,15 +36,29 @@ class ProfileService {
         .eq('user_id', user.id).maybeSingle();
     final giftWallet = await _client.from('singer_gift_wallets')
         .select('diamond_balance').eq('user_id', user.id).maybeSingle();
-    final followers = await _client.from('singer_follows').select('follower_id')
-        .eq('following_id', user.id);
-    final following = await _client.from('singer_follows').select('following_id')
-        .eq('follower_id', user.id);
+    final followers = await _client.from('singer_follows')
+        .select('follower_id').eq('following_id', user.id);
+    final following = await _client.from('singer_follows')
+        .select('following_id').eq('follower_id', user.id);
+    final followerIds = followers.map((r) => r['follower_id'] as String).toSet();
+    final followingIds = following.map((r) => r['following_id'] as String).toSet();
+    final mutualFriends = followerIds.intersection(followingIds).length;
+    final received = await _client.from('gift_transactions')
+        .select('coin_cost').eq('recipient_id', user.id);
+    final spent = await _client.from('gift_transactions')
+        .select('coin_cost').eq('sender_id', user.id);
+    final giftValue = received.fold<int>(
+        0, (sum, row) => sum + ((row['coin_cost'] as num?)?.toInt() ?? 0));
+    final coinsSpent = spent.fold<int>(
+        0, (sum, row) => sum + ((row['coin_cost'] as num?)?.toInt() ?? 0));
     return {
       'coins': (wallet?['coin_balance'] as num?)?.toInt() ?? 0,
       'diamonds': (giftWallet?['diamond_balance'] as num?)?.toInt() ?? 0,
       'followers': followers.length,
       'following': following.length,
+      'friends': mutualFriends,
+      'gift_value': giftValue,
+      'coins_spent': coinsSpent,
     };
   }
 
