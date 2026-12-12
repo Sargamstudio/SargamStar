@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MomentService {
   final SupabaseClient _client = Supabase.instance.client;
+
   String get _userId {
     final id = _client.auth.currentUser?.id;
     if (id == null) throw StateError('Please sign in to use Moments.');
@@ -26,15 +27,23 @@ class MomentService {
       final id = comment['post_id'] as String;
       commentCounts[id] = (commentCounts[id] ?? 0) + 1;
     }
-    final enrichedRows = await Future.wait(rows.map((row) async {
+    return Future.wait(rows.map((row) async {
       final id = row['id'] as String;
+      String? audioUrl;
+      final audioPath = row['audio_path'] as String?;
+      if (audioPath != null && audioPath.isNotEmpty) {
+        try {
+          audioUrl = await _client.storage.from('recordings').createSignedUrl(audioPath, 3600);
+        } catch (_) {}
+      }
       return <String, dynamic>{
         ...row,
+        'audio_url': audioUrl,
         'likes_count': likeCounts[id] ?? 0,
         'comments_count': commentCounts[id] ?? 0,
         'liked_by_me': likedIds.contains(id),
       };
-    }).toList();
+    }));
   }
 
   Future<Set<String>> loadFollowingIds() async {
