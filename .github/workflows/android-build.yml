@@ -28,15 +28,60 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android .
 
-      - name: Set Android minimum SDK for native audio DSP
+      - name: Configure Android ABI filters and JNI library packaging
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("android/app/build.gradle.kts")
-          if p.exists():
-              s = p.read_text()
-              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
-              p.write_text(s)
+
+          gradle = Path("android/app/build.gradle.kts")
+          if not gradle.exists():
+              raise SystemExit("Flutter did not generate android/app/build.gradle.kts")
+          s = gradle.read_text()
+          s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
+
+          # Keep all three requested Android ABIs in every generated release.
+          if "abiFilters.addAll" not in s:
+              marker = "    defaultConfig {"
+              if marker not in s:
+                  raise SystemExit("Could not find defaultConfig in generated Gradle file")
+              s = s.replace(
+                  marker,
+                  marker + """
+                  ndk {
+                      abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
+                  }
+          """,
+                  1,
+              )
+
+          # Use extracted JNI libraries to match android:extractNativeLibs=true.
+          # keepDebugSymbols prevents packaging from stripping native .so symbols;
+          # R8 does not shrink ELF .so files (it only processes Java/Kotlin bytecode).
+          if "keepDebugSymbols" not in s:
+              marker = "\n}\n\ndependencies {"
+              packaging = """
+              packaging {
+                  jniLibs {
+                      useLegacyPackaging = true
+                      keepDebugSymbols += setOf("**/*.so")
+                  }
+              }
+          """
+              if marker not in s:
+                  raise SystemExit("Could not find end of android Gradle block")
+              s = s.replace(marker, "\n" + packaging + "\n}\n\ndependencies {", 1)
+
+          gradle.write_text(s)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          if 'android:extractNativeLibs="true"' not in m:
+              m = m.replace(
+                  "<application",
+                  '<application android:extractNativeLibs="true"',
+                  1,
+              )
+              manifest.write_text(m)
           PY
 
       - name: Ensure microphone permission
