@@ -1482,6 +1482,18 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           leading: const CircleAvatar(child: Icon(Icons.person)),
           title: Text(user['display_name']?.toString() ?? 'Singer', style: const TextStyle(color: Colors.white)),
           subtitle: const Text('Online', style: TextStyle(color: Colors.white54)),
+          trailing: _canManageRoles ? IconButton(
+            tooltip: 'Approve for locked-room entry',
+            icon: const Icon(Icons.verified_user, color: Color(0xFF72D6B2)),
+            onPressed: () async {
+              final id = user['user_id']?.toString() ?? '';
+              if (id.isEmpty) return;
+              try {
+                await _partyService.setRoomMemberApproved(widget.room.dbId, id, true);
+                if (mounted) _info('Member approved for locked-room entry.');
+              } catch (e) { if (mounted) _info('Approval failed: ' + e.toString()); }
+            },
+          ) : null,
         )).toList())),
       ]))),
     );
@@ -1937,12 +1949,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Widget _buildHostSeat() => Column(mainAxisSize: MainAxisSize.min, children: [
     Container(width: 56, height: 56,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12, border: Border.all(color: Colors.white10)),
-      child: const Icon(Icons.person, color: Colors.white70, size: 31)),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12, border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
+      child: CircleAvatar(
+        backgroundColor: const Color(0xFF30223B),
+        backgroundImage: _hostAvatarUrl == null || _hostAvatarUrl!.isEmpty ? null : NetworkImage(_hostAvatarUrl!),
+        child: _hostAvatarUrl == null || _hostAvatarUrl!.isEmpty
+          ? Text(widget.room.host.isEmpty ? 'H' : widget.room.host[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
+          : null,
+      )),
     const SizedBox(height: 3),
-    const Text('Host', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+    Text(widget.room.host.isEmpty ? 'Owner' : widget.room.host, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
     const SizedBox(height: 9),
-    const Text('No.0', style: TextStyle(color: Colors.white60, fontSize: 10)),
+    const Text('No.0 · Owner', style: TextStyle(color: Colors.white60, fontSize: 10)),
   ]);
 
   Widget _buildSeatPair(int firstIndex, double seatSize) {
