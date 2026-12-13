@@ -151,7 +151,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
     const SizedBox(height:8),
     SizedBox(height:34,child:ListView(scrollDirection:Axis.horizontal,children:[
      for(var i=0;i<_giftTabs.length;i++)Padding(padding:const EdgeInsets.only(right:7),
-      child:ChoiceChip(label:Text(_giftTabs[i]),selected:tab==i,onSelected:(_)=>setState(()=>{tab=i,page=0,selectedCode=null}),
+      child:ChoiceChip(label:Text(_giftTabs[i]),selected:tab==i,onSelected:(_) => setState(() { tab=i; page=0; selectedCode=null; }),
        selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),
        labelStyle:TextStyle(color:tab==i?Colors.white:Colors.white60,fontSize:11,fontWeight:FontWeight.w800))),
     ])),
