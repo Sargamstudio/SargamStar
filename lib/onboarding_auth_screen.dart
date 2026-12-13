@@ -12,13 +12,26 @@ class AppLanguage {
   static bool get isHindi => language.value == 'hi';
   static String text(String en, String hi) => isHindi ? hi : en;
   static Future<void> set(String code) async {
+    // Update the app immediately; local preference storage must never block
+    // the user's Finish action (especially in mobile browsers).
     language.value = code == 'hi' ? 'hi' : 'en';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sargamstar_app_language', language.value);
+    try {
+      final prefs = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 2));
+      await prefs.setString('sargamstar_app_language', language.value)
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Continue to sign-in even when browser/device storage is unavailable.
+    }
   }
   static Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    language.value = prefs.getString('sargamstar_app_language') ?? 'en';
+    try {
+      final prefs = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 2));
+      language.value = prefs.getString('sargamstar_app_language') ?? 'en';
+    } catch (_) {
+      language.value = 'en';
+    }
   }
 }
 
@@ -274,6 +287,7 @@ class LanguageSelectScreen extends StatefulWidget {
 }
 class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
   String selected = AppLanguage.language.value;
+  bool finishing = false;
   Widget card(String code, String title, String subtitle, String flag) {
     final active = selected == code;
     return InkWell(onTap: () => setState(() => selected = code),
@@ -288,9 +302,14 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
         ])));
   }
   Future<void> finish() async {
+    if (finishing) return;
+    setState(() => finishing = true);
     await AppLanguage.set(selected);
     if (!mounted) return;
-    Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => const StarMakerAuthScreen()));
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const StarMakerAuthScreen()),
+      (route) => false,
+    );
   }
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: const Color(0xFFF8F7FB),
@@ -306,8 +325,10 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
         const SizedBox(height: 16), card('hi', 'हिन्दी (Hindi)', 'हिन्दी में जारी रखें', '🇮🇳')
       ])),
       Padding(padding: const EdgeInsets.all(20), child: SizedBox(width: double.infinity, height: 54,
-        child: FilledButton(onPressed: finish, style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63)),
-          child: Text(selected == 'hi' ? 'पूरा करें' : 'Finish'))))
+        child: FilledButton(onPressed: finishing ? null : finish, style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63)),
+          child: finishing
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : Text(selected == 'hi' ? 'पूरा करें' : 'Finish'))))
     ])));
 }
 
