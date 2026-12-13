@@ -880,6 +880,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _roomBackgroundUrl = row['room_background_url'] as String?;
           _isMultiMode = (row['room_mode'] as String? ?? 'multi') != 'solo';
           _roomLocked = row['seats_locked'] == true;
+          _roomIsLocked = row['room_locked'] == true;
           _roomLevel = (row['room_level'] as num?)?.toInt() ?? _roomLevel;
           _roomExp = (row['room_points'] as num?)?.toInt() ?? _roomExp;
           _roomTotalStars = (row['room_total_stars'] as num?)?.toInt() ?? _roomTotalStars;
