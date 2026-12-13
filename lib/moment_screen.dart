@@ -39,6 +39,7 @@ class _MomentScreenState extends State<MomentScreen> {
   }
 
   Future<void> _openMomentPlayer(_MomentPost post) async {
+    if (post.audioUrl != null && post.audioUrl!.isNotEmpty) { await _togglePostPlayback(post); }
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF18162B),
       shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
       builder:(sheet)=>StatefulBuilder(builder:(sheet,refresh)=>SafeArea(child:Padding(
@@ -54,7 +55,7 @@ class _MomentScreenState extends State<MomentScreen> {
           Text('Singer · ${post.name}',style:const TextStyle(color:Colors.white60,fontSize:12)),
           const SizedBox(height:18),StreamBuilder<Duration>(stream:_momentPlayer.positionStream,builder:(c,s)=>StreamBuilder<Duration?>(stream:_momentPlayer.durationStream,builder:(c,d){
             final total=d.data??Duration.zero;final pos=s.data??Duration.zero;final value=total.inMilliseconds==0?0.0:(pos.inMilliseconds/total.inMilliseconds).clamp(0.0,1.0);
-            return Column(children:[Slider(value:value.toDouble(),onChanged:total.inMilliseconds==0?null:(v)=>_momentPlayer.seek(Duration(milliseconds:(total.inMilliseconds*v).round())),activeColor:_pink,inactiveColor:Colors.white24),Row(children:[Text('${pos.inMinutes}:${(pos.inSeconds%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white54,fontSize:10)),const Spacer(),Text('${total.inMinutes}:${(total.inSeconds%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white54,fontSize:10))])];
+            return Column(children:[Slider(value:value.toDouble(),onChanged:total.inMilliseconds==0?null:(v)=>_momentPlayer.seek(Duration(milliseconds:(total.inMilliseconds*v).round())),activeColor:_pink,inactiveColor:Colors.white24),Row(children:[Text('${pos.inMinutes}:${(pos.inSeconds%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white54,fontSize:10)),const Spacer(),Text('${total.inMinutes}:${(total.inSeconds%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white54,fontSize:10))])]);
           })),
           const SizedBox(height:8),Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
             IconButton(onPressed:()=>_notice('Liked this song.'),icon:const Icon(Icons.favorite_border,color:Colors.white)),
