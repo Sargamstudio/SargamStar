@@ -57,6 +57,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  Map<String,int> baggage={};
  String? selectedCode;
  DateTime? lastSent;
+ String? lastGiftCode;
  Timer? comboTimer;
  final PageController pageController=PageController();
  @override void initState(){super.initState();_loadWallet();}
@@ -110,8 +111,9 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
     gold=(last['remaining_coins'] as num?)?.toInt()??gold;
     silver=(last['remaining_silver_coins'] as num?)?.toInt()??silver;
     final now=DateTime.now();
-    if(lastSent!=null&&now.difference(lastSent!)<const Duration(seconds:3))combo++;
+    if(lastGiftCode==g.code&&lastSent!=null&&now.difference(lastSent!)<const Duration(seconds:3))combo++;
     else combo=1;
+    lastGiftCode=g.code;
     lastSent=now;
     comboTimer?.cancel();comboTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>combo=0);});
     if(fromBag)baggage[g.code]=(baggage[g.code]??0)-quantity*widget.recipientIds.length;
@@ -191,9 +193,10 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
       child:sending?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('SEND')),
     ]),
     if(combo>0)Align(alignment:Alignment.centerRight,child:Container(margin:const EdgeInsets.only(top:4),
-     padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),decoration:BoxDecoration(
-      color:const Color(0xFFFF7B32),borderRadius:BorderRadius.circular(22),boxShadow:[BoxShadow(color:_pink.withOpacity(.35),blurRadius:12)]),
-     child:Text('COMBO ×$combo',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:12)))),
+     width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,
+      gradient:const LinearGradient(colors:[Color(0xFFFF4F91),Color(0xFFFF9B35)]),
+      boxShadow:[BoxShadow(color:_pink.withOpacity(.35),blurRadius:12)]),
+     alignment:Alignment.center,child:Text('×$combo',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)))),
    ]))));
  }
  Widget _balance(String title,int value)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:8),
