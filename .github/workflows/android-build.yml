@@ -131,9 +131,6 @@ jobs:
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
 
-      - name: Build optimized release APKs
-        run: flutter build apk --release --split-per-abi
-
       - name: Build x86_64 APK for emulator smoke test
         run: flutter build apk --debug --target-platform android-x64
 
@@ -179,6 +176,9 @@ jobs:
             emulator-window.xml
             emulator-logcat.txt
           if-no-files-found: ignore
+
+      - name: Build optimized release APKs
+        run: flutter build apk --release --split-per-abi
 
       - name: Build optimized Android App Bundle
         run: flutter build appbundle --release
