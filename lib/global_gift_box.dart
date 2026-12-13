@@ -40,7 +40,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    final rows=await Future.wait<dynamic>([c.from('wallets').select('coin_balance,silver_coin_balance').eq('user_id',uid).maybeSingle(),c.from('user_roles').select('role').eq('user_id',uid)]);
    final w=rows[0] as Map<String,dynamic>?;final roles=rows[1] as List;
    if(!mounted)return;setState(() { gold=(w?['coin_balance'] as num?)?.toInt()??0; silver=(w?['silver_coin_balance'] as num?)?.toInt()??0; founder=roles.any((r)=>['admin','founder'].contains(r['role'])); loading=false; });
-   UserSession.instance.userCoins=gold;UserSession.instance.silverCoins=silver;UserSession.instance.notifyListeners();
+   UserSession.instance.updateWalletBalances(goldCoins:gold,silverCoinBalance:silver);
   }catch(_){if(mounted)setState(()=>loading=false);}
  }
  Future<void> _send(_SargamGift g) async{
