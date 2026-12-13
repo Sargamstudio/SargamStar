@@ -1445,7 +1445,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             if (_canManageRoles) SwitchListTile(contentPadding: EdgeInsets.zero, value: _roomLocked, activeColor: _partyPink,
               title: const Text('Lock all guest seats', style: TextStyle(color: Colors.white)),
               onChanged: (value) async {
-                try { await _partyService.roomToolAction(widget.room.dbId, value ? 'lock_seats' : 'unlock_seats'); if (mounted) setState(() => _roomLocked = value); refresh(() {}); }
+                try { if (value != _roomLocked) { await _partyService.roomToolAction(widget.room.dbId, 'toggle_seat_lock'); } if (mounted) setState(() => _roomLocked = value); refresh(() {}); }
                 catch (e) { if (mounted) _info('Seat lock failed: ' + e.toString()); }
               }),
             Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close'))),
