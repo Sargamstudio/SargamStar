@@ -7,7 +7,6 @@ import 'party_room_screen.dart';
 
 const _familyPink = Color(0xFFFF4D7D);
 const _familyGold = Color(0xFFFFC45C);
-const _familyInk = Color(0xFF242432);
 const _familyMuted = Color(0xFF858596);
 const _familyPurple = Color(0xFF7254B8);
 
@@ -95,6 +94,18 @@ class _FamilySystemScreenState extends State<FamilySystemScreen> with SingleTick
     catch(e){_toast(e.toString());}
   }
 
+  Future<void> _transferCaptain(String id,String name) async {
+    final yes=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(
+      title:const Text('Transfer Captain role?'),
+      content:Text('Make $name the new Family Captain? You will become a regular member. This cannot be undone automatically.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Transfer'))],
+    ));
+    if(yes!=true)return;
+    try { await _db.rpc('transfer_sargam_family_captain',params:{'p_target_user':id}); _toast('Captain role transferred.'); await _load(); }
+    catch(e){_toast(e.toString());}
+  }
+
   Future<void> _leave() async {
     final yes=await showDialog<bool>(context:context,builder:(d)=>AlertDialog(title:const Text('Leave Family?'),content:const Text('You will leave this Family. Captain must transfer leadership before leaving a Family with other members.'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Leave'))]));
     if(yes!=true)return;
@@ -146,7 +157,12 @@ class _FamilySystemScreenState extends State<FamilySystemScreen> with SingleTick
     return ListView(padding:const EdgeInsets.all(14),children:[
       Row(children:[const Expanded(child:Text('Family Members',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),if(_applications.isNotEmpty)Chip(label:Text(_applications.length.toString()+' applications'))]),
       if(admin)..._applications.map((a)=>Card(child:ListTile(title:Text((a['user_id'] as String).substring(0,8)),subtitle:Text(a['message'] as String? ?? ''),trailing:Wrap(children:[IconButton(onPressed:()=>_review(a['id'] as String,true),icon:const Icon(Icons.check,color:Colors.green)),IconButton(onPressed:()=>_review(a['id'] as String,false),icon:const Icon(Icons.close,color:Colors.red))])))),
-      ..._members.map((m){final p=m['profile'] as Map<String,dynamic>;final c=m['contribution'] as Map<String,dynamic>;final r=m['role'] as String? ?? 'member';final name=p['display_name'] as String? ?? p['username'] as String? ?? 'Singer';final id=m['user_id'] as String;final color=r=='captain'||r=='leader'?_familyPink:r=='co_captain'?Colors.blue:r=='elder'?_familyPurple:_familyMuted;return Card(elevation:0,child:ListTile(leading:CircleAvatar(backgroundImage: p['avatar_url'] is String ? NetworkImage(p['avatar_url'] as String) : null, child: p['avatar_url']==null ? Text(name.isEmpty ? 'S' : name[0].toUpperCase()) : null),title:Row(children:[Expanded(child:Text(name,style:const TextStyle(fontWeight:FontWeight.w800))),Text(r=='leader'?'Captain':r.replaceAll('_',' '),style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900))]),subtitle:Text('Weekly '+(c['weekly_points']??0).toString()+' pts · Total '+(c['total_points']??0).toString()+' pts'),trailing:admin&&id!=_uid&&r=='member'?PopupMenuButton<String>(onSelected:(v)=>_manage(id,v),itemBuilder:(_)=>[if(role=='captain'||role=='leader')const PopupMenuItem(value:'appoint_co_captain',child:Text('Appoint Co-Captain')),const PopupMenuItem(value:'appoint_elder',child:Text('Appoint Elder')),const PopupMenuItem(value:'remove',child:Text('Remove member'))]):null));}),
+      ..._members.map((m){final p=m['profile'] as Map<String,dynamic>;final c=m['contribution'] as Map<String,dynamic>;final r=m['role'] as String? ?? 'member';final name=p['display_name'] as String? ?? p['username'] as String? ?? 'Singer';final id=m['user_id'] as String;final color=r=='captain'||r=='leader'?_familyPink:r=='co_captain'?Colors.blue:r=='elder'?_familyPurple:_familyMuted;return Card(elevation:0,child:ListTile(leading:CircleAvatar(backgroundImage: p['avatar_url'] is String ? NetworkImage(p['avatar_url'] as String) : null, child: p['avatar_url']==null ? Text(name.isEmpty ? 'S' : name[0].toUpperCase()) : null),title:Row(children:[Expanded(child:Text(name,style:const TextStyle(fontWeight:FontWeight.w800))),Text(r=='leader'?'Captain':r.replaceAll('_',' '),style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900))]),subtitle:Text('Weekly '+(c['weekly_points']??0).toString()+' pts · Total '+(c['total_points']??0).toString()+' pts'),trailing:admin&&id!=_uid&&r!='captain'&&r!='leader'?PopupMenuButton<String>(onSelected:(v){if(v=='transfer_captain'){_transferCaptain(id,name);}else{_manage(id,v);}},itemBuilder:(_)=>[if(role=='captain'||role=='leader')...[
+            const PopupMenuItem(value:'appoint_co_captain',child:Text('Appoint Co-Captain')),
+            const PopupMenuItem(value:'appoint_elder',child:Text('Appoint Elder')),
+            const PopupMenuItem(value:'transfer_captain',child:Text('Transfer Captain role')),
+          ],if(r=='member')const PopupMenuItem(value:'appoint_elder',child:Text('Appoint Elder')),
+          if(r=='member'||r=='elder'||r=='co_captain')const PopupMenuItem(value:'remove',child:Text('Remove member'))]):null));}),
       const Text('Captain: 1 · Co-Captain: max 3 · Elder: max 8',style:TextStyle(color:_familyMuted,fontSize:11)),
     ]);
   }
