@@ -14,23 +14,6 @@ const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
 const Color _partyPink = Color(0xFFFF4D83);
 
-class _RoomWallpaperTheme {
-  const _RoomWallpaperTheme({required this.id, required this.title, required this.subtitle, required this.colors, required this.icon});
-  final String id;
-  final String title;
-  final String subtitle;
-  final List<Color> colors;
-  final IconData icon;
-}
-
-const List<_RoomWallpaperTheme> _roomWallpaperThemes = [
-  _RoomWallpaperTheme(id: 'neon_laser_stage', title: 'Neon Laser Stage', subtitle: 'Dark blue & pink laser beams', colors: [Color(0xFF071A42), Color(0xFF31164F), Color(0xFF101018)], icon: Icons.graphic_eq_rounded),
-  _RoomWallpaperTheme(id: 'royal_golden_palace', title: 'Royal Golden Palace', subtitle: 'Warm gold & deep velvet', colors: [Color(0xFF51310F), Color(0xFF25142A), Color(0xFF100D18)], icon: Icons.workspace_premium_rounded),
-  _RoomWallpaperTheme(id: 'romantic_starry_night', title: 'Romantic Starry Night', subtitle: 'Deep purple & starlight', colors: [Color(0xFF27134F), Color(0xFF111B42), Color(0xFF100D1C)], icon: Icons.nightlight_round),
-  _RoomWallpaperTheme(id: 'cyberpunk_music_club', title: 'Cyberpunk Music Club', subtitle: 'Electric cyan & violet', colors: [Color(0xFF063B50), Color(0xFF40205F), Color(0xFF100D1C)], icon: Icons.bolt_rounded),
-  _RoomWallpaperTheme(id: 'rose_petal_party', title: 'Rose Petal Party', subtitle: 'Deep crimson & soft pink', colors: [Color(0xFF59152E), Color(0xFF32152F), Color(0xFF120D19)], icon: Icons.local_florist_rounded),
-];
-
 InputDecoration _partyInputDecoration(String hint) => InputDecoration(
   hintText: hint,
   hintStyle: const TextStyle(color: Colors.white38),
@@ -406,7 +389,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final Map<String, String> _seatAvatarUrls = <String, String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
   String? _hostAvatarUrl;
-  final ImagePicker _imagePicker = ImagePicker();
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _roomEventsSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _micRequestsSubscription;
@@ -487,7 +469,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       }
     }
   }
-  bool get _canSwitchMode => _myRole == 'Owner' || _myRole == 'Co-owner';
   bool get _canManageRoles => _myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin';
   int get _expTarget => getTargetExpForLevel(_roomLevel);
   int get _dailyTaskCap => getDailyTaskCapForLevel(_roomLevel);
@@ -1323,12 +1304,23 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     if (mounted) setState(() => _showFinalScoreCard = false);
   }
 
-  Widget _buildRoomBackground() => Container(
-    decoration: const BoxDecoration(gradient: LinearGradient(
-      begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xFF11152B), Color(0xFF24152F), Color(0xFF090A12)],
-    )),
-  );
+  Widget _buildRoomBackground() {
+    final colors = switch (_roomBackgroundTheme) {
+      'royal_golden_palace' => const [Color(0xFF51310F), Color(0xFF25142A), Color(0xFF100D18)],
+      'romantic_starry_night' => const [Color(0xFF27134F), Color(0xFF111B42), Color(0xFF100D1C)],
+      'cyberpunk_music_club' => const [Color(0xFF063B50), Color(0xFF40205F), Color(0xFF100D1C)],
+      'rose_petal_party' => const [Color(0xFF59152E), Color(0xFF32152F), Color(0xFF120D19)],
+      _ => const [Color(0xFF071A42), Color(0xFF31164F), Color(0xFF101018)],
+    };
+    final imageUrl = _roomBackgroundUrl;
+    return Container(decoration: BoxDecoration(
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+      image: imageUrl == null || imageUrl.isEmpty ? null : DecorationImage(
+        image: NetworkImage(imageUrl), fit: BoxFit.cover,
+        colorFilter: const ColorFilter.mode(Colors.black38, BlendMode.darken),
+      ),
+    ));
+  }
 
   Future<void> _showUserCard(int index) async {
     if (index < 0 || index >= _seats.length) return;
@@ -2234,11 +2226,4 @@ class _ChatLine {
   final bool system;
   final String? userId;
 }
-class _Gift {
-  const _Gift(this.name, this.emoji, this.coins, this.exp, {required this.code});
-  final String name;
-  final String emoji;
-  final int coins;
-  final int exp;
-  final String code;
-}
+
