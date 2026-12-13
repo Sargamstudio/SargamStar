@@ -162,7 +162,17 @@ class _MomentScreenState extends State<MomentScreen> {
   }
 
   Widget _giftItem(BuildContext sheet, _MomentPost post, String emoji, String name, int coins) => Expanded(
-    child: InkWell(onTap: () {
+    child: InkWell(onTap: () async {
+      var isOfficialFounder = false;
+      try {
+        final userId = Supabase.instance.client.auth.currentUser?.id;
+        if (userId != null) {
+          final role = await Supabase.instance.client.from('user_roles')
+              .select('role').eq('user_id', userId).maybeSingle();
+          isOfficialFounder = ['admin', 'founder'].contains(role?['role']);
+        }
+      } catch (_) {}
+      if (!sheet.mounted) return;
       Navigator.pop(sheet);
       final sender = _myName;
       if (coins >= 200) {
@@ -174,7 +184,9 @@ class _MomentScreenState extends State<MomentScreen> {
       _momentGiftTimer = Timer(Duration(milliseconds: coins >= 200 ? 4000 : 2500), () {
         if (mounted) setState(() { _momentGiftData = null; _momentSideGiftData = null; });
       });
-      _notice('$name demo gift effect shown. Coin payment is not connected.');
+      _notice(isOfficialFounder
+          ? '👑 Founder Gift: Boosted Room EXP & Star Rank (No Diamonds generated)'
+          : '$name demo gift effect shown. Coin payment is not connected.');
     }, child: Column(children: [Text(emoji, style: const TextStyle(fontSize: 30)), const SizedBox(height: 5), Text(name, style: const TextStyle(color: _ink, fontWeight: FontWeight.w700, fontSize: 11)), Text('$coins coins', style: const TextStyle(color: _muted, fontSize: 10))])),
   );
 
