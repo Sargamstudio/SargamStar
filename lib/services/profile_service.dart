@@ -50,7 +50,7 @@ class ProfileService {
     final giftValue = received.fold<int>(0, (sum, row) {
       final paidValue = (row['coin_cost'] as num?)?.toInt() ?? 0;
       final founderGiftValue = (row['diamonds_earned'] as num?)?.toInt() ?? 0;
-      return sum + (paidValue > 0 ? paidValue : founderGiftValue);
+      return sum + (paidValue > 0 ? paidValue : (founderGiftValue > 0 ? founderGiftValue : 1));
     });
     final coinsSpent = spent.fold<int>(
         0, (sum, row) => sum + ((row['coin_cost'] as num?)?.toInt() ?? 0));
