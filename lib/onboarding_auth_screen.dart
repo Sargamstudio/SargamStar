@@ -617,17 +617,25 @@ class _EmailSheetState extends State<_EmailSheet> {
         );
         if (mounted) Navigator.pop(context);
       } else if (signup && !verificationPending) {
+        // Use Supabase's native email+password sign-up flow. This creates the
+        // account with its password immediately and sends the configured
+        // email-confirmation code/link. The previous passwordless OTP flow
+        // attempted to set the password only after verification, which made
+        // the sign-up path unnecessarily fragile.
         pendingSid ??= generate16DigitSid();
-        await auth.signInWithOtp(
+        final response = await auth.signUp(
           email: email.text.trim(),
-          shouldCreateUser: true,
+          password: password.text,
           data: {
             'display_name': name.text.trim(),
             'sid': pendingSid,
             'level': 1,
           },
         );
-        if (mounted) {
+        if (response.session != null && response.user != null) {
+          await UserSession.instance.loadFromSupabaseUser(response.user!);
+          if (mounted) Navigator.pop(context);
+        } else if (mounted) {
           setState(() {
             verificationPending = true;
             message = 'Verification code sent. Check your Gmail Inbox and Spam folder.';
@@ -635,30 +643,17 @@ class _EmailSheetState extends State<_EmailSheet> {
         }
       } else if (signup && verificationPending) {
         final result = await auth.verifyOTP(
-          type: OtpType.email,
+          type: OtpType.signup,
           email: email.text.trim(),
           token: otp.text.trim(),
         );
-        final verifiedUser = result.user;
+        final verifiedUser = result.user ?? auth.currentUser;
         if (verifiedUser == null) {
           throw const AuthException(
             'Email verification did not return an account. Please request a new code.',
           );
         }
-        // Existing email accounts may already use this exact password.
-        // Supabase returns 422 same_password in that case; the OTP has still
-        // verified the email, so keep the existing password and continue.
-        try {
-          await auth.updateUser(UserAttributes(password: password.text, data: {
-            'display_name': name.text.trim(),
-            if (pendingSid != null) 'sid': pendingSid,
-            'level': 1,
-          }));
-        } on AuthException catch (e) {
-          if (e.code != 'same_password') rethrow;
-        }
-        final refreshedUser = auth.currentUser ?? verifiedUser;
-        await UserSession.instance.loadFromSupabaseUser(refreshedUser);
+        await UserSession.instance.loadFromSupabaseUser(verifiedUser);
         if (mounted) Navigator.pop(context);
       } else {
         await auth.signInWithPassword(
