@@ -39,20 +39,8 @@ jobs:
           s = gradle.read_text()
           s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
 
-          # Keep all three requested Android ABIs in every generated release.
-          if "abiFilters.addAll" not in s:
-              marker = "    defaultConfig {"
-              if marker not in s:
-                  raise SystemExit("Could not find defaultConfig in generated Gradle file")
-              s = s.replace(
-                  marker,
-                  marker + """
-                  ndk {
-                      abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
-                  }
-          """,
-                  1,
-              )
+          # Flutter's --split-per-abi configures the requested ABIs itself.
+          # Do not also set ndk.abiFilters: Android Gradle rejects both together.
 
           # Configure JNI extraction inside the generated android block.
           if "useLegacyPackaging" not in s:
