@@ -719,18 +719,32 @@ class _EmailSheetState extends State<_EmailSheet> {
         Expanded(child: TextButton(onPressed: () => setState(() { signup = true; message = null; }),
           child: const Text('Sign Up')))
       ]),
-      if (signup && !verificationPending)
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Username')),
+      if (signup && !verificationPending) ...[
+        const Align(alignment: Alignment.centerLeft,
+          child: Text('USERNAME', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.black54))),
+        const SizedBox(height: 5),
+        TextField(controller: name, textCapitalization: TextCapitalization.none,
+          decoration: const InputDecoration(hintText: 'Choose a username', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+      ],
+      const Align(alignment: Alignment.centerLeft,
+        child: Text('EMAIL ADDRESS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.black54))),
+      const SizedBox(height: 5),
       TextField(controller: email, enabled: !verificationPending,
         keyboardType: TextInputType.emailAddress,
-        decoration: const InputDecoration(labelText: 'Gmail / Email')),
-      if (!verificationPending)
+        decoration: const InputDecoration(hintText: 'Enter your Gmail / Email', border: OutlineInputBorder())),
+      if (!verificationPending) ...[
+        const SizedBox(height: 12),
+        const Align(alignment: Alignment.centerLeft,
+          child: Text('PASSWORD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.black54))),
+        const SizedBox(height: 5),
         TextField(
           controller: password,
           obscureText: hide,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            labelText: 'Password (minimum 6 characters)',
+            hintText: 'Enter password (minimum 6 characters)',
+            border: const OutlineInputBorder(),
             enabledBorder: OutlineInputBorder(
               borderSide: BorderSide(
                 color: password.text.isEmpty
@@ -771,6 +785,7 @@ class _EmailSheetState extends State<_EmailSheet> {
             ),
           ),
         ),
+      ],
       if (verificationPending) ...[
         const SizedBox(height: 8),
         const Text('Enter the 8-digit verification code sent to your email.'),
