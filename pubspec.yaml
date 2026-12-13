@@ -20,6 +20,14 @@ dependencies:
   razorpay_flutter: ^1.4.7
   flutter_audio_fx: ^0.4.0
 
+dependency_overrides:
+  # Stay on platform-channel Android implementations for auth/session storage.
+  # 2.5.0+ shared_preferences_android and 2.3.0+ path_provider_android
+  # switched to JNI-backed native interop, which triggered NoJvmInstanceError
+  # on this app's Android signup/session-save path.
+  shared_preferences_android: 2.4.23
+  path_provider_android: 2.2.23
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
