@@ -131,7 +131,7 @@ class _FamilySystemScreenState extends State<FamilySystemScreen> with SingleTick
         _action(Icons.forum,'Family Chat','Group messages',_familyPurple,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FamilyChatScreen(family:f,initial:_messages)))),
         _action(Icons.task_alt,'Tasks & Check-in','Earn Family EXP',Colors.teal,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FamilyTasksScreen(family:f,onClaim:_claim)))),
         _action(Icons.emoji_events,'Weekly Family PK','Leaderboard',Colors.orange,()=>_tabs.animateTo(2)),
-        _action(Icons.mic,'Family Party Room','Sing together',_familyPink,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PartyScreen()))),
+        _action(Icons.mic,'Family Party Room','Sing together',_familyPink,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PartyDiscoveryScreen()))),
       ]),
       const SizedBox(height:16),Row(children:[const Expanded(child:Text('Recent Family Chat',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16))),TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FamilyChatScreen(family:f,initial:_messages))),child:const Text('Open'))]),
       ..._messages.reversed.take(3).toList().reversed.map((m)=>ListTile(dense:true,leading:const CircleAvatar(radius:16,child:Icon(Icons.person,size:16)),title:Text((m['user_id'] as String? ?? 'Singer').substring(0,8),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800)),subtitle:Text(m['body'] as String? ?? ''))),
