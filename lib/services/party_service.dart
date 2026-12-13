@@ -314,7 +314,7 @@ class PartyService {
   }
 
   Future<Map<String, dynamic>> loadRoomControlState(String roomId) async {
-    final row = await _client.from('party_rooms').select('room_mode,seats_locked,room_level,room_points')
+    final row = await _client.from('party_rooms').select('room_mode,seats_locked,room_level,room_points,room_total_stars')
       .eq('id', roomId).single();
     return Map<String, dynamic>.from(row);
   }
