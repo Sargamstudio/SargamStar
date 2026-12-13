@@ -54,22 +54,22 @@ jobs:
                   1,
               )
 
-          # Use extracted JNI libraries to match android:extractNativeLibs=true.
-          # keepDebugSymbols prevents packaging from stripping native .so symbols;
-          # R8 does not shrink ELF .so files (it only processes Java/Kotlin bytecode).
-          if "keepDebugSymbols" not in s:
-              marker = "\n}\n\ndependencies {"
-              packaging = """
+          # Configure legacy JNI extraction in a separate android block.
+          if "useLegacyPackaging" not in s:
+              marker = "dependencies {"
+              index = s.find(marker)
+              if index < 0:
+                  raise SystemExit("Could not find dependencies block in generated Gradle file")
+              packaging = """android {
               packaging {
                   jniLibs {
                       useLegacyPackaging = true
-                      keepDebugSymbols += setOf("**/*.so")
                   }
               }
+          }
+
           """
-              if marker not in s:
-                  raise SystemExit("Could not find end of android Gradle block")
-              s = s.replace(marker, "\n" + packaging + "\n}\n\ndependencies {", 1)
+              s = s[:index] + packaging + s[index:]
 
           gradle.write_text(s)
 
