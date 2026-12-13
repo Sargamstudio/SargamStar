@@ -159,21 +159,31 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
     ])),
     const SizedBox(height:8),
     Expanded(child:loading?const Center(child:CircularProgressIndicator(color:_pink)):
-     GridView.builder(itemCount:shown.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount:4,mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:.88),
-      itemBuilder:(c,i){
-       final g=shown[i];final active=selectedCode==g.code;final price=g.price*quantity;
-       return InkWell(onTap:()=>setState(()=>selectedCode=g.code),borderRadius:BorderRadius.circular(13),
-        child:Container(decoration:BoxDecoration(color:const Color(0xFF242139),borderRadius:BorderRadius.circular(13),
-         border:Border.all(color:active?_pink:Colors.white12,width:active?2:1)),
-         padding:const EdgeInsets.all(5),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-          Text(g.emoji,style:const TextStyle(fontSize:29)),const SizedBox(height:3),
-          Text(g.name,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
-           style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
-          const SizedBox(height:3),
-          Text(tab==4?'×${baggage[g.code]??0}':(founder?'FREE':'$price ${g.silver?'Silver':'Gold'}'),
-           style:const TextStyle(color:_golden,fontSize:9,fontWeight:FontWeight.w900)),
-         ])));
+     PageView.builder(
+      controller:pageController,
+      itemCount:pages,
+      onPageChanged:(next)=>setState(()=>page=next),
+      itemBuilder:(pageContext,pageIndex){
+       final pageGifts=gifts.skip(pageIndex*8).take(8).toList();
+       return GridView.builder(
+        physics:const NeverScrollableScrollPhysics(),
+        itemCount:pageGifts.length,
+        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(
+         crossAxisCount:4,mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:.88),
+        itemBuilder:(c,i){
+         final g=pageGifts[i];final active=selectedCode==g.code;final price=g.price*quantity;
+         return InkWell(onTap:()=>setState(()=>selectedCode=g.code),borderRadius:BorderRadius.circular(13),
+          child:Container(decoration:BoxDecoration(color:const Color(0xFF242139),borderRadius:BorderRadius.circular(13),
+           border:Border.all(color:active?_pink:Colors.white12,width:active?2:1)),
+           padding:const EdgeInsets.all(5),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Text(g.emoji,style:const TextStyle(fontSize:29)),const SizedBox(height:3),
+            Text(g.name,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
+             style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
+            const SizedBox(height:3),
+            Text(tab==4?'×${baggage[g.code]??0}':(founder?'FREE':'$price ${g.silver?'Silver':'Gold'}'),
+             style:const TextStyle(color:_golden,fontSize:9,fontWeight:FontWeight.w900)),
+           ])));
+        });
       })),
     Row(mainAxisAlignment:MainAxisAlignment.center,children:[
      for(var i=0;i<pages;i++)Container(width:6,height:6,margin:const EdgeInsets.symmetric(horizontal:3,vertical:5),
