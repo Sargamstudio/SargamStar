@@ -32,6 +32,7 @@ class ProfileService {
   Future<Map<String, int>> loadAccountStats() async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
+    final profileStars = await _client.from('profiles').select('user_stars').eq('id', user.id).maybeSingle();
     final wallet = await _client.from('wallets').select('coin_balance')
         .eq('user_id', user.id).maybeSingle();
     final giftWallet = await _client.from('singer_gift_wallets')
@@ -59,6 +60,7 @@ class ProfileService {
       'following': following.length,
       'friends': mutualFriends,
       'gift_value': giftValue,
+      'user_stars': (profileStars?['user_stars'] as num?)?.toInt() ?? giftValue,
       'coins_spent': coinsSpent,
     };
   }
