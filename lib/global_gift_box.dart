@@ -134,7 +134,6 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  @override Widget build(BuildContext context){
   final gifts=_visibleGifts;
   final pages=(gifts.length/8).ceil().clamp(1,99);
-  final shown=gifts.skip(page*8).take(8).toList();
   return SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.78,
    child:Padding(padding:const EdgeInsets.fromLTRB(13,10,13,10),child:Column(children:[
     Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(5))),
