@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -39,10 +39,6 @@ jobs:
           s = gradle.read_text()
           s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
 
-          # Flutter's --split-per-abi configures the requested ABIs itself.
-          # Do not also set ndk.abiFilters: Android Gradle rejects both together.
-
-          # Configure JNI extraction inside the generated android block.
           if "useLegacyPackaging" not in s:
               marker = "    buildTypes {"
               if marker not in s:
@@ -77,10 +73,8 @@ jobs:
           s = p.read_text()
           permission = '<uses-permission android:name="android.permission.RECORD_AUDIO" />'
           if permission not in s:
-              s = s.replace('<manifest ', '<manifest ', 1)
-              marker = '>'
-              i = s.find(marker, s.find('<manifest'))
-              s = s[:i+1] + '\n    ' + permission + s[i+1:]
+              i = s.find('>', s.find('<manifest'))
+              s = s[:i+1] + '\\n    ' + permission + s[i+1:]
               p.write_text(s)
           PY
 
@@ -111,20 +105,14 @@ jobs:
           echo "---- JNI-related dependency entries ----"
           grep -i -B 5 -A 8 -E '(^|[[:space:]])(jni|jnigen)([[:space:]]|$)' build-pub-deps.txt || true
 
-      # Validate all app screens, including the profile screen, before producing an APK.
-      # Keep analyzer warnings visible; resolve them before producing an APK.
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
 
-      # Release builds use ABI-specific APKs so each phone downloads only
-      # its own native libraries. Flutter release mode also tree-shakes icons.
       - name: Build optimized release APKs
-        run: |
-          flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi
 
       - name: Build optimized Android App Bundle
-        run: |
-          flutter build appbundle --release
+        run: flutter build appbundle --release
 
       - name: Upload optimized Android builds
         uses: actions/upload-artifact@v4
@@ -134,3 +122,15 @@ jobs:
             build/app/outputs/flutter-apk/*.apk
             build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: SargamStar latest Android APK
+          draft: false
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+          files: |
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
