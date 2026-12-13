@@ -53,7 +53,7 @@ class UserSession extends ChangeNotifier {
   String userSid = '';
   String? avatarUrl, phoneNumber, email, gender;
   String roomId = '';
-  int userLevel = 1, userCoins = 0, userDiamonds = 0;
+  int userLevel = 1, userCoins = 0, userDiamonds = 0, silverCoins = 0;
   bool isLoggedIn = false, facebookConnected = false, emailConnected = false, phoneConnected = false;
   bool forceAuthScreen = false;
 
