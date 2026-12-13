@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
 import 'services/party_voice_service.dart';
 import 'onboarding_auth_screen.dart';
+import 'widgets/luxury_gift_effect.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -411,6 +412,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   List<Map<String, dynamic>> _pendingMicRequests = <Map<String, dynamic>>[];
   String? _floatingReaction;
   String? _floatingGiftBanner;
+  Map<String, dynamic>? _luxuryGiftData;
+  Map<String, dynamic>? _sideGiftData;
+  Timer? _luxuryGiftTimer;
   Map<String, dynamic>? _angelWingEntry;
   String? _activeGame;
   Timer? _reactionTimer;
@@ -797,6 +801,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           final message = payload['message'] as String? ?? 'A virtual gift was sent!';
           setState(() => _floatingGiftBanner = message);
           _giftTimer?.cancel();
+    _luxuryGiftTimer?.cancel();
           _giftTimer = Timer(const Duration(seconds: 4), () {
             if (mounted) setState(() => _floatingGiftBanner = null);
           });
@@ -1371,6 +1376,28 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                                 gift.code,
                               );
                               if (!mounted) return;
+                              final sender = Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Singer';
+                              final receiver = (member['display_name'] as String?)?.trim().isNotEmpty == true ? (member['display_name'] as String).trim() : 'Singer';
+                              final giftExp = gift.exp;
+                              if (gift.coins >= 200) {
+                                setState(() {
+                                  _luxuryGiftData = {'sender': sender, 'receiver': receiver, 'giftName': gift.name, 'giftIcon': gift.emoji, 'quantity': 1};
+                                  _todayTaskExp = (_todayTaskExp + giftExp).clamp(0, _dailyTaskCap).toInt();
+                                });
+                                _addRoomExp(giftExp);
+                                _addSystemMessage('✨ $sender gifted ${gift.name} (x1) to $receiver! +$giftExp Room EXP');
+                                _luxuryGiftTimer?.cancel();
+                                _luxuryGiftTimer = Timer(const Duration(seconds: 4), () {
+                                  if (mounted) setState(() => _luxuryGiftData = null);
+                                });
+                              } else {
+                                setState(() => _sideGiftData = {'message': '$sender sent ${gift.emoji} ${gift.name} x1 to $receiver', 'combo': 1});
+                                _giftTimer?.cancel();
+                                _giftTimer = Timer(const Duration(milliseconds: 2500), () {
+                                  if (mounted) setState(() => _sideGiftData = null);
+                                });
+                                _addSystemMessage('$sender sent ${gift.name} to $receiver');
+                              }
                               final stats = await _partyService.loadRoomControlState(widget.room.dbId);
                               if (mounted) setState(() {
                                 _roomLevel = (stats['room_level'] as num?)?.toInt() ?? _roomLevel;
@@ -2355,6 +2382,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       ])),
       if (_angelWingEntry != null)
         Positioned.fill(child: _buildAngelWingEntry()),
+      if (_luxuryGiftData != null)
+        Positioned.fill(child: LuxuryGiftEffectOverlay(
+          sender: _luxuryGiftData!['sender'] as String,
+          receiver: _luxuryGiftData!['receiver'] as String,
+          giftName: _luxuryGiftData!['giftName'] as String,
+          giftIcon: _luxuryGiftData!['giftIcon'] as String,
+          quantity: _luxuryGiftData!['quantity'] as int,
+        )),
+      if (_sideGiftData != null)
+        Positioned(top: 205, left: 0, right: 0, child: IgnorePointer(child: SideComboGiftBanner(
+          message: _sideGiftData!['message'] as String,
+          combo: _sideGiftData!['combo'] as int,
+        ))),
       if (_showFinalScoreCard)
         Positioned.fill(child: _FinalSongScoreOverlay(
           singerName: _finalSingerName, songTitle: _finalSongTitle, score: _finalScore, grade: _finalGrade,
