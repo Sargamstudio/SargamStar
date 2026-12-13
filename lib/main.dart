@@ -70,8 +70,6 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
     }
   }
 
-  void _retry() { setState(() => _initialization = _initializeBackend()); }
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<void>(
