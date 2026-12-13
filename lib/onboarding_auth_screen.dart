@@ -162,9 +162,8 @@ class UserSession extends ChangeNotifier {
           .select('sid,display_name,avatar_url').eq('id', user.id).maybeSingle()
           .timeout(const Duration(seconds: 4));
     } catch (_) {}
-    // Auth metadata belongs to this exact Supabase user and is the canonical
-    // identity source during login. A stale profile row must never override
-    // this account's SID.
+    // The authenticated user's metadata is authoritative for this account.
+    // A stale profile row must never override another account's Sargam ID.
     final metadataSid = (meta['sid'] ?? '').toString();
     final profileSid = (profile?['sid'] ?? '').toString();
     var sid = RegExp(r'^[0-9]{16}
@@ -172,8 +171,6 @@ class UserSession extends ChangeNotifier {
     final demoPhone = meta['phone_demo']?.toString();
     final method = providers.contains('facebook') ? 'Facebook'
         : ((user.phone != null || demoPhone != null) ? 'Phone' : 'Email');
-    // Prefer this authenticated user's metadata over a stale profile display
-    // name. This prevents another account's Host/Founder label leaking in.
     final name = (meta['display_name'] ?? meta['full_name'] ?? meta['name'] ??
         profile?['display_name'] ?? user.email?.split('@').first ?? 'Sargam Singer').toString();
     final avatar = (profile?['avatar_url'] ?? meta['avatar_url'] ?? meta['picture'])?.toString();
