@@ -57,7 +57,10 @@ class PartyService {
     // The room card already contains the authoritative host ID, so avoid an
     // extra round-trip just to discover whether this user owns the room.
     // Seat 0 is the virtual Owner seat; guest seats are numbered 1–8.
-    // Do not insert the room owner into guest seat 1.
+    // Remove any legacy Owner row that used to occupy guest seat 1.
+    if (hostUserId == _uid) {
+      await _client.rpc('leave_party_room_seat', params: {'p_room_id': roomId});
+    }
     await touchRoomPresence(roomId);
     return Map<String, dynamic>.from(response as Map);
   }
