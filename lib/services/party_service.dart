@@ -341,4 +341,22 @@ class PartyService {
     return row['room_announcement'] as String? ?? '';
   }
 
+  Future<Map<String, dynamic>> loadTreasureChest(String roomId) async {
+    final row = await _client.from('party_room_treasure_chests')
+        .select('room_id,current_exp,target_exp,ready_at')
+        .eq('room_id', roomId).maybeSingle();
+    return row == null ? <String,dynamic>{'current_exp':0,'target_exp':5000,'ready_at':null} : Map<String,dynamic>.from(row);
+  }
+
+  Stream<List<Map<String, dynamic>>> watchTreasureChest(String roomId) {
+    return _client.from('party_room_treasure_chests').stream(primaryKey:['room_id'])
+        .eq('room_id',roomId)
+        .map((rows)=>rows.map((r)=>Map<String,dynamic>.from(r)).toList());
+  }
+
+  Future<Map<String,dynamic>> claimTreasureChest(String roomId) async {
+    final result=await _client.rpc('claim_party_room_treasure',params:{'p_room_id':roomId});
+    return Map<String,dynamic>.from(result as Map);
+  }
+
 }
