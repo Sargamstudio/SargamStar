@@ -733,7 +733,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           setState(() => _angelWingEntry = {
             'display_name': profile['display_name'] as String? ?? 'App Developer',
             'avatar_url': profile['avatar_url'] as String? ?? '',
-            'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 OFFICIAL DEVELOPER',
+            'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 SARGAMSTAR OFFICIAL FOUNDER & DEVELOPER',
           });
           _angelWingTimer?.cancel();
     _songFinishTimer?.cancel();
