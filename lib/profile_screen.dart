@@ -35,6 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String bio = 'Music is my passion';
   String? avatarUrl;
   String? coverUrl;
+  String? activeFamilyTag;
   int coverPresetIndex = 0;
   int level = 1, exp = 0, coins = 0, diamonds = 0;
   int followers = 0, following = 0, gifts = 0;
@@ -82,12 +83,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Map<String, int>? stats;
     Map<String, int>? progress;
     List<Map<String, dynamic>>? recordings;
+    String? familyTag;
     try {
       final service = ProfileService();
       profile = await service.loadProfileDetails();
       stats = await service.loadAccountStats();
       progress = await service.loadProgress();
       recordings = await RecordingCloudService().loadMyRecordings();
+      final familyRow = await Supabase.instance.client.from('family_members').select('families(tag)').eq('user_id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
+      final familyData = familyRow?['families'];
+      if (familyData is Map) familyTag = familyData['tag'] as String?;
     } catch (_) {}
     var savedSid = profile?['sid'] as String? ?? (UserSession.instance.userSid.isNotEmpty ? UserSession.instance.userSid : null);
     if (savedSid == null || !RegExp(r'^[0-9]{16}$').hasMatch(savedSid)) {
@@ -106,6 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       bio = profile?['bio'] as String? ?? bio;
       avatarUrl = profile?['avatar_url'] as String? ?? UserSession.instance.avatarUrl;
       coverUrl = profile?['cover_url'] as String?;
+      activeFamilyTag = familyTag;
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
       gifts = stats?['gift_value'] ?? 0;
@@ -604,8 +610,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Text("🔥 FireBee's 🐝", style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
         SizedBox(height: 6),
         Row(children: [
-          _tinyTag('Captain', Color(0xFFFFD6E0), Color(0xFFD94B73)),
-          SizedBox(width: 5), _tinyTag('Boss', Color(0xFFD6ECFF), Color(0xFF3987C8)),
+          _tinyTag('Family Badge', Color(0xFFFFD6E0), Color(0xFFD94B73)),
         ]),
       ])),
       const Icon(Icons.chevron_right, color: Color(0xFFAAA6AD), size: 25),
