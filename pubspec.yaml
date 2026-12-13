@@ -20,12 +20,8 @@ dependencies:
   razorpay_flutter: ^1.4.7
   flutter_audio_fx: ^0.4.0
 
-dependency_overrides:
-  # Keep the Android platform-channel implementations while the signup JNI
-  # registration issue is being verified on-device.
-  shared_preferences_android: 2.4.23
-  path_provider_android: 2.2.23
-
+# Let Flutter resolve the newest compatible Android plugin implementations.
+# Pinning older platform packages here can desynchronize plugin registration.
 dev_dependencies:
   flutter_test:
     sdk: flutter
