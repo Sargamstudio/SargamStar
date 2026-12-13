@@ -23,10 +23,11 @@ Future<void> showStarMakerGiftBox(BuildContext context,{required String recipien
  if(Supabase.instance.client.auth.currentUser==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please sign in to send gifts.')));return;}
  await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF18162B),
   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
-  builder:(_)=>_StarMakerGiftSheet(recipientId:recipientId,recipientName:recipientName,roomId:roomId,contextType:contextType,contextId:contextId));
+  builder:(_)=>_StarMakerGiftSheet(parentContext:context,recipientId:recipientId,recipientName:recipientName,roomId:roomId,contextType:contextType,contextId:contextId));
 }
 class _StarMakerGiftSheet extends StatefulWidget {
- const _StarMakerGiftSheet({required this.recipientId,required this.recipientName,this.roomId,this.contextType,this.contextId});
+ const _StarMakerGiftSheet({required this.parentContext,required this.recipientId,required this.recipientName,this.roomId,this.contextType,this.contextId});
+ final BuildContext parentContext;
  final String recipientId,recipientName; final String? roomId,contextType,contextId;
  @override State<_StarMakerGiftSheet> createState()=>_StarMakerGiftSheetState();
 }
@@ -54,10 +55,10 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    if(ng!=null)gold=ng;if(ns!=null)silver=ns;
    UserSession.instance.userCoins=gold;UserSession.instance.silverCoins=silver;UserSession.instance.notifyListeners();
    final stars=(result['gift_star_value'] as num?)?.toInt()??total;
-   if(!mounted)return;Navigator.pop(context);
-   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Gift sent to ${widget.recipientName} · +$stars Stars')));
-   if(result['luxury_animation']==true&&context.mounted){await showDialog<void>(context:context,builder:(c)=>Dialog(backgroundColor:const Color(0xFF211638),child:Padding(padding:const EdgeInsets.all(26),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('✨🌌',style:TextStyle(fontSize:54)),Text('${g.emoji} ${g.name}',style:const TextStyle(color:Color(0xFFFFD36B),fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text('×$multiplier · +$stars Stars',style:const TextStyle(color:Colors.white)),const SizedBox(height:12),const Text('Luxury gift animation',style:TextStyle(color:Colors.white70))]))));}
-  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('StateError: ',''))));}
+   if(!mounted)return;final messenger=ScaffoldMessenger.of(widget.parentContext);final parentContext=widget.parentContext;Navigator.pop(context);
+   messenger.showSnackBar(SnackBar(content:Text('Gift sent to ${widget.recipientName} · +$stars Stars')));
+   if(result['luxury_animation']==true&&parentContext.mounted){await showDialog<void>(context:parentContext,builder:(c)=>Dialog(backgroundColor:const Color(0xFF211638),child:Padding(padding:const EdgeInsets.all(26),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('✨🌌',style:TextStyle(fontSize:54)),Text('${g.emoji} ${g.name}',style:const TextStyle(color:Color(0xFFFFD36B),fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text('×$multiplier · +$stars Stars',style:const TextStyle(color:Colors.white)),const SizedBox(height:12),const Text('Luxury gift animation',style:TextStyle(color:Colors.white70))]))));}
+  }catch(e){if(widget.parentContext.mounted)ScaffoldMessenger.of(widget.parentContext).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('StateError: ',''))));}
   finally{if(mounted)setState(()=>sending=false);}
  }
  @override Widget build(BuildContext context){
