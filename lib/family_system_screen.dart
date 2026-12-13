@@ -21,6 +21,7 @@ class _FamilySystemScreenState extends State<FamilySystemScreen> with SingleTick
   late final TabController _tabs;
   Map<String,dynamic>? _family, _membership;
   List<Map<String,dynamic>> _discover = [], _members = [], _applications = [], _messages = [], _ranking = [];
+  Set<String> _claimedTasks = {};
   StreamSubscription<List<Map<String,dynamic>>>? _chatSub;
   bool _loading = true;
   String get _uid => _db.auth.currentUser?.id ?? '';
@@ -39,11 +40,18 @@ class _FamilySystemScreenState extends State<FamilySystemScreen> with SingleTick
       if (mine == null) {
         final rows = await _db.from('families').select('id,name,tag,manifesto,crest_url,cover_url,invite_code,family_level,family_exp,owner_id,party_room_id').order('family_exp', ascending: false).limit(30);
         await _chatSub?.cancel();
-        if (mounted) setState(() { _membership=null; _family=null; _discover=rows.map((e)=>Map<String,dynamic>.from(e)).toList(); _members=[]; _applications=[]; _messages=[]; _loading=false; });
+        if (mounted) setState(() { _membership=null; _family=null; _discover=rows.map((e)=>Map<String,dynamic>.from(e)).toList(); _members=[]; _applications=[]; _messages=[]; _claimedTasks={}; _loading=false; });
         return;
       }
       final id = mine['family_id'] as String;
       final f = await _db.from('families').select('id,name,tag,manifesto,crest_url,cover_url,invite_code,family_level,family_exp,owner_id,party_room_id').eq('id', id).single();
+      final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0,10);
+      final claimedRows = await _db.from('family_daily_claims')
+          .select('claim_key')
+          .eq('family_id', id)
+          .eq('user_id', _uid)
+          .eq('claim_date', todayUtc);
+      final claimedTasks = claimedRows.map((e) => e['claim_key'] as String).toSet();
       final rawMembers = await _db.from('family_members').select('user_id,role,joined_at').eq('family_id', id).order('joined_at');
       final ids = rawMembers.map((e)=>e['user_id'] as String).toList();
       final profiles = ids.isEmpty ? <Map<String,dynamic>>[] : (await _db.from('profiles').select('id,display_name,username,avatar_url').inFilter('id', ids)).map((e)=>Map<String,dynamic>.from(e)).toList();
@@ -59,7 +67,7 @@ class _FamilySystemScreenState extends State<FamilySystemScreen> with SingleTick
         if(mounted) setState(()=>_messages=rows.map((e)=>Map<String,dynamic>.from(e)).toList());
       });
       if (mounted) setState(() {
-        _membership=Map<String,dynamic>.from(mine); _family=Map<String,dynamic>.from(f);
+        _membership=Map<String,dynamic>.from(mine); _family=Map<String,dynamic>.from(f); _claimedTasks=claimedTasks;
         _members=members; _applications=apps.map((e)=>Map<String,dynamic>.from(e)).toList();
         _messages=msgs.map((e)=>Map<String,dynamic>.from(e)).toList();
         _ranking=ranks.map((e)=>Map<String,dynamic>.from(e)).toList(); _discover=[]; _loading=false;
@@ -140,7 +148,7 @@ class _FamilySystemScreenState extends State<FamilySystemScreen> with SingleTick
       const SizedBox(height:18),const Text('Family Quick Actions',style:TextStyle(fontWeight:FontWeight.w900,fontSize:17)),
       GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.45,children:[
         _action(Icons.forum,'Family Chat','Group messages',_familyPurple,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FamilyChatScreen(family:f,initial:_messages)))),
-        _action(Icons.task_alt,'Tasks & Check-in','Earn Family EXP',Colors.teal,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FamilyTasksScreen(family:f,onClaim:_claim)))),
+        _action(Icons.task_alt,'Tasks & Check-in','Earn Family EXP',Colors.teal,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FamilyTasksScreen(family:f,onClaim:_claim,claimed:_claimedTasks)))),
         _action(Icons.emoji_events,'Weekly Family PK','Leaderboard',Colors.orange,()=>_tabs.animateTo(2)),
         _action(Icons.mic,'Family Party Room','Sing together',_familyPink,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PartyDiscoveryScreen()))),
       ]),
@@ -230,8 +238,8 @@ class _FamilyChatScreenState extends State<FamilyChatScreen>{
 }
 
 class FamilyTasksScreen extends StatelessWidget {
-  const FamilyTasksScreen({super.key,required this.family,required this.onClaim});
-  final Map<String,dynamic> family;final Future<void> Function(String,int,int) onClaim;
+  const FamilyTasksScreen({super.key,required this.family,required this.onClaim,required this.claimed});
+  final Map<String,dynamic> family;final Future<void> Function(String,int,int) onClaim;final Set<String> claimed;
   @override
   Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Family Tasks & Check-in')),body:ListView(padding:const EdgeInsets.all(16),children:[
     _task(context,Icons.calendar_today,'Daily Family Check-in','Once per day','checkin',100,10),
@@ -239,7 +247,7 @@ class FamilyTasksScreen extends StatelessWidget {
     _task(context,Icons.card_giftcard,'Send gifts in Family Party Room','Support a family singer','family_gift',300,30),
     _task(context,Icons.music_note,'Post 1 Cover with Family Tag','Share a cover','family_cover',200,20),
   ]));
-  Widget _task(BuildContext context,IconData icon,String title,String sub,String key,int exp,int points)=>Card(child:ListTile(leading:CircleAvatar(child:Icon(icon,color:_familyPink)),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(sub+' · +'+exp.toString()+' EXP · +'+points.toString()+' points'),trailing:FilledButton.tonal(onPressed:()=>onClaim(key,exp,points),child:const Text('Claim'))));
+  Widget _task(BuildContext context,IconData icon,String title,String sub,String key,int exp,int points)=>Card(child:ListTile(leading:CircleAvatar(child:Icon(icon,color:_familyPink)),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(sub+' · +'+exp.toString()+' EXP · +'+points.toString()+' points'),trailing:FilledButton.tonal(onPressed:claimed.contains(key)?null:()=>onClaim(key,exp,points),child:Text(claimed.contains(key)?'Claimed':'Claim'))));
 }
 
 Widget _crest(String? url,double size)=>Container(width:size,height:size,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFFFFE9C2),border:Border.all(color:_familyGold,width:2),image:url==null||url.isEmpty?null:DecorationImage(image:NetworkImage(url),fit:BoxFit.cover)),child:url==null||url.isEmpty?Icon(Icons.shield,color:_familyPurple,size:size*.55):null);
