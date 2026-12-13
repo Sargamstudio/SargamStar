@@ -56,15 +56,9 @@ class PartyService {
 
     // The room card already contains the authoritative host ID, so avoid an
     // extra round-trip just to discover whether this user owns the room.
-    final tasks = <Future<void>>[touchRoomPresence(roomId)];
-    if (hostUserId == _uid) {
-      final name = _client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Host';
-      tasks.add(_client.from('party_room_seats').upsert({
-        'room_id': roomId, 'seat_number': 1, 'user_id': _uid,
-        'display_name': name, 'muted': false,
-      }, onConflict: 'room_id,seat_number', ignoreDuplicates: true));
-    }
-    await Future.wait(tasks);
+    // Seat 0 is the virtual Owner seat; guest seats are numbered 1–8.
+    // Do not insert the room owner into guest seat 1.
+    await touchRoomPresence(roomId);
     return Map<String, dynamic>.from(response as Map);
   }
 
