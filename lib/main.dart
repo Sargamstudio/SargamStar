@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'app_state.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
 import 'recording_screen.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
   // LiveKit initializes WebRTC lazily on first Room use with default settings;
   // this avoids touching the JNI-backed voice stack while opening Signup/Login.
   WidgetsFlutterBinding.ensureInitialized();
+  await SargamAppState.instance.initialize();
 
   // Supabase client initialization is also completed before the widget tree.
   // This is local SDK setup; network requests happen when auth methods run.
