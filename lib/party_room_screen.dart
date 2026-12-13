@@ -435,6 +435,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _scoreCardTimer;
   bool _showFinalScoreCard = false;
   String _finalSingerName = 'Singer';
+  String _finalSongTitle = 'Tum Hi Ho';
   int _finalScore = 2480;
   String _finalGrade = 'SSS';
   bool get isOnMicSeat => _selectedSeat >= 0;
@@ -1296,11 +1297,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     setState(() {
       _micOn = false;
       _finalSingerName = name;
+      _finalSongTitle = _activeSongTitle ?? 'Tum Hi Ho';
       _showFinalScoreCard = true;
       _activeSongTitle = null;
     });
     _addRoomExp(300);
-    _todayTaskExp = (_todayTaskExp + 300).clamp(0, _dailyTaskCap);
+    _todayTaskExp = (_todayTaskExp + 300).clamp(0, _dailyTaskCap).toInt();
     _scoreCardTimer?.cancel();
     _scoreCardTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _showFinalScoreCard = false);
@@ -2355,7 +2357,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         Positioned.fill(child: _buildAngelWingEntry()),
       if (_showFinalScoreCard)
         Positioned.fill(child: _FinalSongScoreOverlay(
-          singerName: _finalSingerName, songTitle: _activeSongTitle ?? 'Tum Hi Ho', score: _finalScore, grade: _finalGrade,
+          singerName: _finalSingerName, songTitle: _finalSongTitle, score: _finalScore, grade: _finalGrade,
           onClose: _closeFinalScoreCard, onClap: () async {
             try { await _partyService.postRoomEvent(widget.room.dbId, 'reaction', {'emoji': '👏'}); }
             catch (e) { if (mounted) _info('Clap could not be sent: $e'); }
