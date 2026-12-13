@@ -58,7 +58,17 @@ class UserSession extends ChangeNotifier {
   bool forceAuthScreen = false;
 
   Future<void> restore() async {
-    final p = await SharedPreferences.getInstance();
+    // Device preferences are optional; an unavailable Android channel must
+    // not stop the onboarding/auth screen from opening.
+    SharedPreferences? p;
+    try {
+      p = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 3));
+    } catch (error, stackTrace) {
+      debugPrint('SargamStar: cannot restore local preferences: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return;
+    }
     isLoggedIn = p.getBool('sargam_session_logged_in') ?? false;
     forceAuthScreen = p.getBool('sargam_force_auth_screen') ?? false;
     if (!isLoggedIn) return;
@@ -170,13 +180,25 @@ class UserSession extends ChangeNotifier {
 
   Future<void> setRoomId(String value) async {
     roomId = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sargam_session_room_id', roomId);
+    try {
+      final prefs = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 3));
+      await prefs.setString('sargam_session_room_id', roomId);
+    } catch (error) {
+      debugPrint('SargamStar: room preference save skipped: $error');
+    }
     notifyListeners();
   }
 
   Future<void> clear() async {
-    final p = await SharedPreferences.getInstance();
+    SharedPreferences? p;
+    try {
+      p = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 3));
+    } catch (error) {
+      debugPrint('SargamStar: local preferences unavailable during logout: $error');
+    }
+    if (p != null) {
     for (final k in ['sargam_session_logged_in','sargam_session_name','sargam_session_method',
       'sargam_session_contact','sargam_session_sid','sargam_session_level','sargam_session_coins',
       'sargam_session_diamonds','sargam_session_avatar','sargam_session_phone','sargam_session_email',
@@ -186,6 +208,7 @@ class UserSession extends ChangeNotifier {
     userName = 'Sargam Singer'; loginMethod = ''; contactInfo = ''; userSid = '';
     avatarUrl = null; phoneNumber = null; email = null; gender = null;
     await p.setBool('sargam_force_auth_screen', true);
+    }
     userLevel = 1; userCoins = 0; userDiamonds = 0; isLoggedIn = false; forceAuthScreen = true;
     facebookConnected = false; emailConnected = false; phoneConnected = false;
     notifyListeners();
