@@ -252,6 +252,14 @@ class PartyService {
         .eq('follower_id', _uid).eq('following_id', userId);
   }
 
+  Future<void> setRoomMemberApproved(String roomId, String targetUserId, bool approved) async {
+    await _client.rpc('set_party_room_member_approval', params: {
+      'p_room_id': roomId,
+      'p_target_user_id': targetUserId,
+      'p_approved': approved,
+    });
+  }
+
   Future<void> manageRoomMember(String roomId, String targetUserId, String action) async {
     await _client.rpc('manage_party_room_member', params: {
       'p_room_id': roomId,
