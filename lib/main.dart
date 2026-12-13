@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:livekit_client/livekit_client.dart' hide ConnectionState;
 import 'onboarding_auth_screen.dart';
 import 'recording_screen.dart';
 import 'party_room_screen.dart';
@@ -34,26 +33,11 @@ const String sargamSupabaseUrl = 'https://grimmzdwfozmqnnehzqt.supabase.co';
 const String sargamSupabasePublishableKey = 'sb_publishable_92XC9o4aIegYM0prpgI8Rw_5P5N6q4y';
 bool sargamSupabaseReady = false;
 
-// Startup diagnostics are kept separate so optional voice SDK failure does
-// not prevent email/password authentication from opening.
-String? sargamLiveKitStartupError;
-
 Future<void> main() async {
-  // All platform-channel/JNI work must start on Flutter's root UI isolate,
-  // after the engine binding exists and before runApp().
+  // Keep account authentication independent from optional voice/WebRTC startup.
+  // LiveKit initializes WebRTC lazily on first Room use with default settings;
+  // this avoids touching the JNI-backed voice stack while opening Signup/Login.
   WidgetsFlutterBinding.ensureInitialized();
-
-  // LiveKit/WebRTC is initialized exactly once before any Room/WebRTC use.
-  // Do not move this call into compute(), Isolate.spawn(), or a background
-  // service. If the optional voice SDK fails, keep the auth UI available and
-  // retain the full error for diagnostics rather than silently discarding it.
-  try {
-    await LiveKitClient.initialize();
-  } catch (error, stackTrace) {
-    sargamLiveKitStartupError = '$error';
-    debugPrint('SargamStar LiveKit startup initialization failed: $error');
-    debugPrintStack(stackTrace: stackTrace);
-  }
 
   // Supabase client initialization is also completed before the widget tree.
   // This is local SDK setup; network requests happen when auth methods run.
