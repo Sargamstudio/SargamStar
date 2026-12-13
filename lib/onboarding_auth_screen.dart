@@ -110,13 +110,15 @@ class UserSession extends ChangeNotifier {
     await p.setString('sargam_session_room_id', roomId);
     if (phoneNumber != null) {
       final digits = phoneNumber!.replaceAll(RegExp(r'[^0-9]'), '');
-      final phoneKey = 'sargam_phone_' + digits.substring(digits.length - 10);
-      await p.setString(phoneKey + '_sid', userSid);
-      await p.setString(phoneKey + '_name', userName);
-      if (gender != null) await p.setString(phoneKey + '_gender', gender!);
-      await p.setInt(phoneKey + '_level', userLevel);
-      await p.setInt(phoneKey + '_coins', userCoins);
-      await p.setInt(phoneKey + '_diamonds', userDiamonds);
+      if (digits.length >= 10) {
+        final phoneKey = 'sargam_phone_' + digits.substring(digits.length - 10);
+        await p.setString(phoneKey + '_sid', userSid);
+        await p.setString(phoneKey + '_name', userName);
+        if (gender != null) await p.setString(phoneKey + '_gender', gender!);
+        await p.setInt(phoneKey + '_level', userLevel);
+        await p.setInt(phoneKey + '_coins', userCoins);
+        await p.setInt(phoneKey + '_diamonds', userDiamonds);
+      }
     }
     notifyListeners();
   }
@@ -178,7 +180,7 @@ class UserSession extends ChangeNotifier {
 
   static String maskPhone(String value) {
     final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length < 4) return value;
+    if (digits.length < 10) return value;
     final ten = digits.substring(digits.length - 10);
     return '+91 ' + ten.substring(0, 2) + 'XXXXXX' + ten.substring(8);
   }
@@ -483,7 +485,11 @@ class _PhoneSheetState extends State<_PhoneSheet> {
       contact: UserSession.maskPhone(number), sid: sid, phone: number,
       userGender: gender, phoneLink: true, level: level, coins: coins, diamonds: diamonds);
     final prefs = await SharedPreferences.getInstance();
-    final key = 'sargam_phone_' + number.substring(number.length - 10);
+    final phoneDigits = number.replaceAll(RegExp(r'[^0-9]'), '');
+    if (phoneDigits.length < 10) {
+      throw const FormatException('A valid 10-digit phone number is required.');
+    }
+    final key = 'sargam_phone_' + phoneDigits.substring(phoneDigits.length - 10);
     await prefs.setInt(key + '_level', level);
     await prefs.setInt(key + '_coins', coins);
     await prefs.setInt(key + '_diamonds', diamonds);
