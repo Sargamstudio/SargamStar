@@ -54,22 +54,19 @@ jobs:
                   1,
               )
 
-          # Configure legacy JNI extraction in a separate android block.
+          # Configure JNI extraction inside the generated android block.
           if "useLegacyPackaging" not in s:
-              marker = "dependencies {"
-              index = s.find(marker)
-              if index < 0:
-                  raise SystemExit("Could not find dependencies block in generated Gradle file")
-              packaging = """android {
-              packaging {
+              marker = "    buildTypes {"
+              if marker not in s:
+                  raise SystemExit("Could not find buildTypes in generated Gradle file")
+              packaging = """    packaging {
                   jniLibs {
                       useLegacyPackaging = true
                   }
               }
-          }
 
           """
-              s = s[:index] + packaging + s[index:]
+              s = s.replace(marker, packaging + marker, 1)
 
           gradle.write_text(s)
 
