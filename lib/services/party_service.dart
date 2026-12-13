@@ -101,22 +101,45 @@ class PartyService {
   }
 
   Future<void> joinSeat(String roomId, int seatNumber) async {
-    final name = _client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Singer';
-    await _client.from('party_room_seats').insert({
-      'room_id': roomId, 'seat_number': seatNumber, 'user_id': _uid,
-      'display_name': name.trim().isEmpty ? 'Singer' : name.trim().substring(0, name.trim().length > 60 ? 60 : name.trim().length),
-      'muted': true,
+    await _client.rpc('take_party_room_seat', params: {
+      'p_room_id': roomId,
+      'p_seat_number': seatNumber,
+    });
+  }
+
+  Future<Set<int>> loadSeatLocks(String roomId) async {
+    final rows = await _client.from('party_room_seat_locks')
+        .select('seat_number').eq('room_id', roomId).eq('is_locked', true);
+    return rows.map((row) => (row['seat_number'] as num).toInt()).toSet();
+  }
+
+  Stream<List<Map<String, dynamic>>> watchSeatLocks(String roomId) {
+    return _client.from('party_room_seat_locks')
+        .stream(primaryKey: ['room_id', 'seat_number'])
+        .eq('room_id', roomId)
+        .map((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
+  Future<void> setSeatLocked(String roomId, int seatNumber, bool locked) async {
+    await _client.rpc('set_party_room_seat_lock', params: {
+      'p_room_id': roomId, 'p_seat_number': seatNumber, 'p_locked': locked,
+    });
+  }
+
+  Future<void> setRoomLocked(String roomId, bool locked) async {
+    await _client.rpc('set_party_room_lock', params: {
+      'p_room_id': roomId, 'p_locked': locked,
     });
   }
 
   Future<void> setSeatMuted(String roomId, bool muted) async {
-    await _client.from('party_room_seats').update({'muted': muted})
-        .eq('room_id', roomId).eq('user_id', _uid);
+    await _client.rpc('set_party_room_seat_muted', params: {
+      'p_room_id': roomId, 'p_muted': muted,
+    });
   }
 
   Future<void> leaveSeat(String roomId) async {
-    await _client.from('party_room_seats').delete()
-        .eq('room_id', roomId).eq('user_id', _uid);
+    await _client.rpc('leave_party_room_seat', params: {'p_room_id': roomId});
   }
 
   Future<void> leaveRoom(String roomId) async {
