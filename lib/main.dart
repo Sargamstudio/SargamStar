@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:livekit_client/livekit_client.dart';
 import 'onboarding_auth_screen.dart';
 import 'recording_screen.dart';
 import 'party_room_screen.dart';
@@ -35,6 +36,14 @@ bool sargamSupabaseReady = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // LiveKit's Android native bridge must be initialized before any room or
+  // WebRTC API is touched. Do this before the widget tree and auth screens.
+  try {
+    await LiveKitClient.initialize();
+  } catch (error, stackTrace) {
+    debugPrint('LiveKit native initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
   // Render Flutter immediately. Supabase initialization must not hold the
   // browser on the generated HTML loading screen indefinitely.
   runApp(const SargamStarBootstrap());
