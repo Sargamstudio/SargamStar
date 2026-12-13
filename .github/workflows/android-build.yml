@@ -28,28 +28,24 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android .
 
-      - name: Enforce FlutterActivity plugin registration
+      - name: Verify generated Flutter plugin registration
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          candidates = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
-          if len(candidates) != 1:
-              raise SystemExit(f"Expected exactly one generated MainActivity.kt, found: {candidates}")
-          activity = candidates[0]
+          registrants = list(Path("android").rglob("GeneratedPluginRegistrant.java"))
+          if len(registrants) != 1:
+              raise SystemExit(f"Expected one GeneratedPluginRegistrant.java, found: {registrants}")
+          content = registrants[0].read_text()
+          if "SharedPreferencesPlugin" not in content:
+              raise SystemExit("shared_preferences_android was not registered in GeneratedPluginRegistrant")
+          activities = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+          if len(activities) != 1:
+              raise SystemExit(f"Expected one MainActivity.kt, found: {activities}")
+          activity = activities[0]
           package = activity.read_text().splitlines()[0].removeprefix("package ").strip()
-          activity.write_text(f'''package {package}
-
-          import io.flutter.embedding.android.FlutterActivity
-          import io.flutter.embedding.engine.FlutterEngine
-
-          class MainActivity : FlutterActivity() {{
-              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
-                  // Keep Flutter's standard GeneratedPluginRegistrant path active.
-                  super.configureFlutterEngine(flutterEngine)
-              }}
-          }}
-          ''')
-          print(f"Configured standard plugin registration in {activity}")
+          # Keep the default FlutterActivity path for automatic plugin registration.
+          activity.write_text(f"package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n")
+          print(f"Verified SharedPreferences plugin registration in {registrants[0]}.")
           PY
 
       - name: Configure Android ABI filters and JNI library packaging
