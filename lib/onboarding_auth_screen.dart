@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -349,8 +350,16 @@ class _StarMakerAuthScreenState extends State<StarMakerAuthScreen> {
     if (!terms) { setState(() => error = 'Please accept Terms and Privacy Policy.'); return; }
     setState(() => busy = true);
     try {
-      await Supabase.instance.client.auth.signInWithOAuth(OAuthProvider.facebook,
-        redirectTo: 'io.supabase.sargamstar://login-callback/', scopes: 'email,public_profile');
+      // Web must return to the hosted app URL; Android/iOS use the
+      // registered native deep-link callback scheme.
+      final redirect = kIsWeb
+          ? '${Uri.base.origin}/SargamStar/'
+          : 'io.supabase.sargamstar://login-callback/';
+      await Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.facebook,
+        redirectTo: redirect,
+        scopes: 'email,public_profile',
+      );
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => busy = false); }
   }
