@@ -31,6 +31,7 @@ class AppColors {
 
 const String sargamSupabaseUrl = 'https://grimmzdwfozmqnnehzqt.supabase.co';
 const String sargamSupabasePublishableKey = 'sb_publishable_92XC9o4aIegYM0prpgI8Rw_5P5N6q4y';
+bool sargamSupabaseReady = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,31 +53,24 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
   @override
   void initState() {
     super.initState();
-    _initialization = _initializeBackend().timeout(
-      const Duration(seconds: 30),
-      onTimeout: () => throw StateError(
-        'Supabase startup timed out after 15 seconds.',
-      ),
-    );
+    _initialization = _initializeBackend();
   }
 
   Future<void> _initializeBackend() async {
-    await Supabase.initialize(
-      url: sargamSupabaseUrl,
-      publishableKey: sargamSupabasePublishableKey,
-    );
+    sargamSupabaseReady = false;
+    try {
+      await Supabase.initialize(
+        url: sargamSupabaseUrl,
+        publishableKey: sargamSupabasePublishableKey,
+      ).timeout(const Duration(seconds: 12));
+      sargamSupabaseReady = true;
+    } catch (_) {
+      // Keep language selection usable if the sign-in service is offline.
+      sargamSupabaseReady = false;
+    }
   }
 
-  void _retry() {
-    setState(() {
-      _initialization = _initializeBackend().timeout(
-        const Duration(seconds: 15),
-        onTimeout: () => throw StateError(
-          'Supabase startup timed out after 15 seconds.',
-        ),
-      );
-    });
-  }
+  void _retry() { setState(() => _initialization = _initializeBackend()); }
 
   @override
   Widget build(BuildContext context) {
@@ -84,66 +78,19 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
       future: _initialization,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done) {
-          if (snapshot.hasError) {
-            return MaterialApp(
-              debugShowCheckedModeBanner: false,
-              home: Scaffold(
-                backgroundColor: const Color(0xFF171329),
-                body: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.graphic_eq_rounded,
-                            color: Color(0xFFFF2E63), size: 72),
-                        const SizedBox(height: 14),
-                        const Text('SargamStar',
-                            style: TextStyle(color: Colors.white, fontSize: 28,
-                                fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 16),
-                        const Text('SargamStar could not connect to its sign-in service. The exact error is:',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.white70)),
-                        const SizedBox(height: 8),
-                        SelectableText(
-                          snapshot.error.toString(),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Color(0xFFFFC6D5), fontSize: 12),
-                        ),
-                        const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: _retry,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
           return const SargamStarApp();
         }
         return const MaterialApp(
           debugShowCheckedModeBanner: false,
           home: Scaffold(
             backgroundColor: Color(0xFF171329),
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.graphic_eq_rounded,
-                      color: Color(0xFFFF2E63), size: 72),
-                  SizedBox(height: 14),
-                  Text('SargamStar',
-                      style: TextStyle(color: Colors.white, fontSize: 28,
-                          fontWeight: FontWeight.w900)),
-                  SizedBox(height: 18),
-                  CircularProgressIndicator(color: Color(0xFFFF2E63)),
-                ],
-              ),
-            ),
+            body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF2E63), size: 72),
+              SizedBox(height: 14),
+              Text('SargamStar', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
+              SizedBox(height: 18),
+              CircularProgressIndicator(color: Color(0xFFFF2E63)),
+            ])),
           ),
         );
       },
