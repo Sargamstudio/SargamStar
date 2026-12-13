@@ -7,6 +7,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'main.dart';
 
+// Local preferences are a cache only. Android auth must still complete when
+// the SharedPreferences platform channel is unavailable or JNI is not ready.
+Future<SharedPreferences?> _safePreferences() async {
+  try {
+    return await SharedPreferences.getInstance()
+        .timeout(const Duration(seconds: 3));
+  } catch (error, stackTrace) {
+    debugPrint('SargamStar: optional local storage unavailable: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    return null;
+  }
+}
+
 class AppLanguage {
   AppLanguage._();
   static final ValueNotifier<String> language = ValueNotifier<String>('en');
@@ -482,14 +495,14 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     }
     setState(() => busy = true);
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await _safePreferences();
       final key = 'sargam_phone_' + phone.text.trim();
-      final savedSid = prefs.getString(key + '_sid');
+      final savedSid = prefs?.getString(key + '_sid');
       if (savedSid != null && savedSid.length == 16) {
         await finishPhone('+91' + phone.text.trim(), savedSid,
-          prefs.getString(key + '_name') ?? 'Singer', prefs.getString(key + '_gender'),
-          level: prefs.getInt(key + '_level') ?? 1, coins: prefs.getInt(key + '_coins') ?? 0,
-          diamonds: prefs.getInt(key + '_diamonds') ?? 0);
+          prefs?.getString(key + '_name') ?? 'Singer', prefs?.getString(key + '_gender'),
+          level: prefs?.getInt(key + '_level') ?? 1, coins: prefs?.getInt(key + '_coins') ?? 0,
+          diamonds: prefs?.getInt(key + '_diamonds') ?? 0);
       } else {
         final details = await showModalBottomSheet<Map<String, String>>(
           context: context, isScrollControlled: true, backgroundColor: Colors.white,
@@ -497,9 +510,17 @@ class _PhoneSheetState extends State<_PhoneSheet> {
           builder: (_) => const _CompleteSingerProfileSheet());
         if (details == null) return;
         final sid = generate16DigitSid();
-        await prefs.setString(key + '_sid', sid);
-        await prefs.setString(key + '_name', details['name']!);
-        await prefs.setString(key + '_gender', details['gender']!);
+        // Cache this profile when storage is healthy; never fail signup when
+        // the Android SharedPreferences channel is disconnected.
+        if (prefs != null) {
+          try {
+            await prefs.setString(key + '_sid', sid);
+            await prefs.setString(key + '_name', details['name']!);
+            await prefs.setString(key + '_gender', details['gender']!);
+          } catch (storageError) {
+            debugPrint('SargamStar: phone profile cache skipped: $storageError');
+          }
+        }
         await finishPhone('+91' + phone.text.trim(), sid, details['name']!, details['gender'], level: 1, coins: 0, diamonds: 0);
       }
     } catch (e) {
@@ -520,15 +541,21 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     await UserSession.instance.save(name: name, method: 'Phone',
       contact: UserSession.maskPhone(number), sid: sid, phone: number,
       userGender: gender, phoneLink: true, level: level, coins: coins, diamonds: diamonds);
-    final prefs = await SharedPreferences.getInstance();
     final phoneDigits = number.replaceAll(RegExp(r'[^0-9]'), '');
     if (phoneDigits.length < 10) {
       throw const FormatException('A valid 10-digit phone number is required.');
     }
     final key = 'sargam_phone_' + phoneDigits.substring(phoneDigits.length - 10);
-    await prefs.setInt(key + '_level', level);
-    await prefs.setInt(key + '_coins', coins);
-    await prefs.setInt(key + '_diamonds', diamonds);
+    final prefs = await _safePreferences();
+    if (prefs != null) {
+      try {
+        await prefs.setInt(key + '_level', level);
+        await prefs.setInt(key + '_coins', coins);
+        await prefs.setInt(key + '_diamonds', diamonds);
+      } catch (storageError) {
+        debugPrint('SargamStar: phone account cache skipped: $storageError');
+      }
+    }
     if (mounted) Navigator.pop(context);
   }
   @override
