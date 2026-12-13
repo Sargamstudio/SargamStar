@@ -53,7 +53,7 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
   void initState() {
     super.initState();
     _initialization = _initializeBackend().timeout(
-      const Duration(seconds: 15),
+      const Duration(seconds: 30),
       onTimeout: () => throw StateError(
         'Supabase startup timed out after 15 seconds.',
       ),
@@ -102,9 +102,15 @@ class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
                             style: TextStyle(color: Colors.white, fontSize: 28,
                                 fontWeight: FontWeight.w900)),
                         const SizedBox(height: 16),
-                        const Text('Unable to start secure sign-in. Check your internet connection and try again.',
+                        const Text('SargamStar could not connect to its sign-in service. The exact error is:',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.white70)),
+                        const SizedBox(height: 8),
+                        SelectableText(
+                          snapshot.error.toString(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFFFFC6D5), fontSize: 12),
+                        ),
                         const SizedBox(height: 20),
                         FilledButton(
                           onPressed: _retry,
