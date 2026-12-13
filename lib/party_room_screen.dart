@@ -780,13 +780,30 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             _addSystemMessage('$player · $game: $result');
           }
         } else if (type == 'gift') {
-          final message = payload['message'] as String? ?? 'A virtual gift was sent!';
-          setState(() => _floatingGiftBanner = message);
-          _giftTimer?.cancel();
-    _luxuryGiftTimer?.cancel();
-          _giftTimer = Timer(const Duration(seconds: 4), () {
-            if (mounted) setState(() => _floatingGiftBanner = null);
+          final sender = payload['sender'] as String? ?? 'A singer';
+          final receiver = payload['receiver'] as String? ?? 'a room member';
+          final giftName = payload['giftName'] as String? ?? payload['gift_code'] as String? ?? 'Gift';
+          final giftIcon = payload['giftIcon'] as String? ?? '🎁';
+          final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
+          final message = '$sender sent $giftIcon ×$quantity to $receiver';
+          setState(() {
+            _floatingGiftBanner = message;
+            _sideGiftData = {'message': message, 'combo': quantity};
+            if (payload['luxury_animation'] == true) {
+              _luxuryGiftData = {'sender': sender, 'receiver': receiver,
+                'giftName': giftName, 'giftIcon': giftIcon, 'quantity': quantity};
+            }
           });
+          _giftTimer?.cancel();
+          _luxuryGiftTimer?.cancel();
+          _giftTimer = Timer(const Duration(seconds: 4), () {
+            if (mounted) setState(() { _floatingGiftBanner = null; _sideGiftData = null; });
+          });
+          if (payload['luxury_animation'] == true) {
+            _luxuryGiftTimer = Timer(const Duration(seconds: 7), () {
+              if (mounted) setState(() => _luxuryGiftData = null);
+            });
+          }
           _refreshRoomGiftRanking();
         } else if (type == 'angel_wing_entry') {
           setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
@@ -1577,13 +1594,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (_angelWingEntry != null)
         Positioned.fill(child: _buildAngelWingEntry()),
       if (_luxuryGiftData != null)
-        Positioned.fill(child: LuxuryGiftEffectOverlay(
+        Positioned.fill(child: IgnorePointer(child: LuxuryGiftEffectOverlay(
           sender: _luxuryGiftData!['sender'] as String,
           receiver: _luxuryGiftData!['receiver'] as String,
           giftName: _luxuryGiftData!['giftName'] as String,
           giftIcon: _luxuryGiftData!['giftIcon'] as String,
           quantity: _luxuryGiftData!['quantity'] as int,
-        )),
+        ))),
       if (_sideGiftData != null)
         Positioned(top: 205, left: 0, right: 0, child: IgnorePointer(child: SideComboGiftBanner(
           message: _sideGiftData!['message'] as String,
