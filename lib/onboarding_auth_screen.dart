@@ -651,9 +651,9 @@ class _EmailSheetState extends State<_EmailSheet> {
     if (!email.text.contains('@') ||
         (signup && password.text.length < 6) ||
         (signup && name.text.trim().length < 2) ||
-        (verificationPending && !RegExp(r'^[0-9]{8}$').hasMatch(otp.text.trim()))) {
+        (verificationPending && !RegExp(r'^[0-9]{6}$').hasMatch(otp.text.trim()))) {
       setState(() => message = verificationPending
-          ? 'Enter the latest 8-digit code from your email. Use only the newest OTP.'
+          ? 'Enter the latest 6-digit code from your email. Use only the newest OTP.'
           : 'Enter valid details. Password needs at least 6 characters.');
       return;
     }
@@ -766,7 +766,7 @@ class _EmailSheetState extends State<_EmailSheet> {
         email: email.text.trim(),
         shouldCreateUser: true,
         data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
-      );
+      ).timeout(const Duration(seconds: 15));
       if (mounted) setState(() => message = 'A new verification email has been requested.');
     } catch (e) {
       if (mounted) setState(() => message = e.toString());
@@ -865,9 +865,9 @@ class _EmailSheetState extends State<_EmailSheet> {
       ],
       if (verificationPending) ...[
         const SizedBox(height: 8),
-        const Text('Enter the latest 8-digit verification code sent to your email.'),
+        const Text('Enter the latest 6-digit verification code sent to your email.'),
         TextField(controller: otp, keyboardType: TextInputType.number,
-          maxLength: 8, decoration: const InputDecoration(labelText: '8-digit Email OTP')),
+          maxLength: 6, decoration: const InputDecoration(labelText: '6-digit Email OTP')),
         Align(alignment: Alignment.centerRight,
           child: TextButton(onPressed: busy ? null : resendOtp, child: const Text('Resend OTP'))),
       ],
