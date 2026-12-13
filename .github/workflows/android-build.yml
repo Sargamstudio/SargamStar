@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Checkout source
@@ -142,7 +142,8 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          emulator-boot-timeout: 300
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: false
           script: |
             set -eux
             APK="build/app/outputs/flutter-apk/app-debug.apk"
