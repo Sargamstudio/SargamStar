@@ -353,7 +353,7 @@ class _StarMakerAuthScreenState extends State<StarMakerAuthScreen> {
       // Web must return to the hosted app URL; Android/iOS use the
       // registered native deep-link callback scheme.
       final redirect = kIsWeb
-          ? '${Uri.base.origin}/SargamStar/'
+          ? null
           : 'io.supabase.sargamstar://login-callback/';
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.facebook,
