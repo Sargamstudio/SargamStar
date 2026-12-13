@@ -52,7 +52,7 @@ class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
               SizedBox(width: 190, height: 190, child: Stack(alignment: Alignment.center, children: [
                 ...List.generate(3, (i) => Transform.rotate(
                   angle: _controller.value * math.pi * 2 * (i.isEven ? 1 : -1) + i,
-                  child: Container(width: 150.0 + i * 17, height: 150.0 + i * 17,
+                  child: Container(width: 150.0 + i * 17.0, height: 150.0 + i * 17,
                     decoration: BoxDecoration(shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xAAFFD66B), width: 1.5),
                       boxShadow: const [BoxShadow(color: Color(0x77FFD36B), blurRadius: 18)])))),
