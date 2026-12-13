@@ -1338,7 +1338,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
       final recipients = <Map<String, dynamic>>[];
       for (final id in recipientIds) {
-        final member = members.where((m) => m['user_id'] == id).firstOrNull;
+        final matchingMembers = members.where((m) => m['user_id'] == id);
+        final Map<String, dynamic>? member = matchingMembers.isEmpty ? null : matchingMembers.first;
         final profile = await _partyService.loadPublicProfile(id);
         final displayName = (profile['display_name'] as String?)?.trim();
         recipients.add({
