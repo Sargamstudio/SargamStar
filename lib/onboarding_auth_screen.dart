@@ -155,6 +155,12 @@ class UserSession extends ChangeNotifier {
     } catch (_) {}
   }
 
+  void updateWalletBalances({int? goldCoins, int? silverCoinBalance}) {
+    if (goldCoins != null) userCoins = goldCoins;
+    if (silverCoinBalance != null) silverCoins = silverCoinBalance;
+    notifyListeners();
+  }
+
   Future<void> setRoomId(String value) async {
     roomId = value;
     final prefs = await SharedPreferences.getInstance();
