@@ -382,6 +382,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _songSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _seatSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _seatLockSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _memberSubscription;
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
@@ -412,6 +413,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<String> _songQueue = <String>[];
   bool _micOn = false;
   bool _roomLocked = false;
+  bool _roomIsLocked = false;
+  final Set<int> _lockedSeatNumbers = <int>{};
   int _roomExp = 0;
   int _todayTaskExp = 0;
   DateTime _dailyTaskDate = DateTime.now();
@@ -835,6 +838,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _partyService.loadRoomMembers(widget.room.dbId),
         _partyService.loadRoomSettings(widget.room.dbId),
         _partyService.loadRoomControlState(widget.room.dbId),
+        _partyService.loadSeatLocks(widget.room.dbId),
       ]);
       final initial = initialResults[0] as List<Map<String, dynamic>>;
       final queuedSongs = initialResults[1] as List<Map<String, dynamic>>;
@@ -842,6 +846,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final initialMembers = initialResults[3] as List<Map<String, dynamic>>;
       final initialRoomSettings = initialResults[4] as Map<String, dynamic>;
       final controls = initialResults[5] as Map<String, dynamic>;
+      final initialSeatLocks = initialResults[6] as Set<int>;
       if (mounted) setState(() {
         activeUsers..clear()..addAll(_includeCurrentUserPresence(initialMembers).map((row) => Map<String, dynamic>.from(row)));
         _applyMemberRows(_includeCurrentUserPresence(initialMembers));
@@ -858,6 +863,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       if (mounted) setState(() {
         _roomLocked = controls['seats_locked'] == true;
+        _roomIsLocked = controls['room_locked'] == true;
+        _lockedSeatNumbers..clear()..addAll(initialSeatLocks);
         _isMultiMode = (controls['room_mode'] as String? ?? 'multi') != 'solo';
         _roomLevel = (controls['room_level'] as num?)?.toInt() ?? 1;
         _roomExp = (controls['room_points'] as num?)?.toInt() ?? 0;
@@ -907,6 +914,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         setState(() => _applySeatRows(rows));
         _loadSeatAvatars(rows);
       }, onError: (Object error) { if (mounted) _info('Mic seat update failed: ' + error.toString()); });
+      _seatLockSubscription = _partyService.watchSeatLocks(widget.room.dbId).listen((rows) {
+        if (!mounted) return;
+        setState(() => _lockedSeatNumbers..clear()..addAll(rows.where((r) => r['is_locked'] == true).map((r) => (r['seat_number'] as num).toInt())));
+      }, onError: (Object error) { if (mounted) _info('Seat lock updates failed: ' + error.toString()); });
 
       _messageSubscription = _partyService.watchMessages(widget.room.dbId).listen((rows) {
         if (!mounted) return;
@@ -931,6 +942,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _messageSubscription?.cancel();
     _songSubscription?.cancel();
     _seatSubscription?.cancel();
+    _seatLockSubscription?.cancel();
     _memberSubscription?.cancel();
     _roomSettingsSubscription?.cancel();
     _roomEventsSubscription?.cancel();
@@ -1078,9 +1090,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       }
       return;
     }
-    if (_roomLocked) { _info('Room seats are locked by the host.'); return; }
-    if (_seats.any((seat) => seat?.userId == userId)) {
-      _info('You already have a mic seat.');
+    if ((_roomLocked || _lockedSeatNumbers.contains(index + 1)) && !_canManageRoles) {
+      _info(_lockedSeatNumbers.contains(index + 1) ? 'This seat is locked by room staff.' : 'Room seats are locked by the host.');
       return;
     }
     try {
@@ -1122,51 +1133,73 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   void _seatOptions(int index) {
     final seat = _seats[index];
-    if (seat == null) { _takeSeat(index); return; }
-    if (seat.userId != Supabase.instance.client.auth.currentUser?.id) { _showUserCard(index); return; }
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _partyPanel,
-      builder: (context) => SafeArea(child: Wrap(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 4), child: Text(seat.host ? 'Host seat' : 'Mic seat ${index + 1} • ${seat.name}', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
-        if (seat.userId == Supabase.instance.client.auth.currentUser?.id) ListTile(
-          leading: Icon(seat.muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _partyPink),
+    final seatNumber = index + 1;
+    final isLocked = _lockedSeatNumbers.contains(seatNumber);
+    if (seat == null) {
+      if (!_canManageRoles) {
+        if (_roomLocked || isLocked) { _info(isLocked ? 'This seat is locked by room staff.' : 'Room seats are locked by the host.'); }
+        else { _takeSeat(index); }
+        return;
+      }
+      showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+        builder: (sheet) => SafeArea(child: Wrap(children: [
+          ListTile(leading: Icon(isLocked ? Icons.lock_open : Icons.lock, color: _partyPink),
+            title: Text(isLocked ? 'Unlock seat ' + seatNumber.toString() : 'Lock seat ' + seatNumber.toString(), style: const TextStyle(color: Colors.white)),
+            onTap: () async {
+              Navigator.pop(sheet);
+              try { await _partyService.setSeatLocked(widget.room.dbId, seatNumber, !isLocked);
+                if (mounted) setState(() { if (isLocked) { _lockedSeatNumbers.remove(seatNumber); } else { _lockedSeatNumbers.add(seatNumber); } });
+              } catch (e) { if (mounted) _info('Seat lock failed: ' + e.toString()); }
+            }),
+          if (!isLocked) ListTile(leading: const Icon(Icons.mic, color: _partyPink),
+            title: const Text('Take this seat', style: TextStyle(color: Colors.white)),
+            onTap: () { Navigator.pop(sheet); _takeSeat(index); }),
+        ])),
+      );
+      return;
+    }
+    if (seat.userId != Supabase.instance.client.auth.currentUser?.id) {
+      if (!_canManageRoles) { _showUserCard(index); return; }
+      showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+        builder: (sheet) => SafeArea(child: Wrap(children: [
+          ListTile(leading: const Icon(Icons.person, color: _partyPink),
+            title: Text(seat.name, style: const TextStyle(color: Colors.white)),
+            subtitle: Text('Seat ' + seatNumber.toString() + ' · ' + seat.role, style: const TextStyle(color: Colors.white54)),
+            onTap: () { Navigator.pop(sheet); _showUserCard(index); }),
+          ListTile(leading: Icon(isLocked ? Icons.lock_open : Icons.lock, color: _partyPink),
+            title: Text(isLocked ? 'Unlock seat ' + seatNumber.toString() : 'Lock seat ' + seatNumber.toString(), style: const TextStyle(color: Colors.white)),
+            onTap: () async { Navigator.pop(sheet);
+              try { await _partyService.setSeatLocked(widget.room.dbId, seatNumber, !isLocked);
+                if (mounted) setState(() { if (isLocked) { _lockedSeatNumbers.remove(seatNumber); } else { _lockedSeatNumbers.add(seatNumber); } });
+              } catch (e) { if (mounted) _info('Seat lock failed: ' + e.toString()); }
+            }),
+          ListTile(leading: const Icon(Icons.volume_off, color: _partyPink),
+            title: const Text('Remove from mic', style: TextStyle(color: Colors.white)),
+            onTap: () async { Navigator.pop(sheet);
+              try { await _partyService.manageRoomMember(widget.room.dbId, seat.userId, 'remove_from_mic'); }
+              catch (e) { if (mounted) _info('Could not remove singer: ' + e.toString()); }
+            }),
+        ])),
+      );
+      return;
+    }
+    showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      builder: (sheet) => SafeArea(child: Wrap(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 4), child: Text('Mic seat ' + seatNumber.toString() + ' • ' + seat.name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
+        ListTile(leading: Icon(seat.muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: _partyPink),
           title: Text(seat.muted ? 'Unmute mic' : 'Mute mic', style: const TextStyle(color: Colors.white)),
-          onTap: () async {
-            Navigator.pop(context);
-            try {
-              await _partyService.setSeatMuted(widget.room.dbId, !seat.muted);
-              if (seat.muted) {
-                if (_selectedSeat != index) setState(() => _selectedSeat = index);
-                await _togglePartyMic();
-              } else {
-                await _voiceService.setMicrophoneEnabled(false);
-                await _partyService.setSeatMuted(widget.room.dbId, true);
-                if (mounted) setState(() => _micOn = false);
-              }
-            } catch (e) { _info('Mic setting failed: ${e.toString()}'); }
-          },
-        ),
-        if (seat.userId == Supabase.instance.client.auth.currentUser?.id) ListTile(
-          leading: const Icon(Icons.exit_to_app_rounded, color: _partyPink),
+          onTap: () async { Navigator.pop(sheet);
+            try { await _partyService.setSeatMuted(widget.room.dbId, !seat.muted);
+              if (seat.muted) { if (_selectedSeat != index) setState(() => _selectedSeat = index); await _togglePartyMic(); }
+              else { await _voiceService.setMicrophoneEnabled(false); await _partyService.setSeatMuted(widget.room.dbId, true); if (mounted) setState(() => _micOn = false); }
+            } catch (e) { _info('Mic setting failed: ' + e.toString()); }
+          }),
+        ListTile(leading: const Icon(Icons.exit_to_app_rounded, color: _partyPink),
           title: const Text('Leave seat', style: TextStyle(color: Colors.white)),
-          onTap: () { Navigator.pop(context); _takeSeat(index); },
-        ),
-        if (seat.host) ListTile(
-          leading: Icon(_roomLocked ? Icons.lock_open_rounded : Icons.lock_rounded, color: _partyPink),
-          title: Text(_roomLocked ? 'Unlock guest seats' : 'Lock guest seats', style: const TextStyle(color: Colors.white)),
-          onTap: () async {
-            Navigator.pop(context);
-            try {
-              final result = await _partyService.roomToolAction(widget.room.dbId, 'toggle_seat_lock');
-              if (mounted) setState(() => _roomLocked = result['seats_locked'] == true);
-            } catch (e) { if (mounted) _info('Seat lock failed: $e'); }
-          },
-        ),
+          onTap: () { Navigator.pop(sheet); _takeSeat(index); }),
       ])),
     );
   }
-
   void _addSystemMessage(String text) => setState(() => _messages.add(_ChatLine('System', text, true)));
 
   Future<void> _sendChat() async {
@@ -1394,19 +1427,33 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Future<void> _showRoomSettings() async {
     await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
-      builder: (sheet) => SafeArea(child: Padding(padding: const EdgeInsets.all(18),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Room Settings', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          Text('Room: $_roomDisplayName', style: const TextStyle(color: Colors.white70)),
-          Text('Mode: ${_isMultiMode ? 'Multi' : 'Solo'}', style: const TextStyle(color: Colors.white70)),
-          Text('Level: $_roomLevel', style: const TextStyle(color: Colors.white70)),
-          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close'))),
-        ]),
+      builder: (sheet) => StatefulBuilder(builder: (context, refresh) => SafeArea(
+        child: Padding(padding: const EdgeInsets.all(18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Room Settings', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text('Room: ' + _roomDisplayName, style: const TextStyle(color: Colors.white70)),
+            Text('Mode: ' + (_isMultiMode ? 'Multi' : 'Solo'), style: const TextStyle(color: Colors.white70)),
+            Text('Level: ' + _roomLevel.toString(), style: const TextStyle(color: Colors.white70)),
+            if (_canManageRoles) SwitchListTile(contentPadding: EdgeInsets.zero, value: _roomIsLocked, activeColor: _partyPink,
+              title: const Text('Lock entire room', style: TextStyle(color: Colors.white)),
+              subtitle: const Text('Only Owner, Co-owner, Admin and approved members can enter.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              onChanged: (value) async {
+                try { await _partyService.setRoomLocked(widget.room.dbId, value); if (mounted) setState(() => _roomIsLocked = value); refresh(() {}); }
+                catch (e) { if (mounted) _info('Room lock failed: ' + e.toString()); }
+              }),
+            if (_canManageRoles) SwitchListTile(contentPadding: EdgeInsets.zero, value: _roomLocked, activeColor: _partyPink,
+              title: const Text('Lock all guest seats', style: TextStyle(color: Colors.white)),
+              onChanged: (value) async {
+                try { await _partyService.roomToolAction(widget.room.dbId, value ? 'lock_seats' : 'unlock_seats'); if (mounted) setState(() => _roomLocked = value); refresh(() {}); }
+                catch (e) { if (mounted) _info('Seat lock failed: ' + e.toString()); }
+              }),
+            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close'))),
+          ]),
+        ),
       )),
     );
   }
-
   Future<void> _showPublishAnnouncement() async {
     final controller = TextEditingController();
     final publish = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
@@ -1904,7 +1951,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       _SeatWidget(index: firstIndex, seat: left, size: seatSize,
         avatarUrl: left == null ? null : _seatAvatarUrls[left.userId],
-        selected: _selectedSeat == firstIndex, locked: _roomLocked, onTap: () => _seatOptions(firstIndex)),
+        selected: _selectedSeat == firstIndex, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 1), onTap: () => _seatOptions(firstIndex)),
       SizedBox(width: 18, child: linked
         ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(Icons.air, color: Color(0xFF72CFFF), size: 9), Icon(Icons.favorite, color: Color(0xFFBCEBFF), size: 14),
@@ -1914,7 +1961,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             style: TextStyle(color: Colors.white24, fontSize: 10, fontWeight: FontWeight.w600))),
       _SeatWidget(index: firstIndex + 1, seat: right, size: seatSize,
         avatarUrl: right == null ? null : _seatAvatarUrls[right.userId],
-        selected: _selectedSeat == firstIndex + 1, locked: _roomLocked, onTap: () => _seatOptions(firstIndex + 1)),
+        selected: _selectedSeat == firstIndex + 1, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 2), onTap: () => _seatOptions(firstIndex + 1)),
     ]);
   }
 
