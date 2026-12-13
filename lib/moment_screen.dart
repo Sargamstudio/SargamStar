@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'widgets/luxury_gift_effect.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,6 +27,9 @@ class _MomentScreenState extends State<MomentScreen> {
   final List<_MomentPost> _posts = [];
   bool _loading = true;
   String _myName = 'Singer';
+  Map<String, dynamic>? _momentGiftData;
+  Map<String, dynamic>? _momentSideGiftData;
+  Timer? _momentGiftTimer;
 
   @override
   void initState() {
@@ -50,7 +55,7 @@ class _MomentScreenState extends State<MomentScreen> {
   }
 
   @override
-  void dispose() { _momentPlayer.dispose(); super.dispose(); }
+  void dispose() { _momentGiftTimer?.cancel(); _momentPlayer.dispose(); super.dispose(); }
 
   Future<void> _loadPosts() async {
     try {
@@ -144,10 +149,10 @@ class _MomentScreenState extends State<MomentScreen> {
           const Text('Send a Gift', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _ink)),
           const SizedBox(height: 14),
           Row(children: [
-            _giftItem(sheet, '🌹', 'Rose', '10'),
-            _giftItem(sheet, '💖', 'Heart', '50'),
-            _giftItem(sheet, '🎤', 'Mic', '100'),
-            _giftItem(sheet, '👑', 'Crown', '500'),
+            _giftItem(sheet, post, '🌹', 'Rose', 10),
+            _giftItem(sheet, post, '💖', 'Heart', 50),
+            _giftItem(sheet, post, '🎤', 'Mic', 100),
+            _giftItem(sheet, post, '👑', 'Crown', 500),
           ]),
           const SizedBox(height: 8),
           const Text('Demo gifts only. Coin payments are not connected.', style: TextStyle(color: _muted, fontSize: 10)),
@@ -156,9 +161,21 @@ class _MomentScreenState extends State<MomentScreen> {
     );
   }
 
-  Widget _giftItem(BuildContext sheet, String emoji, String name, String coins) => Expanded(
-    child: InkWell(onTap: () { Navigator.pop(sheet); _notice('$name gift sent locally to the creator.'); },
-      child: Column(children: [Text(emoji, style: const TextStyle(fontSize: 30)), const SizedBox(height: 5), Text(name, style: const TextStyle(color: _ink, fontWeight: FontWeight.w700, fontSize: 11)), Text('$coins coins', style: const TextStyle(color: _muted, fontSize: 10))])),
+  Widget _giftItem(BuildContext sheet, _MomentPost post, String emoji, String name, int coins) => Expanded(
+    child: InkWell(onTap: () {
+      Navigator.pop(sheet);
+      final sender = _myName;
+      if (coins >= 200) {
+        setState(() => _momentGiftData = {'sender': sender, 'receiver': post.name, 'giftName': name, 'giftIcon': emoji, 'quantity': 1});
+      } else {
+        setState(() => _momentSideGiftData = {'message': '$sender sent $emoji $name x1 to ${post.name}', 'combo': 1});
+      }
+      _momentGiftTimer?.cancel();
+      _momentGiftTimer = Timer(Duration(milliseconds: coins >= 200 ? 4000 : 2500), () {
+        if (mounted) setState(() { _momentGiftData = null; _momentSideGiftData = null; });
+      });
+      _notice('$name demo gift effect shown. Coin payment is not connected.');
+    }, child: Column(children: [Text(emoji, style: const TextStyle(fontSize: 30)), const SizedBox(height: 5), Text(name, style: const TextStyle(color: _ink, fontWeight: FontWeight.w700, fontSize: 11)), Text('$coins coins', style: const TextStyle(color: _muted, fontSize: 10))])),
   );
 
   @override
@@ -166,7 +183,8 @@ class _MomentScreenState extends State<MomentScreen> {
     final visiblePosts = List<_MomentPost>.from(_posts);
     if (_tab == 0) visiblePosts.removeWhere((post) => !_following.contains(post.authorId));
     if (_tab == 1) visiblePosts.sort((a, b) => b.likes.compareTo(a.likes));
-    return SafeArea(child: Column(children: [
+    return Stack(fit: StackFit.expand, children: [
+      SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 8), child: Row(children: [
         const Text('Moment', style: TextStyle(color: _ink, fontSize: 23, fontWeight: FontWeight.w900)),
         const Spacer(),
@@ -202,7 +220,21 @@ class _MomentScreenState extends State<MomentScreen> {
           );
         },
       )),
-    ]));
+    ])),
+      if (_momentGiftData != null)
+        Positioned.fill(child: LuxuryGiftEffectOverlay(
+          sender: _momentGiftData!['sender'] as String,
+          receiver: _momentGiftData!['receiver'] as String,
+          giftName: _momentGiftData!['giftName'] as String,
+          giftIcon: _momentGiftData!['giftIcon'] as String,
+          quantity: _momentGiftData!['quantity'] as int,
+        )),
+      if (_momentSideGiftData != null)
+        Positioned(top: 105, left: 0, right: 0, child: IgnorePointer(child: SideComboGiftBanner(
+          message: _momentSideGiftData!['message'] as String,
+          combo: _momentSideGiftData!['combo'] as int,
+        ))),
+    ]);
   }
 }
 
