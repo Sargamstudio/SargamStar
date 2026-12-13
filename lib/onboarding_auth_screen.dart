@@ -116,7 +116,8 @@ class UserSession extends ChangeNotifier {
     // Local preferences are optional. A broken Android plugin channel must
     // never turn a successful Supabase signup/login into a failed auth flow.
     try {
-    final p = await SharedPreferences.getInstance();
+    final p = await SharedPreferences.getInstance()
+        .timeout(const Duration(seconds: 3));
     await p.setBool('sargam_session_logged_in', true);
     await p.setBool('sargam_force_auth_screen', false);
     await p.setString('sargam_session_name', userName);
@@ -158,7 +159,8 @@ class UserSession extends ChangeNotifier {
     Map<String, dynamic>? profile;
     try {
       profile = await Supabase.instance.client.from('profiles')
-          .select('sid,display_name,avatar_url').eq('id', user.id).maybeSingle();
+          .select('sid,display_name,avatar_url').eq('id', user.id).maybeSingle()
+          .timeout(const Duration(seconds: 4));
     } catch (_) {}
     var sid = (profile?['sid'] ?? meta['sid'] ?? '').toString();
     if (sid.length != 16 || !RegExp(r'^[0-9]+$').hasMatch(sid)) sid = generate16DigitSid();
@@ -695,7 +697,7 @@ class _EmailSheetState extends State<_EmailSheet> {
             'sid': pendingSid,
             'level': 1,
           },
-        );
+        ).timeout(const Duration(seconds: 15));
         if (mounted) {
           setState(() {
             verificationPending = true;
@@ -707,7 +709,7 @@ class _EmailSheetState extends State<_EmailSheet> {
           type: OtpType.email,
           email: email.text.trim(),
           token: otp.text.trim(),
-        );
+        ).timeout(const Duration(seconds: 15));
         final verifiedUser = result.user ?? auth.currentUser;
         if (verifiedUser == null) {
           throw const AuthException(
@@ -721,19 +723,25 @@ class _EmailSheetState extends State<_EmailSheet> {
             'sid': pendingSid,
             'level': 1,
           },
-        ));
-        await UserSession.instance.loadFromSupabaseUser(updated.user ?? verifiedUser);
+        )).timeout(const Duration(seconds: 15));
+        final account = updated.user ?? verifiedUser;
         if (mounted) Navigator.pop(context);
+        unawaited(UserSession.instance.loadFromSupabaseUser(account)
+            .timeout(const Duration(seconds: 6))
+            .catchError((e) { debugPrint('SargamStar profile hydration after signup: $e'); }));
       } else {
-        await auth.signInWithPassword(
+        final response = await auth.signInWithPassword(
           email: email.text.trim(),
           password: password.text,
-        );
-        final user = auth.currentUser;
-        if (user != null) {
-          await UserSession.instance.loadFromSupabaseUser(user);
+        ).timeout(const Duration(seconds: 15));
+        final user = response.user ?? auth.currentUser;
+        if (user == null) {
+          throw const AuthException('Login completed but no user session was returned. Please try again.');
         }
         if (mounted) Navigator.pop(context);
+        unawaited(UserSession.instance.loadFromSupabaseUser(user)
+            .timeout(const Duration(seconds: 6))
+            .catchError((e) { debugPrint('SargamStar profile hydration after login: $e'); }));
       }
     } catch (error, stackTrace) {
       // Supabase signUp is an async Dart HTTP/auth call on this UI isolate;
@@ -743,7 +751,7 @@ class _EmailSheetState extends State<_EmailSheet> {
       debugPrint('SargamStar email sign-up failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       // Show the full trace so the exact JNI package and call site can be identified on-device.
-      if (mounted) setState(() => message = '$error\n\n$stackTrace');
+      if (mounted) setState(() => message = error.toString());
     } finally {
       if (mounted) setState(() => busy = false);
     }
