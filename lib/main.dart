@@ -34,75 +34,43 @@ const String sargamSupabaseUrl = 'https://grimmzdwfozmqnnehzqt.supabase.co';
 const String sargamSupabasePublishableKey = 'sb_publishable_92XC9o4aIegYM0prpgI8Rw_5P5N6q4y';
 bool sargamSupabaseReady = false;
 
+// Startup diagnostics are kept separate so optional voice SDK failure does
+// not prevent email/password authentication from opening.
+String? sargamLiveKitStartupError;
+
 Future<void> main() async {
+  // All platform-channel/JNI work must start on Flutter's root UI isolate,
+  // after the engine binding exists and before runApp().
   WidgetsFlutterBinding.ensureInitialized();
-  // LiveKit's Android native bridge must be initialized before any room or
-  // WebRTC API is touched. Do this before the widget tree and auth screens.
+
+  // LiveKit/WebRTC is initialized exactly once before any Room/WebRTC use.
+  // Do not move this call into compute(), Isolate.spawn(), or a background
+  // service. If the optional voice SDK fails, keep the auth UI available and
+  // retain the full error for diagnostics rather than silently discarding it.
   try {
     await LiveKitClient.initialize();
   } catch (error, stackTrace) {
-    debugPrint('LiveKit native initialization failed: $error');
+    sargamLiveKitStartupError = '$error';
+    debugPrint('SargamStar LiveKit startup initialization failed: $error');
     debugPrintStack(stackTrace: stackTrace);
   }
-  // Render Flutter immediately. Supabase initialization must not hold the
-  // browser on the generated HTML loading screen indefinitely.
-  runApp(const SargamStarBootstrap());
-}
 
-class SargamStarBootstrap extends StatefulWidget {
-  const SargamStarBootstrap({super.key});
-
-  @override
-  State<SargamStarBootstrap> createState() => _SargamStarBootstrapState();
-}
-
-class _SargamStarBootstrapState extends State<SargamStarBootstrap> {
-  late Future<void> _initialization;
-
-  @override
-  void initState() {
-    super.initState();
-    _initialization = _initializeBackend();
-  }
-
-  Future<void> _initializeBackend() async {
+  // Supabase client initialization is also completed before the widget tree.
+  // This is local SDK setup; network requests happen when auth methods run.
+  sargamSupabaseReady = false;
+  try {
+    await Supabase.initialize(
+      url: sargamSupabaseUrl,
+      publishableKey: sargamSupabasePublishableKey,
+    ).timeout(const Duration(seconds: 12));
+    sargamSupabaseReady = true;
+  } catch (error, stackTrace) {
+    debugPrint('SargamStar Supabase initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
     sargamSupabaseReady = false;
-    try {
-      await Supabase.initialize(
-        url: sargamSupabaseUrl,
-        publishableKey: sargamSupabasePublishableKey,
-      ).timeout(const Duration(seconds: 12));
-      sargamSupabaseReady = true;
-    } catch (_) {
-      // Keep language selection usable if the sign-in service is offline.
-      sargamSupabaseReady = false;
-    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<void>(
-      future: _initialization,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done) {
-          return const SargamStarApp();
-        }
-        return const MaterialApp(
-          debugShowCheckedModeBanner: false,
-          home: Scaffold(
-            backgroundColor: Color(0xFF171329),
-            body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF2E63), size: 72),
-              SizedBox(height: 14),
-              Text('SargamStar', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
-              SizedBox(height: 18),
-              CircularProgressIndicator(color: Color(0xFFFF2E63)),
-            ])),
-          ),
-        );
-      },
-    );
-  }
+  runApp(const SargamStarApp());
 }
 
 class SargamStarApp extends StatelessWidget {
