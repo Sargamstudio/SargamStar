@@ -718,10 +718,52 @@ class _EmailSheetState extends State<_EmailSheet> {
         keyboardType: TextInputType.emailAddress,
         decoration: const InputDecoration(labelText: 'Gmail / Email')),
       if (!verificationPending)
-        TextField(controller: password, obscureText: hide,
-          decoration: InputDecoration(labelText: 'Password (minimum 6 characters)',
-            suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide),
-              icon: Icon(hide ? Icons.visibility : Icons.visibility_off)))),
+        TextField(
+          controller: password,
+          obscureText: hide,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: 'Password (minimum 6 characters)',
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(
+                color: password.text.isEmpty
+                    ? Colors.grey
+                    : password.text.length >= 6
+                        ? Colors.green
+                        : Colors.red,
+                width: 1.5,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderSide: BorderSide(
+                color: password.text.length >= 6
+                    ? Colors.green
+                    : password.text.isEmpty
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.red,
+                width: 2,
+              ),
+            ),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (password.text.isNotEmpty)
+                  Icon(
+                    password.text.length >= 6
+                        ? Icons.check_circle
+                        : Icons.error,
+                    color: password.text.length >= 6
+                        ? Colors.green
+                        : Colors.red,
+                  ),
+                IconButton(
+                  onPressed: () => setState(() => hide = !hide),
+                  icon: Icon(hide ? Icons.visibility : Icons.visibility_off),
+                ),
+              ],
+            ),
+          ),
+        ),
       if (verificationPending) ...[
         const SizedBox(height: 8),
         const Text('Enter the 8-digit verification code sent to your email.'),
