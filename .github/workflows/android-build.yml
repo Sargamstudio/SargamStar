@@ -148,7 +148,9 @@ jobs:
           disable-linux-hw-accel: true
           script: |
             set -eux
-            APK="build/app/outputs/flutter-apk/app-debug.apk"
+            APK="$GITHUB_WORKSPACE/build/app/outputs/flutter-apk/app-debug.apk"
+            echo "Workspace: $GITHUB_WORKSPACE"
+            ls -la "$GITHUB_WORKSPACE/build/app/outputs/flutter-apk/"
             test -f "$APK"
             PACKAGE="$($ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/aapt dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
             test -n "$PACKAGE"
