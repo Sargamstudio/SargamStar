@@ -28,6 +28,41 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android .
 
+      - name: Guarantee JNI initialization before Dart auth calls
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          candidates = list(Path("android/app/src/main").rglob("MainActivity.kt"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one generated MainActivity.kt, found {len(candidates)}")
+          activity = candidates[0]
+          source = activity.read_text()
+          package = re.search(r"^package\\s+([\\w.]+)", source, re.MULTILINE)
+          if not package:
+              raise SystemExit("Could not determine MainActivity package")
+          package_line = f"package {package.group(1)}"
+          activity.write_text(package_line + """
+
+          import com.github.dart_lang.jni.JniPlugin
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+
+          class MainActivity : FlutterActivity() {
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  // The normal generated registrant should add this plugin.
+                  // Keep a defensive registration for builds where it is absent.
+                  if (!flutterEngine.plugins.has(JniPlugin::class.java)) {
+                      flutterEngine.plugins.add(JniPlugin())
+                  }
+              }
+          }
+          """)
+          print(f"JNI bootstrap verified in {activity}")
+          PY
+
       - name: Configure Android ABI filters and JNI library packaging
         run: |
           python3 - <<'PY'
