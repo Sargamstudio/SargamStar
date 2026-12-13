@@ -21,10 +21,8 @@ dependencies:
   flutter_audio_fx: ^0.4.0
 
 dependency_overrides:
-  # Stay on platform-channel Android implementations for auth/session storage.
-  # 2.5.0+ shared_preferences_android and 2.3.0+ path_provider_android
-  # switched to JNI-backed native interop, which triggered NoJvmInstanceError
-  # on this app's Android signup/session-save path.
+  # Keep the Android platform-channel implementations while the signup JNI
+  # registration issue is being verified on-device.
   shared_preferences_android: 2.4.23
   path_provider_android: 2.2.23
 
