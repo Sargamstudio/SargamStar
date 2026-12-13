@@ -1323,6 +1323,122 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     if (mounted) setState(() => _showFinalScoreCard = false);
   }
 
+  Widget _buildRoomBackground() => Container(
+    decoration: const BoxDecoration(gradient: LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [Color(0xFF11152B), Color(0xFF24152F), Color(0xFF090A12)],
+    )),
+  );
+
+  Future<void> _showUserCard(int index) async {
+    if (index < 0 || index >= _seats.length) return;
+    final seat = _seats[index];
+    if (seat == null) return;
+    await _showUserProfile(seat.userId, fallbackName: seat.name);
+  }
+
+  Future<void> _showUserProfile(String userId, {String? fallbackName}) async {
+    try {
+      final profile = await _partyService.loadPublicProfile(userId);
+      if (!mounted) return;
+      final displayName = (profile['display_name'] as String?)?.trim();
+      await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+        backgroundColor: _partyPanel,
+        title: Text(displayName?.isNotEmpty == true ? displayName! : (fallbackName ?? 'Singer'),
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+        content: Text('SargamStar Singer\nSID: ${profile['sid'] ?? '—'}',
+          style: const TextStyle(color: Colors.white70)),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog),
+          child: const Text('Close'))],
+      ));
+    } catch (e) { if (mounted) _info('Could not load singer profile: $e'); }
+  }
+
+  Future<void> _showActiveGamePanel() async {
+    if (_activeGame == null) return;
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      builder: (sheet) => SafeArea(child: Padding(padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_activeGame!, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('The room game is active.', style: TextStyle(color: Colors.white70)),
+          TextButton(onPressed: () { Navigator.pop(sheet); setState(() => _activeGame = null); },
+            child: const Text('Close Game')),
+        ]),
+      )),
+    );
+  }
+
+  Future<void> _showRoomSettings() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      builder: (sheet) => SafeArea(child: Padding(padding: const EdgeInsets.all(18),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Room Settings', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text('Room: $_roomDisplayName', style: const TextStyle(color: Colors.white70)),
+          Text('Mode: ${_isMultiMode ? 'Multi' : 'Solo'}', style: const TextStyle(color: Colors.white70)),
+          Text('Level: $_roomLevel', style: const TextStyle(color: Colors.white70)),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Close'))),
+        ]),
+      )),
+    );
+  }
+
+  Future<void> _showPublishAnnouncement() async {
+    final controller = TextEditingController();
+    final publish = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      backgroundColor: _partyPanel,
+      title: const Text('Room Announcement', style: TextStyle(color: Colors.white)),
+      content: TextField(controller: controller, maxLength: 180, maxLines: 3,
+        style: const TextStyle(color: Colors.white),
+        decoration: const InputDecoration(hintText: 'Write an announcement...', hintStyle: TextStyle(color: Colors.white38))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Publish')),
+      ],
+    ));
+    if (publish == true && controller.text.trim().isNotEmpty) {
+      try { await _partyService.publishRoomAnnouncement(widget.room.dbId, controller.text.trim()); if (mounted) _info('Announcement published.'); }
+      catch (e) { if (mounted) _info('Announcement failed: $e'); }
+    }
+    controller.dispose();
+  }
+
+  Future<void> _showOnlineViewers() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      builder: (sheet) => SafeArea(child: SizedBox(height: 320, child: Column(children: [
+        const Padding(padding: EdgeInsets.all(16), child: Text('Online Singers', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+        Expanded(child: ListView(children: activeUsers.map((user) => ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.person)),
+          title: Text(user['display_name']?.toString() ?? 'Singer', style: const TextStyle(color: Colors.white)),
+          subtitle: const Text('Online', style: TextStyle(color: Colors.white54)),
+        )).toList())),
+      ]))),
+    );
+  }
+
+  Future<void> _showMiniGames() async {
+    const games = ['Lucky Spin', 'Song Quiz', 'Emoji Challenge'];
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(16), child: Text('Room Mini Games', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+        ...games.map((game) => ListTile(leading: const Icon(Icons.videogame_asset, color: _partyPink),
+          title: Text(game, style: const TextStyle(color: Colors.white)),
+          onTap: () { Navigator.pop(sheet); setState(() => _activeGame = game); _info('$game started.'); })),
+      ])),
+    );
+  }
+
+  Future<void> _showRoomTools() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      builder: (sheet) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.emoji_events, color: _partyPink), title: const Text('Gift Ranking', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheet); _showRoomGiftRanking(); }),
+        ListTile(leading: const Icon(Icons.campaign, color: _partyPink), title: const Text('Announcement', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheet); _showPublishAnnouncement(); }),
+        ListTile(leading: const Icon(Icons.settings, color: _partyPink), title: const Text('Room Settings', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheet); _showRoomSettings(); }),
+      ])),
+    );
+  }
+
   Future<void> _showGifts({String? recipientUserId}) async {
     final ownerId = widget.room.hostUserId;
     if (ownerId.isEmpty) { _info('Room owner could not be identified.'); return; }
