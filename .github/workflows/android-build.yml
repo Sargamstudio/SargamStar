@@ -105,6 +105,12 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      - name: Trace JNI dependency chain
+        run: |
+          flutter pub deps --style=compact | tee build-pub-deps.txt
+          echo "---- JNI-related dependency entries ----"
+          grep -i -B 5 -A 8 -E '(^|[[:space:]])(jni|jnigen)([[:space:]]|$)' build-pub-deps.txt || true
+
       # Validate all app screens, including the profile screen, before producing an APK.
       # Keep analyzer warnings visible; resolve them before producing an APK.
       - name: Analyze Dart code
