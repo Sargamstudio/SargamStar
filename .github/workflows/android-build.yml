@@ -28,6 +28,30 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android .
 
+      - name: Enforce FlutterActivity plugin registration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected exactly one generated MainActivity.kt, found: {candidates}")
+          activity = candidates[0]
+          package = activity.read_text().splitlines()[0].removeprefix("package ").strip()
+          activity.write_text(f'''package {package}
+
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+
+          class MainActivity : FlutterActivity() {{
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+                  // Keep Flutter's standard GeneratedPluginRegistrant path active.
+                  super.configureFlutterEngine(flutterEngine)
+              }}
+          }}
+          ''')
+          print(f"Configured standard plugin registration in {activity}")
+          PY
+
       - name: Configure Android ABI filters and JNI library packaging
         run: |
           python3 - <<'PY'
