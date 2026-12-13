@@ -14,6 +14,7 @@ class SargamAppState extends ChangeNotifier {
   SharedPreferences? _preferences;
   bool _initialized = false;
   bool _saving = false;
+  bool _storageUnavailable = false;
 
   String userName = 'Guest';
   String sid = '';
@@ -46,13 +47,16 @@ class SargamAppState extends ChangeNotifier {
         final decoded = jsonDecode(raw);
         if (decoded is Map<String, dynamic>) _applyMap(decoded);
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      _storageUnavailable = true;
       debugPrint('SargamAppState local restore unavailable: $error');
+      debugPrintStack(stackTrace: stackTrace);
     }
     if (sid.isEmpty) sid = _newSid();
     _initialized = true;
     notifyListeners();
-    await persist();
+    // Do not immediately retry a platform channel that failed during startup.
+    if (!_storageUnavailable) await persist();
   }
 
   String _newSid() {
@@ -106,14 +110,16 @@ class SargamAppState extends ChangeNotifier {
       };
 
   Future<void> persist() async {
-    if (_saving) return;
+    if (_saving || _storageUnavailable) return;
     _saving = true;
     try {
       _preferences ??= await SharedPreferences.getInstance()
           .timeout(const Duration(seconds: 4));
       await _preferences?.setString(_storageKey, jsonEncode(_toMap()));
-    } catch (error) {
+    } catch (error, stackTrace) {
+      _storageUnavailable = true;
       debugPrint('SargamAppState local save unavailable: $error');
+      debugPrintStack(stackTrace: stackTrace);
     } finally {
       _saving = false;
     }
