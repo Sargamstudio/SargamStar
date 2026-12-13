@@ -90,6 +90,9 @@ class UserSession extends ChangeNotifier {
     facebookConnected = facebook; emailConnected = emailLink; phoneConnected = phoneLink;
     isLoggedIn = true;
     forceAuthScreen = false;
+    // Local preferences are optional. A broken Android plugin channel must
+    // never turn a successful Supabase signup/login into a failed auth flow.
+    try {
     final p = await SharedPreferences.getInstance();
     await p.setBool('sargam_session_logged_in', true);
     await p.setBool('sargam_force_auth_screen', false);
@@ -119,6 +122,10 @@ class UserSession extends ChangeNotifier {
         await p.setInt(phoneKey + '_coins', userCoins);
         await p.setInt(phoneKey + '_diamonds', userDiamonds);
       }
+    }
+    } catch (storageError, storageStack) {
+      debugPrint('SargamStar: local session persistence unavailable: $storageError');
+      debugPrintStack(stackTrace: storageStack);
     }
     notifyListeners();
   }
