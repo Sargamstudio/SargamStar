@@ -38,6 +38,37 @@ class _MomentScreenState extends State<MomentScreen> {
     _loadPosts();
   }
 
+  Future<void> _openMomentPlayer(_MomentPost post) async {
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF18162B),
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+      builder:(sheet)=>StatefulBuilder(builder:(sheet,refresh)=>SafeArea(child:Padding(
+        padding:const EdgeInsets.fromLTRB(20,18,20,26),child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(5))),
+          const SizedBox(height:20),
+          TweenAnimationBuilder<double>(tween:Tween(begin:0,end:6.28),duration:const Duration(seconds:8),
+            builder:(c,a,child)=>Transform.rotate(angle:a,child:child),
+            child:Container(width:170,height:170,decoration:BoxDecoration(shape:BoxShape.circle,
+              gradient:const RadialGradient(colors:[Color(0xFF51445F),Color(0xFF171323),Color(0xFF050509)],stops:[.12,.13,1]),
+              border:Border.all(color:_pink,width:3)),child:const Center(child:CircleAvatar(radius:22,backgroundColor:_pink,child:Icon(Icons.music_note,color:Colors.white))))),
+          const SizedBox(height:18),Text(post.song,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),
+          Text('Singer · ${post.name}',style:const TextStyle(color:Colors.white60,fontSize:12)),
+          const SizedBox(height:18),StreamBuilder<Duration>(stream:_momentPlayer.positionStream,builder:(c,s)=>StreamBuilder<Duration?>(stream:_momentPlayer.durationStream,builder:(c,d){
+            final total=d.data??Duration.zero;final pos=s.data??Duration.zero;final value=total.inMilliseconds==0?0.0:(pos.inMilliseconds/total.inMilliseconds).clamp(0.0,1.0);
+            return Column(children:[Slider(value:value.toDouble(),onChanged:total.inMilliseconds==0?null:(v)=>_momentPlayer.seek(Duration(milliseconds:(total.inMilliseconds*v).round())),activeColor:_pink,inactiveColor:Colors.white24),Row(children:[Text('${pos.inMinutes}:${(pos.inSeconds%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white54,fontSize:10)),const Spacer(),Text('${total.inMinutes}:${(total.inSeconds%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white54,fontSize:10))])];
+          })),
+          const SizedBox(height:8),Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+            IconButton(onPressed:()=>_notice('Liked this song.'),icon:const Icon(Icons.favorite_border,color:Colors.white)),
+            StreamBuilder<PlayerState>(stream:_momentPlayer.playerStateStream,builder:(c,s)=>IconButton(onPressed:()async{
+              if(_momentPlayer.playing){await _momentPlayer.pause();}else{await _togglePostPlayback(post);}refresh((){});
+            },icon:Icon(_momentPlayer.playing?Icons.pause_circle_filled:Icons.play_circle_filled,color:_pink,size:48))),
+            IconButton(onPressed:(){Navigator.pop(sheet);_comments(post);},icon:const Icon(Icons.comment_outlined,color:Colors.white)),
+            IconButton(onPressed:()=>_notice('Duet recording will open when the recording flow is connected.'),icon:const Icon(Icons.people_alt_outlined,color:Colors.white)),
+            IconButton(onPressed:(){Navigator.pop(sheet);_gift(post);},icon:const Icon(Icons.card_giftcard,color:_pink)),
+          ]),
+        ]),
+      ))));
+  }
+
   Future<void> _togglePostPlayback(_MomentPost post) async {
     if (post.audioUrl == null || post.audioUrl!.isEmpty) { _notice('This Moment has no audio attached.'); return; }
     try {
@@ -225,7 +256,7 @@ class _MomentScreenState extends State<MomentScreen> {
             post: post, liked: _liked.contains(id), following: _following.contains(id), playing: _activePostId == id,
             onFollow: () async { final wasFollowing = _following.contains(post.authorId); try { await _service.toggleFollow(post.authorId, wasFollowing); final ids = await _service.loadFollowingIds(); if (mounted) setState(() { _following..clear()..addAll(ids); }); } catch (e) { _notice('Follow update failed: ' + e.toString()); } },
             onLike: () async { final wasLiked = _liked.contains(id); try { await _service.toggleLike(id, wasLiked); await _loadPosts(); } catch (e) { _notice('Like failed: $e'); } },
-            onPlay: () => _togglePostPlayback(post),
+            onPlay: () => _openMomentPlayer(post),
             onComment: () => _comments(post), onGift: () => _gift(post),
             onShare: () => _notice('Share link copied (demo).'),
             onDuet: () => _notice('Duet recording will open when the recording flow is connected.'),
