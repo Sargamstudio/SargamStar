@@ -431,6 +431,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   int _roomLevel = 1;
   int _selectedSeat = -1;
   String? _activeSongTitle;
+  Timer? _songFinishTimer;
+  Timer? _scoreCardTimer;
+  bool _showFinalScoreCard = false;
+  String _finalSingerName = 'Singer';
+  int _finalScore = 2480;
+  String _finalGrade = 'SSS';
   bool get isOnMicSeat => _selectedSeat >= 0;
   bool get isCurrentSinger => _micOn;
   bool _isMultiMode = true;
@@ -743,6 +749,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 OFFICIAL DEVELOPER',
           });
           _angelWingTimer?.cancel();
+    _songFinishTimer?.cancel();
+    _scoreCardTimer?.cancel();
           _angelWingTimer = Timer(const Duration(milliseconds: 3900), () {
             if (mounted) setState(() => _angelWingEntry = null);
           });
@@ -1153,93 +1161,109 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     } catch (e) { _info('Message not sent: ' + e.toString()); }
   }
 
+  static const List<Map<String, String>> _hotSongs = [
+    {'title':'Tum Hi Ho','singer':'Arijit Singh','size':'5.2 MB','category':'Romantic'},
+    {'title':'Kesariya','singer':'Arijit Singh','size':'4.8 MB','category':'Bollywood'},
+    {'title':'Channa Mereya','singer':'Arijit Singh','size':'5.0 MB','category':'Romantic'},
+    {'title':'Apna Bana Le','singer':'Arijit Singh','size':'4.7 MB','category':'Romantic'},
+    {'title':'Agar Tum Saath Ho','singer':'Alka Yagnik, Arijit','size':'5.4 MB','category':'Romantic'},
+    {'title':'Heeriye','singer':'Arijit Singh, Jasleen','size':'4.6 MB','category':'Bollywood'},
+    {'title':'Shayad','singer':'Arijit Singh','size':'4.9 MB','category':'Romantic'},
+    {'title':'Raataan Lambiyan','singer':'Jubin Nautiyal, Asees','size':'4.8 MB','category':'Romantic'},
+    {'title':'Tera Ban Jaunga','singer':'Akhil Sachdeva','size':'4.5 MB','category':'Romantic'},
+    {'title':'Tujh Mein Rab Dikhta Hai','singer':'Roop Kumar Rathod','size':'5.1 MB','category':'Romantic'},
+    {'title':'Kal Ho Naa Ho','singer':'Sonu Nigam','size':'5.0 MB','category':'Bollywood'},
+    {'title':'Tere Vaaste','singer':'Varun Jain, Sachin-Jigar','size':'4.4 MB','category':'Bollywood'},
+    {'title':'O Maahi','singer':'Arijit Singh','size':'4.9 MB','category':'Romantic'},
+    {'title':'Lut Gaye','singer':'Jubin Nautiyal','size':'4.6 MB','category':'Bollywood'},
+    {'title':'Pehla Pyaar','singer':'Armaan Malik','size':'4.7 MB','category':'Romantic'},
+    {'title':'Zara Sa','singer':'KK','size':'4.8 MB','category':'Romantic'},
+    {'title':'Tera Hone Laga Hoon','singer':'Atif Aslam, Alisha','size':'4.9 MB','category':'Bollywood'},
+    {'title':'Dil Diyan Gallan','singer':'Atif Aslam','size':'4.8 MB','category':'Romantic'},
+    {'title':'Galliyan','singer':'Ankit Tiwari','size':'5.0 MB','category':'Bollywood'},
+    {'title':'Pani Da Rang','singer':'Ayushmann Khurrana','size':'4.5 MB','category':'Bollywood'},
+  ];
+
   Future<void> _showSongSelectionSheet() async {
-    final songController = TextEditingController();
+    final searchController = TextEditingController();
+    String query = '';
+    String category = 'Hot Hits';
     await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: _partyPanel,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            18,
-            18,
-            18,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 18,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Choose a song',
-                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Enter a song title to request it for this room. A synced karaoke track is needed for timed lyrics and backing music.',
-                style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: songController,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: _partyInputDecoration('Song name or singer'),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) {
-                  final value = songController.text.trim();
-                  if (value.isNotEmpty) {
-                    Navigator.pop(sheetContext);
-                    _startSoloSong(value);
-                  }
-                },
-              ),
-              if (_songQueue.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Text('Room song requests', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
-                ..._songQueue.take(4).map(
-                  (title) => ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.music_note, color: _partyPink),
-                    title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      _startSoloSong(title);
-                    },
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF2E63),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(46),
-                  ),
-                  onPressed: () {
-                    final value = songController.text.trim();
-                    if (value.isEmpty) return;
-                    Navigator.pop(sheetContext);
-                    _startSoloSong(value);
-                  },
-                  icon: const Icon(Icons.mic),
-                  label: const Text('Start singing'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF19172E),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, refreshSheet) {
+        final songs = _hotSongs.where((song) {
+          final matchesQuery = ('${song['title']} ${song['singer']}').toLowerCase().contains(query.toLowerCase());
+          final matchesCategory = category == 'Hot Hits' || (category == 'Queue' ? _songQueue.contains(song['title']) : song['category'] == category);
+          return matchesQuery && matchesCategory;
+        }).toList();
+        Widget tab(String label, String value) => GestureDetector(
+          onTap: () => refreshSheet(() => category = value),
+          child: Container(margin: const EdgeInsets.only(right: 7), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: category == value ? const Color(0xFFFF557F) : Colors.white10, borderRadius: BorderRadius.circular(18)),
+            child: Text(label, style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: category == value ? FontWeight.w900 : FontWeight.w600))),
+        );
+        return SizedBox(height: MediaQuery.sizeOf(context).height * .75,
+          child: SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(15, 13, 15, MediaQuery.viewInsetsOf(context).bottom + 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8)))),
+              const SizedBox(height: 13),
+              Row(children: [const Expanded(child: Text('Choose your karaoke song', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
+                IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70))]),
+              Container(height: 38, decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
+                child: Row(children: [
+                  const SizedBox(width: 12), const Icon(Icons.search, size: 18, color: Colors.white70),
+                  const SizedBox(width: 8), Expanded(child: TextField(controller: searchController, onChanged: (v) => refreshSheet(() => query = v),
+                    style: const TextStyle(color: Colors.white, fontSize: 12), decoration: const InputDecoration(hintText: 'Search songs, singers...', hintStyle: TextStyle(color: Colors.white54, fontSize: 12), border: InputBorder.none, isDense: true))),
+                  if (query.isNotEmpty) IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    onPressed: () { searchController.clear(); refreshSheet(() => query = ''); }, icon: const Icon(Icons.close, color: Colors.white70, size: 17)),
+                ])),
+              const SizedBox(height: 12),
+              SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+                tab('Hot Hits (20)', 'Hot Hits'), tab('Bollywood', 'Bollywood'), tab('Romantic', 'Romantic'), tab('Queue (${_songQueue.length})', 'Queue'),
+              ])),
+              const SizedBox(height: 8),
+              Expanded(child: songs.isEmpty ? const Center(child: Text('No songs found', style: TextStyle(color: Colors.white54)))
+                : ListView.builder(itemCount: songs.length, itemBuilder: (context, index) {
+                  final song = songs[index]; final title = song['title']!;
+                  final queued = _songQueue.contains(title);
+                  return Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: Colors.white.withOpacity(.045), borderRadius: BorderRadius.circular(13)),
+                    child: Row(children: [
+                      Container(width: 44, height: 44, decoration: BoxDecoration(borderRadius: BorderRadius.circular(9),
+                        gradient: LinearGradient(colors: [Color(0xFF5B347B + index * 101), const Color(0xFF251C46)])),
+                        child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 23)),
+                      const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                        Text('${song['singer']} • ${song['size']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 9)),
+                        const Text('🔥 Hot', style: TextStyle(color: Color(0xFFFFB36A), fontSize: 9, fontWeight: FontWeight.w800)),
+                      ])),
+                      const SizedBox(width: 5),
+                      _songActionPill(queued ? 'Queued' : 'Queue', () async {
+                        if (queued) return;
+                        try {
+                          final user = Supabase.instance.client.auth.currentUser;
+                          final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+                          await _partyService.requestSong(widget.room.dbId, requester, title);
+                          if (mounted) setState(() => _songQueue.add(title));
+                          refreshSheet(() {});
+                        } catch (e) { if (mounted) _info('Could not queue song: $e'); }
+                      }, filled: false),
+                      const SizedBox(width: 5),
+                      _songActionPill('Sing', () { Navigator.pop(sheetContext); _startSoloSong(title); }, filled: true),
+                    ]));
+                })),
+            ]))));
+      }),
     );
-    songController.dispose();
+    searchController.dispose();
   }
+
+  Widget _songActionPill(String label, VoidCallback onTap, {required bool filled}) => Material(
+    color: filled ? const Color(0xFFFF557F) : Colors.white10, borderRadius: BorderRadius.circular(15),
+    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(15),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))));
 
   Future<void> _startSoloSong(String title) async {
     if (title.trim().isEmpty) return;
@@ -1254,11 +1278,38 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _activeSongTitle = title.trim();
         _micOn = true;
       });
-      _addRoomExp(100);
-      _info('Microphone is on. Timed lyrics and backing-track playback need a synced song source.');
+      _songFinishTimer?.cancel();
+      _songFinishTimer = Timer(const Duration(minutes: 3), _finishCurrentSong);
+      _info('Microphone is on. A synced karaoke track is required for real lyrics and pitch analysis.');
     } catch (e) {
       if (mounted) _info('Could not start singing: ${e.toString()}');
     }
+  }
+
+  Future<void> _finishCurrentSong() async {
+    if (_activeSongTitle == null) return;
+    _songFinishTimer?.cancel();
+    try { await _voiceService.setMicrophoneEnabled(false); } catch (_) {}
+    if (!mounted) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    final name = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+    setState(() {
+      _micOn = false;
+      _finalSingerName = name;
+      _showFinalScoreCard = true;
+      _activeSongTitle = null;
+    });
+    _addRoomExp(300);
+    _todayTaskExp = (_todayTaskExp + 300).clamp(0, _dailyTaskCap);
+    _scoreCardTimer?.cancel();
+    _scoreCardTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _showFinalScoreCard = false);
+    });
+  }
+
+  void _closeFinalScoreCard() {
+    _scoreCardTimer?.cancel();
+    if (mounted) setState(() => _showFinalScoreCard = false);
   }
 
   Future<void> _showGifts({String? recipientUserId}) async {
@@ -2302,6 +2353,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       ])),
       if (_angelWingEntry != null)
         Positioned.fill(child: _buildAngelWingEntry()),
+      if (_showFinalScoreCard)
+        Positioned.fill(child: _FinalSongScoreOverlay(
+          singerName: _finalSingerName, songTitle: _activeSongTitle ?? 'Tum Hi Ho', score: _finalScore, grade: _finalGrade,
+          onClose: _closeFinalScoreCard, onClap: () async {
+            try { await _partyService.postRoomEvent(widget.room.dbId, 'reaction', {'emoji': '👏'}); }
+            catch (e) { if (mounted) _info('Clap could not be sent: $e'); }
+          },
+        )),
     ])),
   );
 
@@ -2663,6 +2722,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         ]))),
       const SizedBox(width: 7),
       _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
+      if (_activeSongTitle != null) const SizedBox(width: 5),
+      if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
       const SizedBox(width: 6), _dockButton(Icons.pan_tool_outlined, _raiseHand),
       const SizedBox(width: 6), _dockButton(Icons.videogame_asset, _showMiniGames, active: true),
@@ -2682,6 +2743,57 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       decoration: const BoxDecoration(color: Color(0xFFE52F42), shape: BoxShape.circle),)),
   ]));
 
+}
+
+
+class _FinalSongScoreOverlay extends StatefulWidget {
+  const _FinalSongScoreOverlay({required this.singerName, required this.songTitle, required this.score, required this.grade, required this.onClose, required this.onClap});
+  final String singerName, songTitle, grade;
+  final int score;
+  final VoidCallback onClose;
+  final VoidCallback onClap;
+  @override
+  State<_FinalSongScoreOverlay> createState() => _FinalSongScoreOverlayState();
+}
+class _FinalSongScoreOverlayState extends State<_FinalSongScoreOverlay> with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 450))..forward();
+  @override
+  void dispose() { _animation.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Material(color: Colors.black54, child: Center(child: FadeTransition(
+    opacity: _animation, child: ScaleTransition(scale: CurvedAnimation(parent: _animation, curve: Curves.easeOutBack),
+      child: Container(margin: const EdgeInsets.symmetric(horizontal: 22), padding: const EdgeInsets.all(19),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1E1B3A), Color(0xFF3A1C4A)]),
+          border: Border.all(color: const Color(0xFFFFD700), width: 1.5),
+          boxShadow: const [BoxShadow(color: Color(0x66FFD700), blurRadius: 28, spreadRadius: 2)]),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [const Expanded(child: Text('✦ STARMaker FINAL SCORE ✦', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFFFE58A), fontWeight: FontWeight.w900, letterSpacing: 1, fontSize: 12))),
+            IconButton(onPressed: widget.onClose, icon: const Icon(Icons.close, color: Colors.white70, size: 18))]),
+          const CircleAvatar(radius: 28, backgroundColor: Color(0xFF76539A), child: Icon(Icons.person, color: Colors.white, size: 30)),
+          const SizedBox(height: 8),
+          Text(widget.singerName, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+          Text(widget.songTitle, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(height: 10),
+          Text(widget.grade, style: const TextStyle(color: Color(0xFFFFD700), fontSize: 58, height: 1, fontWeight: FontWeight.w900,
+            shadows: [Shadow(color: Color(0xFFFFD700), blurRadius: 22)])),
+          const SizedBox(height: 5),
+          Text('${widget.score.toString()} pts • Pitch score not connected', textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xFFFFE8A6), fontSize: 11, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: const Color(0x33FFD700), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x88FFD700))),
+            child: const Text('+300 Today\'s EXP', style: TextStyle(color: Color(0xFFFFE58A), fontWeight: FontWeight.w900, fontSize: 12))),
+          const SizedBox(height: 6),
+          const Text('Room level target: 20,000 EXP', style: TextStyle(color: Colors.white60, fontSize: 10)),
+          const SizedBox(height: 13),
+          SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: widget.onClap,
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF557F), foregroundColor: Colors.white),
+            icon: const Icon(Icons.waving_hand_rounded, size: 17), label: const Text('👏 Clap / Send Rose'))),
+        ]),
+      ),
+    ),
+  )));
 }
 
 class AngelWingEntryOverlay extends StatefulWidget {
