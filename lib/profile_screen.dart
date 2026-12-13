@@ -10,6 +10,7 @@ import 'onboarding_auth_screen.dart';
 
 import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
+import 'family_system_screen.dart';
 
 String generate16DigitSid() {
   final r = Random.secure();
@@ -303,7 +304,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _wealthSheet() => _sheet('Wealth Level', 'Your wealth level is calculated from verified gift transactions. Current wallet: ' + diamonds.toString() + ' diamonds.');
   Future<void> _verifiedSheet() => _sheet('Verified Singer', 'Verification should be granted only after the account meets the platform’s published eligibility and identity checks. This profile does not claim external StarMaker verification.');
   Future<void> _friendshipSheet() => _sheet('Friendship / CP', 'Bestie and Couple (CP) slots are not connected to a live friendship service yet.');
-  Future<void> _familySheet() => _sheet('Family Hub & EXP', 'Family membership, captain role, family rank and family EXP require a connected family backend. The card shown is a visual sample, not a real membership.');
+  Future<void> _familySheet() async { await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen())); }
   Future<void> _applicationsSheet() => _sheet('Applications', 'Pending friend and family applications will appear here when request services are connected.');
   Future<void> _addTag() async {
     final controller = TextEditingController();
