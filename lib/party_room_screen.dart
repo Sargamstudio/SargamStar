@@ -1990,74 +1990,215 @@ class AngelWingEntryOverlay extends StatefulWidget {
   State<AngelWingEntryOverlay> createState() => _AngelWingEntryOverlayState();
 }
 
-class _AngelWingEntryOverlayState extends State<AngelWingEntryOverlay> with SingleTickerProviderStateMixin {
-  late final AnimationController _animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600))..forward();
-  @override
-  void dispose() { _animation.dispose(); super.dispose(); }
+class _AngelWingEntryOverlayState extends State<AngelWingEntryOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3000),
+  )..forward();
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
-    animation: _animation,
-    builder: (context, _) {
-      final t = _animation.value;
-      final flight = Curves.easeOutCubic.transform((t / .23).clamp(0.0, 1.0));
-      final fade = Curves.easeInCubic.transform(((t - .78) / .22).clamp(0.0, 1.0));
-      final opacity = t < .78 ? flight : 1.0 - fade;
-      final scale = t < .23 ? .08 + .92 * flight : 1.0 + .15 * fade;
-      final align = Alignment.lerp(const Alignment(.85, -.88), Alignment.center, flight)!;
-      final pulse = 1 + math.sin(t * math.pi * 8) * .025;
-      return Align(alignment: align, child: Opacity(opacity: opacity.clamp(0.0, 1.0).toDouble(),
-        child: Transform.scale(scale: scale, child: SizedBox(
-          width: math.min(MediaQuery.sizeOf(context).width - 12, 440.0).toDouble(), height: 292,
-          child: Transform(alignment: Alignment.center, transform: Matrix4.identity()..scale(pulse, 1.0),
-            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-              Positioned(left: 0, right: 0, top: 48, height: 174,
-                child: CustomPaint(painter: AngelWingsPainter(), size: const Size(320, 174))),
-              Positioned(top: 56, child: Transform.rotate(angle: _animation.value * math.pi * 2, child: _jewelRing())),
-              Positioned(top: 192, left: 5, right: 5, child: _ribbon()),
-            ]),
-          ),
-        )),
-      ));
-    },
-  ));
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final visualWidth = math.min(screen.width * .96, 540.0).toDouble();
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _animation,
+        builder: (context, _) {
+          final t = _animation.value;
+          final appear = Curves.easeOutBack.transform((t / .20).clamp(0.0, 1.0));
+          final fade = Curves.easeInCubic.transform(((t - .84) / .16).clamp(0.0, 1.0));
+          final opacity = (1.0 - fade).clamp(0.0, 1.0).toDouble();
+          // 2.5 complete open/close cycles while the portrait remains centered.
+          final flap = .66 + .34 * ((math.sin(t * math.pi * 5) + 1) / 2);
+          return Opacity(
+            opacity: opacity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xC9081022),
+                    gradient: RadialGradient(
+                      center: Alignment.center,
+                      radius: 1.05,
+                      colors: [
+                        const Color(0xAA164D70),
+                        const Color(0x99101830),
+                        const Color(0xD9000000),
+                      ],
+                      stops: const [0, .48, 1],
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Transform.scale(
+                    scale: (.58 + .42 * appear).clamp(.58, 1.06).toDouble(),
+                    child: SizedBox(
+                      width: visualWidth,
+                      height: math.min(screen.height * .62, 420.0).toDouble(),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 20,
+                            height: 250,
+                            child: Transform(
+                              alignment: Alignment.center,
+                              transform: Matrix4.identity()..scale(flap, 1.0),
+                              child: CustomPaint(
+                                painter: AngelWingsPainter(),
+                                size: Size(visualWidth, 250),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 78,
+                            child: _jewelRing(),
+                          ),
+                          Positioned(
+                            left: 8,
+                            right: 8,
+                            bottom: 20,
+                            child: _ribbon(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Widget _jewelRing() {
     final url = widget.avatarUrl.trim();
-    return SizedBox(width: 144, height: 144, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-      Container(width: 132, height: 132, padding: const EdgeInsets.all(5),
-        decoration: const BoxDecoration(shape: BoxShape.circle,
-          gradient: SweepGradient(colors: [Color(0xFFFFD700), Color(0xFF00E5FF), Colors.white, Color(0xFF00B8D4), Color(0xFFFFD700)]),
-          boxShadow: [BoxShadow(color: Color(0xAA00E5FF), blurRadius: 28, spreadRadius: 5), BoxShadow(color: Color(0x99FFD700), blurRadius: 22, spreadRadius: 2)]),
-        child: Container(padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(shape: BoxShape.circle,
-            gradient: const LinearGradient(colors: [Colors.white, Color(0xFF70DFFF), Color(0xFF8B5B12)]),
-            border: Border.all(color: const Color(0xFFFFF4C2), width: 2)),
-          child: CircleAvatar(radius: 48, backgroundColor: const Color(0xFF172A46),
-            backgroundImage: url.isEmpty ? null : NetworkImage(url),
-            child: url.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 43) : null))),
-      const Positioned(top: -10, child: Icon(Icons.workspace_premium, color: Color(0xFFFFE7A0), size: 34,
-        shadows: [Shadow(color: Color(0xFFFFD700), blurRadius: 16), Shadow(color: Color(0xFF8B5A00), blurRadius: 5, offset: Offset(1, 3))])),
-      Positioned(bottom: -7, child: Transform.rotate(angle: math.pi / 4, child: Container(width: 17, height: 17,
-        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Colors.white, Color(0xFF00E5FF), Color(0xFF1266A5)]),
-          borderRadius: BorderRadius.circular(3), border: Border.all(color: Colors.white, width: 1.2),
-          boxShadow: const [BoxShadow(color: Color(0xFF00E5FF), blurRadius: 14, spreadRadius: 2)])))),
-    ]));
+    return SizedBox(
+      width: 178,
+      height: 178,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 164,
+            height: 164,
+            padding: const EdgeInsets.all(6),
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: SweepGradient(colors: [
+                Color(0xFFFFD700), Color(0xFF00E5FF), Colors.white,
+                Color(0xFF00B8D4), Color(0xFFFFD700),
+              ]),
+              boxShadow: [
+                BoxShadow(color: Color(0xCC00BDEB), blurRadius: 38, spreadRadius: 8),
+                BoxShadow(color: Color(0xAAFFD700), blurRadius: 30, spreadRadius: 4),
+              ],
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(colors: [
+                  Colors.white, Color(0xFF70DFFF), Color(0xFF8B5B12),
+                ]),
+                border: Border.all(color: const Color(0xFFFFF4C2), width: 2),
+              ),
+              child: CircleAvatar(
+                radius: 66,
+                backgroundColor: const Color(0xFF172A46),
+                backgroundImage: url.isEmpty ? null : NetworkImage(url),
+                child: url.isEmpty
+                    ? const Icon(Icons.person, color: Colors.white, size: 54)
+                    : null,
+              ),
+            ),
+          ),
+          const Positioned(
+            top: -12,
+            child: Icon(Icons.workspace_premium, color: Color(0xFFFFE7A0), size: 40,
+              shadows: [Shadow(color: Color(0xFFFFD700), blurRadius: 18)],
+            ),
+          ),
+          Positioned(
+            bottom: -7,
+            child: Transform.rotate(
+              angle: math.pi / 4,
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    Colors.white, Color(0xFF00E5FF), Color(0xFF1266A5),
+                  ]),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: Colors.white, width: 1.2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0xFF00E5FF), blurRadius: 16, spreadRadius: 2),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget _ribbon() => Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
-      gradient: const LinearGradient(colors: [Color(0xFF7A180E), Color(0xFFD83B22), Color(0xFF7A180E)]),
+  Widget _ribbon() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      gradient: const LinearGradient(colors: [
+        Color(0xFF7A180E), Color(0xFFD83B22), Color(0xFF7A180E),
+      ]),
       border: Border.all(color: const Color(0xFFFFD76A), width: 2),
-      boxShadow: const [BoxShadow(color: Color(0xCCFFD700), blurRadius: 20, spreadRadius: 2), BoxShadow(color: Colors.black87, blurRadius: 12, offset: Offset(0, 6))]),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Text('✨ ${widget.name} entered the room ✨', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-        style: const TextStyle(color: Color(0xFFFFF5D5), fontSize: 13, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 5)])),
-      const SizedBox(height: 4),
-      Text(widget.roleTag.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-        style: const TextStyle(color: Color(0xFFFFE28A), fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
-    ]));
-
+      boxShadow: const [
+        BoxShadow(color: Color(0xCCFFD700), blurRadius: 24, spreadRadius: 3),
+        BoxShadow(color: Colors.black87, blurRadius: 14, offset: Offset(0, 6)),
+      ],
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '✨ ${widget.name} entered the room ✨',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFFFFF5D5), fontSize: 15,
+            fontWeight: FontWeight.w900,
+            shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          widget.roleTag.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFFFFE28A), fontSize: 11,
+            letterSpacing: 1.1, fontWeight: FontWeight.w900,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class AngelWingsPainter extends CustomPainter {
