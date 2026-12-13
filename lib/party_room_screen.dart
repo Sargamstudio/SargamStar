@@ -1426,6 +1426,68 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
+  Future<void> _editRoomName() async {
+    final controller = TextEditingController(text: _roomDisplayName);
+    final saved = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      backgroundColor: _partyPanel,
+      title: const Text('Edit Room Name', style: TextStyle(color: Colors.white)),
+      content: TextField(controller: controller, maxLength: 32, style: const TextStyle(color: Colors.white),
+        decoration: const InputDecoration(hintText: 'Room name', hintStyle: TextStyle(color: Colors.white54))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Save')),
+      ],
+    ));
+    final value = controller.text.trim();
+    controller.dispose();
+    if (saved != true || value.isEmpty) return;
+    try {
+      await _partyService.updateRoomSettings(widget.room.dbId, roomName: value);
+      if (mounted) setState(() => _roomDisplayName = value);
+    } catch (e) { if (mounted) _info('Room name update failed: ' + e.toString()); }
+  }
+
+  Future<void> _showStaffManagement() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(child: SizedBox(height: 420, child: Column(children: [
+        const Padding(padding: EdgeInsets.all(16), child: Text('Co-Owner & Admin Management',
+          style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
+        Expanded(child: ListView(children: activeUsers.map((user) {
+          final id = user['user_id']?.toString() ?? '';
+          final name = user['display_name']?.toString() ?? 'Singer';
+          final role = _memberRoles[id] ?? 'Member';
+          final isSelf = id == Supabase.instance.client.auth.currentUser?.id;
+          return ListTile(
+            leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name[0].toUpperCase())),
+            title: Text(name, style: const TextStyle(color: Colors.white)),
+            subtitle: Text(role, style: const TextStyle(color: Colors.white54)),
+            enabled: !isSelf,
+            onTap: isSelf ? null : () async {
+              Navigator.pop(sheet);
+              await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+                builder: (actions) => SafeArea(child: Wrap(children: [
+                  if (_myRole == 'Owner' && role != 'Co-owner')
+                    ListTile(title: const Text('Make Co-owner', style: TextStyle(color: Colors.white)),
+                      onTap: () async { Navigator.pop(actions); try { await _partyService.manageRoomMember(widget.room.dbId,id,'set_co_owner'); } catch(e) { if(mounted) _info('Role update failed: ' + e.toString()); } }),
+                  if (_myRole == 'Owner' && role == 'Co-owner')
+                    ListTile(title: const Text('Remove Co-owner', style: TextStyle(color: Colors.white)),
+                      onTap: () async { Navigator.pop(actions); try { await _partyService.manageRoomMember(widget.room.dbId,id,'remove_co_owner'); } catch(e) { if(mounted) _info('Role update failed: ' + e.toString()); } }),
+                  if ((_myRole == 'Owner' || _myRole == 'Co-owner') && role != 'Admin')
+                    ListTile(title: const Text('Make Admin', style: TextStyle(color: Colors.white)),
+                      onTap: () async { Navigator.pop(actions); try { await _partyService.manageRoomMember(widget.room.dbId,id,'set_admin'); } catch(e) { if(mounted) _info('Role update failed: ' + e.toString()); } }),
+                  if ((_myRole == 'Owner' || _myRole == 'Co-owner') && role == 'Admin')
+                    ListTile(title: const Text('Remove Admin', style: TextStyle(color: Colors.white)),
+                      onTap: () async { Navigator.pop(actions); try { await _partyService.manageRoomMember(widget.room.dbId,id,'remove_admin'); } catch(e) { if(mounted) _info('Role update failed: ' + e.toString()); } }),
+                ])),
+              );
+            },
+          );
+        }).toList())),
+      ]))),
+    );
+  }
+
   Future<void> _showRoomSettings() async {
     await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
       builder: (sheet) => StatefulBuilder(builder: (context, refresh) => SafeArea(
@@ -1436,6 +1498,24 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             Text('Room: ' + _roomDisplayName, style: const TextStyle(color: Colors.white70)),
             Text('Mode: ' + (_isMultiMode ? 'Multi' : 'Solo'), style: const TextStyle(color: Colors.white70)),
             Text('Level: ' + _roomLevel.toString(), style: const TextStyle(color: Colors.white70)),
+            if (_canManageRoles) ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.edit, color: _partyPink),
+              title: const Text('Edit room name', style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(sheet); _editRoomName(); },
+            ),
+            if (_canManageRoles) ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.campaign, color: _partyPink),
+              title: const Text('Room announcement', style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(sheet); _showPublishAnnouncement(); },
+            ),
+            if (_canManageRoles) ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.admin_panel_settings, color: _partyPink),
+              title: const Text('Manage Co-Owner / Admin', style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(sheet); _showStaffManagement(); },
+            ),
             if (_canManageRoles) SwitchListTile(contentPadding: EdgeInsets.zero, value: _roomIsLocked, activeColor: _partyPink,
               title: const Text('Lock entire room', style: TextStyle(color: Colors.white)),
               subtitle: const Text('Only Owner, Co-owner, Admin and approved members can enter.', style: TextStyle(color: Colors.white54, fontSize: 11)),
