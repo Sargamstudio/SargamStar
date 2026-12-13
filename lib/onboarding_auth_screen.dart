@@ -164,7 +164,11 @@ class UserSession extends ChangeNotifier {
     } catch (_) {}
     final metadataSid = (meta['sid'] ?? '').toString();
     final profileSid = (profile?['sid'] ?? '').toString();
-    final validSid = RegExp(r'^[0-9]{16}
+    bool isValidSid(String value) =>
+        value.length == 16 && value.codeUnits.every((unit) => unit >= 48 && unit <= 57);
+    final sid = isValidSid(metadataSid)
+        ? metadataSid
+        : (isValidSid(profileSid) ? profileSid : generate16DigitSid());
     final providers = (user.identities ?? []).map((e) => e.provider.toLowerCase()).toSet();
     final demoPhone = meta['phone_demo']?.toString();
     final method = providers.contains('facebook') ? 'Facebook'
