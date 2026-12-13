@@ -685,9 +685,10 @@ class _EmailSheetState extends State<_EmailSheet> {
     setState(() { busy = true; message = null; });
     try {
       pendingSid ??= generate16DigitSid();
-      await Supabase.instance.client.auth.resend(
-        type: OtpType.signup,
+      await Supabase.instance.client.auth.signInWithOtp(
         email: email.text.trim(),
+        shouldCreateUser: true,
+        data: {'display_name': name.text.trim(), 'sid': pendingSid, 'level': 1},
       );
       if (mounted) setState(() => message = 'A new verification email has been requested.');
     } catch (e) {
