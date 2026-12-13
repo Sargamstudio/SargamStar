@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
+import 'global_gift_box.dart';
 
 import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
@@ -901,11 +902,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ])),
       if (songs.isNotEmpty)
         ...songs.map((s) => ListTile(
-          onTap: () => _playCover((s['title'] ?? 'My recording').toString()),
+          onTap: () => _openCoverPlayer((s['title'] ?? 'My recording').toString(), recordingId: s['id']?.toString()),
           leading: _sampleArtTile(1, size: 54),
           title: Text((s['title'] ?? 'My recording').toString(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-          subtitle: const Text('Cloud recording', style: TextStyle(fontSize: 10, color: muted)),
-          trailing: const Icon(Icons.play_circle_outline, color: coral),
+          subtitle: const Text('Cloud recording · Tap to open player', style: TextStyle(fontSize: 10, color: muted)),
+          trailing: IconButton(icon: const Icon(Icons.card_giftcard, color: coral), onPressed: () {
+            final id = Supabase.instance.client.auth.currentUser?.id ?? '';
+            final recordingId = s['id']?.toString() ?? '';
+            if (id.isEmpty || recordingId.isEmpty) { _notice('Recording details are unavailable.'); return; }
+            showStarMakerGiftBox(context, recipientId: id, recipientName: name, contextType: 'recording', contextId: recordingId);
+          }),
         ))
       else
         ...filtered.map((s) => ListTile(
@@ -929,6 +935,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
 
   void _playCover(String title) => setState(() { playingTitle = title; playerPlaying = true; });
+
+  Future<void> _openCoverPlayer(String title, {String? recordingId}) async {
+    _playCover(title);
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      backgroundColor: const Color(0xFF18162B),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheet) => StatefulBuilder(builder: (sheet, refresh) => SafeArea(
+        child: Padding(padding: const EdgeInsets.fromLTRB(22, 18, 22, 28), child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(5))),
+          const SizedBox(height: 20),
+          TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: playerPlaying ? 6.28 : 0), duration: const Duration(seconds: 8),
+            builder: (context, angle, child) => Transform.rotate(angle: angle, child: child),
+            child: Container(width: 176, height: 176, decoration: BoxDecoration(shape: BoxShape.circle,
+              gradient: const RadialGradient(colors: [Color(0xFF51445F), Color(0xFF171323), Color(0xFF050509)], stops: [0.12, 0.13, 1]),
+              border: Border.all(color: const Color(0xFFFF5A79), width: 3)),
+              child: const Center(child: CircleAvatar(radius: 22, backgroundColor: Color(0xFFFF5A79), child: Icon(Icons.music_note, color: Colors.white)))),
+          ),
+          const SizedBox(height: 18), Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+          Text('Cover by $name', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+          const SizedBox(height: 16), const LinearProgressIndicator(value: .32, backgroundColor: Colors.white12, color: Color(0xFFFF5A79)),
+          const SizedBox(height: 14),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            IconButton(onPressed: () => _notice('Added to Likes.'), icon: const Icon(Icons.favorite_border, color: Colors.white)),
+            IconButton(onPressed: () => refresh(() { playerPlaying = !playerPlaying; }), icon: Icon(playerPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled, color: const Color(0xFFFF5A79), size: 48)),
+            IconButton(onPressed: () => _notice('Comment panel will open from the recording comments.'), icon: const Icon(Icons.comment_outlined, color: Colors.white)),
+            IconButton(onPressed: () => _notice('Duet invitation is ready when duet recording is enabled.'), icon: const Icon(Icons.people_alt_outlined, color: Colors.white)),
+            IconButton(onPressed: () {
+              Navigator.pop(sheet);
+              final uid = Supabase.instance.client.auth.currentUser?.id ?? '';
+              if (uid.isNotEmpty && recordingId != null && recordingId.isNotEmpty) {
+                showStarMakerGiftBox(context, recipientId: uid, recipientName: name, contextType: 'recording', contextId: recordingId);
+              }
+            }, icon: const Icon(Icons.card_giftcard, color: Color(0xFFFF5A79))),
+          ]),
+        ])),
+      )),
+    );
+  }
 
   Widget _duetContent() => Container(color: Colors.white, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _subHeading('Open Duet Invites'),
