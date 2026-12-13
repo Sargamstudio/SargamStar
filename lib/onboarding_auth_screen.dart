@@ -304,13 +304,17 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
   }
   Future<void> finish() async {
     if (finishing) return;
+    final languageCode = selected;
     setState(() => finishing = true);
-    await AppLanguage.set(selected);
-    if (!mounted) return;
+    // Switch the visible language and navigate immediately. Saving the
+    // preference runs in the background so slow device storage cannot trap
+    // the user on the Finish screen.
+    AppLanguage.language.value = languageCode;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const StarMakerAuthScreen()),
       (route) => false,
     );
+    unawaited(AppLanguage.set(languageCode));
   }
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: const Color(0xFFF8F7FB),
