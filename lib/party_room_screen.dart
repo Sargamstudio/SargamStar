@@ -738,7 +738,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _angelWingTimer?.cancel();
     _songFinishTimer?.cancel();
     _scoreCardTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(milliseconds: 3900), () {
+          _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
             if (mounted) setState(() => _angelWingEntry = null);
           });
         }).catchError((_) {});
@@ -791,7 +791,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         } else if (type == 'angel_wing_entry') {
           setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
           _angelWingTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(milliseconds: 3900), () {
+          _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
             if (mounted) setState(() => _angelWingEntry = null);
           });
         }
