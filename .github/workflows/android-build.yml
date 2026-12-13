@@ -39,7 +39,7 @@ jobs:
               raise SystemExit(f"Expected one generated MainActivity.kt, found {len(candidates)}")
           activity = candidates[0]
           source = activity.read_text()
-          package = re.search(r"^package\\s+([\\w.]+)", source, re.MULTILINE)
+          package = re.search(r"^package\s+([\w.]+)", source, re.MULTILINE)
           if not package:
               raise SystemExit("Could not determine MainActivity package")
           package_line = f"package {package.group(1)}"
