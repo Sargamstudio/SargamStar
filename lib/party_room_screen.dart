@@ -1120,7 +1120,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (isMe) mySeat = number - 1;
       next[number - 1] = _PartySeat(
         name: isMe ? 'You' : (row['display_name'] as String? ?? 'Singer'),
-        host: number == 1,
+        host: false,
         muted: row['muted'] as bool? ?? true,
         userId: id,
         role: _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member'),
