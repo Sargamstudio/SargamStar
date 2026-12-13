@@ -666,8 +666,14 @@ class _EmailSheetState extends State<_EmailSheet> {
         }
         if (mounted) Navigator.pop(context);
       }
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString());
+    } catch (error, stackTrace) {
+      // Supabase signUp is an async Dart HTTP/auth call on this UI isolate;
+      // it does not require an Android Activity or a background JNI bridge.
+      // Keep the full trace in Android logs so any unrelated native-plugin
+      // failure can be traced to its actual source instead of being guessed.
+      debugPrint('SargamStar email sign-up failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) setState(() => message = error.toString());
     } finally {
       if (mounted) setState(() => busy = false);
     }
