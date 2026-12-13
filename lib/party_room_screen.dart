@@ -1379,13 +1379,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                               final sender = Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Singer';
                               final receiver = (member['display_name'] as String?)?.trim().isNotEmpty == true ? (member['display_name'] as String).trim() : 'Singer';
                               final giftExp = gift.exp;
+                              final isOfficialFounder = result['is_official_founder'] == true;
+                              setState(() {
+                                _todayTaskExp = (_todayTaskExp + giftExp).clamp(0, _dailyTaskCap).toInt();
+                              });
                               if (gift.coins >= 200) {
                                 setState(() {
                                   _luxuryGiftData = {'sender': sender, 'receiver': receiver, 'giftName': gift.name, 'giftIcon': gift.emoji, 'quantity': 1};
                                   _todayTaskExp = (_todayTaskExp + giftExp).clamp(0, _dailyTaskCap).toInt();
                                 });
                                 _addRoomExp(giftExp);
-                                _addSystemMessage('✨ $sender gifted ${gift.name} (x1) to $receiver! +$giftExp Room EXP');
+                                _addSystemMessage('✨ $sender gifted ${gift.name} (x1) to $receiver! +$giftExp Room EXP${isOfficialFounder ? ' · 👑 Founder Gift: Boosted Room EXP & Star Rank (No Diamonds generated)' : ''}');
                                 _luxuryGiftTimer?.cancel();
                                 _luxuryGiftTimer = Timer(const Duration(seconds: 4), () {
                                   if (mounted) setState(() => _luxuryGiftData = null);
@@ -1396,14 +1400,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                                 _giftTimer = Timer(const Duration(milliseconds: 2500), () {
                                   if (mounted) setState(() => _sideGiftData = null);
                                 });
-                                _addSystemMessage('$sender sent ${gift.name} to $receiver');
+                                _addSystemMessage('$sender sent ${gift.name} to $receiver${isOfficialFounder ? ' · 👑 Founder Gift: Boosted Room EXP & Star Rank (No Diamonds generated)' : ''}');
                               }
                               final stats = await _partyService.loadRoomControlState(widget.room.dbId);
                               if (mounted) setState(() {
                                 _roomLevel = (stats['room_level'] as num?)?.toInt() ?? _roomLevel;
                                 _roomExp = (stats['room_points'] as num?)?.toInt() ?? _roomExp;
                               });
-                              _info('${gift.name} sent! Remaining coins: ${result['remaining_coins']}.');
+                              _info(isOfficialFounder
+                                  ? '👑 Founder Gift: Boosted Room EXP & Star Rank (No Diamonds generated)'
+                                  : '${gift.name} sent! Remaining coins: ${result['remaining_coins']}.');
                             } catch (e) {
                               if (mounted) _info('Gift failed: ${e.toString()}');
                             }
