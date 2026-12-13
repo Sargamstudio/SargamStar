@@ -39,6 +39,8 @@ jobs:
           content = registrants[0].read_text()
           if "SharedPreferencesPlugin" not in content:
               raise SystemExit("shared_preferences_android was not registered in GeneratedPluginRegistrant")
+          if "JniPlugin" not in content:
+              raise SystemExit("package:jni Android plugin was not registered in GeneratedPluginRegistrant")
           activities = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
           if len(activities) != 1:
               raise SystemExit(f"Expected one MainActivity.kt, found: {activities}")
