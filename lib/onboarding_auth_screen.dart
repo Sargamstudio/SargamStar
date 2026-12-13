@@ -651,7 +651,7 @@ class _EmailSheetState extends State<_EmailSheet> {
     if (!email.text.contains('@') ||
         (signup && password.text.length < 6) ||
         (signup && name.text.trim().length < 2) ||
-        (verificationPending && !RegExp(r'^[0-9]{8})) {
+        (verificationPending && !RegExp(r'^[0-9]{8}$').hasMatch(otp.text.trim()))) {
       setState(() => message = verificationPending
           ? 'Enter the latest 8-digit code from your email. Use only the newest OTP.'
           : 'Enter valid details. Password needs at least 6 characters.');
