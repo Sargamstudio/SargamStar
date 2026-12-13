@@ -44,13 +44,11 @@ class ProfileService {
     final followingIds = following.map((r) => r['following_id'] as String).toSet();
     final mutualFriends = followerIds.intersection(followingIds).length;
     final received = await _client.from('gift_transactions')
-        .select('coin_cost,diamonds_earned').eq('recipient_id', user.id);
+        .select('gift_star_value').eq('recipient_id', user.id);
     final spent = await _client.from('gift_transactions')
         .select('coin_cost').eq('sender_id', user.id);
     final giftValue = received.fold<int>(0, (sum, row) {
-      final paidValue = (row['coin_cost'] as num?)?.toInt() ?? 0;
-      final founderGiftValue = (row['diamonds_earned'] as num?)?.toInt() ?? 0;
-      return sum + (paidValue > 0 ? paidValue : (founderGiftValue > 0 ? founderGiftValue : 1));
+      return sum + ((row['gift_star_value'] as num?)?.toInt() ?? 0);
     });
     final coinsSpent = spent.fold<int>(
         0, (sum, row) => sum + ((row['coin_cost'] as num?)?.toInt() ?? 0));
