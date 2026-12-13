@@ -38,7 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? activeFamilyTag;
   int coverPresetIndex = 0;
   int level = 1, exp = 0, coins = 0, diamonds = 0;
-  int followers = 0, following = 0, gifts = 0;
+  int followers = 0, following = 0, userStars = 0;
   bool checkedIn = false;
   int tab = 0;
   bool busy = true;
@@ -114,7 +114,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       activeFamilyTag = familyTag;
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
-      gifts = stats?['gift_value'] ?? 0;
+      userStars = stats?['user_stars'] ?? stats?['gift_value'] ?? 0;
       coins = stats?['coins'] ?? UserSession.instance.userCoins;
       diamonds = stats?['diamonds'] ?? UserSession.instance.userDiamonds;
       level = progress?['level'] ?? UserSession.instance.userLevel;
@@ -1034,8 +1034,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onTap: () => _sheet('Following', following.toString() + ' following')),
                           _stat('—', 'Rank', icon: Icons.emoji_events_outlined, rank: true,
                             onTap: () => _sheet('Rank Leaderboard', 'Ranking data is not available yet.')),
-                          _stat(_format(gifts), 'Gifts', icon: Icons.card_giftcard,
-                            onTap: () => _sheet('Gifts Received', gifts.toString() + ' gift value received')),
+                          _stat(_format(userStars), 'Gifts', icon: Icons.card_giftcard,
+                            onTap: () => _sheet('Gifts Received', userStars.toString() + ' Stars received')),
                         ]),
                       ),
                       InkWell(
