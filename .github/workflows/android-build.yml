@@ -136,6 +136,8 @@ jobs:
 
       - name: Install and launch app in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
@@ -143,7 +145,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 600
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: true
           script: |
             set -eux
             APK="build/app/outputs/flutter-apk/app-debug.apk"
