@@ -673,7 +673,8 @@ class _EmailSheetState extends State<_EmailSheet> {
       // failure can be traced to its actual source instead of being guessed.
       debugPrint('SargamStar email sign-up failed: $error');
       debugPrintStack(stackTrace: stackTrace);
-      if (mounted) setState(() => message = error.toString());
+      // Show the full trace so the exact JNI package and call site can be identified on-device.
+      if (mounted) setState(() => message = '$error\n\n$stackTrace');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -781,7 +782,7 @@ class _EmailSheetState extends State<_EmailSheet> {
       if (!signup && !verificationPending)
         Align(alignment: Alignment.centerRight,
           child: TextButton(onPressed: forgot, child: const Text('Forgot Password?'))),
-      if (message != null) Text(message!, style: const TextStyle(color: Colors.red)),
+      if (message != null) SelectableText(message!, style: const TextStyle(color: Colors.red, fontSize: 11)),
       SizedBox(width: double.infinity, child: FilledButton(
         onPressed: busy ? null : submit,
         style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2E63)),
