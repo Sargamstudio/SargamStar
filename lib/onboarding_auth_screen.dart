@@ -580,9 +580,9 @@ class _EmailSheetState extends State<_EmailSheet> {
     if (!email.text.contains('@') ||
         (signup && password.text.length < 6) ||
         (signup && name.text.trim().length < 2) ||
-        (verificationPending && !RegExp(r'^[0-9]{6}) {
+        (verificationPending && !RegExp(r'^[0-9]{6}.hasMatch(otp.text.trim()))) {
       setState(() => message = verificationPending
-          ? 'Enter the latest 6-digit code from your email. If it has expired, tap Resend OTP and use the newest code.'
+          ? 'Enter the latest 6-digit code from your email. Use only the newest email OTP.'
           : 'Enter valid details. Password needs at least 6 characters.');
       return;
     }
