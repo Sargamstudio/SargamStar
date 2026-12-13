@@ -432,6 +432,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   DateTime _dailyTaskDate = DateTime.now();
   final Set<String> _claimedDailyTasks = <String>{};
   int _roomGiftCoinTotal = 0;
+  int _roomTotalStars = 0;
   int _roomLevel = 1;
   int _selectedSeat = -1;
   String? _activeSongTitle;
@@ -849,6 +850,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _isMultiMode = (controls['room_mode'] as String? ?? 'multi') != 'solo';
         _roomLevel = (controls['room_level'] as num?)?.toInt() ?? 1;
         _roomExp = (controls['room_points'] as num?)?.toInt() ?? 0;
+        _roomTotalStars = (controls['room_total_stars'] as num?)?.toInt() ?? 0;
       });
       _loadSeatAvatars(initialSeats);
       _roomSettingsSubscription = _partyService.watchRoomSettings(widget.room.dbId).listen((rows) {
@@ -862,6 +864,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _roomLocked = row['seats_locked'] == true;
           _roomLevel = (row['room_level'] as num?)?.toInt() ?? _roomLevel;
           _roomExp = (row['room_points'] as num?)?.toInt() ?? _roomExp;
+          _roomTotalStars = (row['room_total_stars'] as num?)?.toInt() ?? _roomTotalStars;
         });
       }, onError: (Object error) {
         if (mounted) _info('Room settings update failed: $error');
@@ -1322,112 +1325,153 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _showGifts({String? recipientUserId}) async {
     try {
       final members = await _partyService.loadRoomMembers(widget.room.dbId);
-      final currentId = Supabase.instance.client.auth.currentUser?.id;
-      final seatedIds = _seats.whereType<_PartySeat>().map((seat) => seat.userId).toSet()
-        ..add(widget.room.hostUserId);
-      final recipients = members.where((m) => m['user_id'] != currentId &&
-          seatedIds.contains(m['user_id']) &&
-          (recipientUserId == null || m['user_id'] == recipientUserId)).toList();
-      if (!mounted) return;
-      if (recipients.isEmpty) {
-        _info('Another singer must join the room before you can send a gift.');
-        return;
+      final ownerId = widget.room.hostUserId;
+      final seatedIds = _seats.whereType<_PartySeat>().map((seat) => seat.userId).toSet();
+      final onlineIds = activeUsers.map((row) => row['user_id']?.toString() ?? '').where((id) => id.isNotEmpty).toSet();
+      final recipientIds = <String>[
+        ownerId,
+        ...members.map((m) => m['user_id']?.toString() ?? '').where(
+          (id) => id.isNotEmpty && (seatedIds.contains(id) || onlineIds.contains(id)),
+        ),
+      ].toSet().toList();
+      if (ownerId.isEmpty) throw StateError('Room owner could not be identified.');
+
+      final recipients = <Map<String, dynamic>>[];
+      for (final id in recipientIds) {
+        final member = members.where((m) => m['user_id'] == id).firstOrNull;
+        final profile = await _partyService.loadPublicProfile(id);
+        final displayName = (profile['display_name'] as String?)?.trim();
+        recipients.add({
+          'user_id': id,
+          'display_name': displayName?.isNotEmpty == true
+              ? displayName
+              : (id == ownerId ? widget.room.host : 'Singer'),
+          'is_owner': id == ownerId,
+          'is_self': id == Supabase.instance.client.auth.currentUser?.id,
+          if (member != null) ...member,
+        });
       }
+      if (!mounted) return;
+
       const gifts = [
         _Gift('Rose', '🌹', 10, 8, code: 'rose'),
         _Gift('Mic', '🎤', 50, 40, code: 'mic'),
         _Gift('Sports Car', '🏎️', 500, 400, code: 'sports_car'),
       ];
+      var selectedRecipientId = recipients.any((r) => r['user_id'] == recipientUserId)
+          ? recipientUserId!
+          : ownerId;
+
       await showModalBottomSheet<void>(
         context: context,
         backgroundColor: _partyPanel,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('Send a Gift to a Singer',
-                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              const Text('Coins are deducted from your account. The singer receives diamonds.',
-                style: TextStyle(color: Colors.white54, fontSize: 10), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              Flexible(child: ListView(
-                shrinkWrap: true,
-                children: recipients.map((member) {
-                  final recipientId = member['user_id'] as String;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(12)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Singer · ID ${recipientId.substring(0, 8)}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 6, runSpacing: 6, children: gifts.map((gift) =>
-                        OutlinedButton(
-                          onPressed: () async {
-                            Navigator.pop(sheetContext);
-                            try {
-                              final result = await _partyService.sendVirtualGift(
-                                widget.room.dbId, recipientId,
-                                gift.code,
-                              );
-                              if (!mounted) return;
-                              final sender = Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Singer';
-                              final receiver = (member['display_name'] as String?)?.trim().isNotEmpty == true ? (member['display_name'] as String).trim() : 'Singer';
-                              final giftExp = gift.exp;
-                              final isOfficialFounder = result['is_official_founder'] == true;
-                              setState(() {
-                                _todayTaskExp = (_todayTaskExp + giftExp).clamp(0, _dailyTaskCap).toInt();
-                              });
-                              if (gift.coins >= 200) {
-                                setState(() {
-                                  _luxuryGiftData = {'sender': sender, 'receiver': receiver, 'giftName': gift.name, 'giftIcon': gift.emoji, 'quantity': 1};
-                                  _todayTaskExp = (_todayTaskExp + giftExp).clamp(0, _dailyTaskCap).toInt();
-                                });
-                                _addRoomExp(giftExp);
-                                _addSystemMessage('✨ $sender gifted ${gift.name} (x1) to $receiver! +$giftExp Room EXP${isOfficialFounder ? ' · 👑 Founder Gift: Boosted Room EXP & Star Rank (No Diamonds generated)' : ''}');
-                                _luxuryGiftTimer?.cancel();
-                                _luxuryGiftTimer = Timer(const Duration(seconds: 4), () {
-                                  if (mounted) setState(() => _luxuryGiftData = null);
-                                });
-                              } else {
-                                setState(() => _sideGiftData = {'message': '$sender sent ${gift.emoji} ${gift.name} x1 to $receiver', 'combo': 1});
-                                _giftTimer?.cancel();
-                                _giftTimer = Timer(const Duration(milliseconds: 2500), () {
-                                  if (mounted) setState(() => _sideGiftData = null);
-                                });
-                                _addSystemMessage('$sender sent ${gift.name} to $receiver${isOfficialFounder ? ' · 👑 Founder Gift: Boosted Room EXP & Star Rank (No Diamonds generated)' : ''}');
-                              }
-                              final stats = await _partyService.loadRoomControlState(widget.room.dbId);
-                              if (mounted) setState(() {
-                                _roomLevel = (stats['room_level'] as num?)?.toInt() ?? _roomLevel;
-                                _roomExp = (stats['room_points'] as num?)?.toInt() ?? _roomExp;
-                              });
-                              _info(isOfficialFounder
-                                  ? '👑 Founder Gift: Boosted Room EXP & Star Rank (No Diamonds generated)'
-                                  : '${gift.name} sent! Remaining coins: ${result['remaining_coins']}.');
-                            } catch (e) {
-                              if (mounted) _info('Gift failed: ${e.toString()}');
-                            }
-                          },
-                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white24)),
-                          child: Text('${gift.emoji} ${gift.name} · ${gift.coins}'),
-                        )).toList()),
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (sheetContext, setSheetState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Send a Gift',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                const Text('Choose a recipient. If none is selected, gifts go to the Room Owner.',
+                  style: TextStyle(color: Colors.white54, fontSize: 10), textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                SizedBox(height: 74, child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: recipients.map((member) {
+                    final id = member['user_id'] as String;
+                    final selected = selectedRecipientId == id;
+                    final label = member['is_owner'] == true
+                        ? '👑 Owner · ${member['display_name']}'
+                        : (member['is_self'] == true ? 'You' : member['display_name'] as String);
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(label, style: TextStyle(
+                          color: selected ? Colors.white : Colors.white70,
+                          fontWeight: FontWeight.w800, fontSize: 11)),
+                        selected: selected,
+                        onSelected: (_) => setSheetState(() => selectedRecipientId = id),
+                        selectedColor: const Color(0xFF8B3D91),
+                        backgroundColor: const Color(0xFF252333),
+                        side: BorderSide(
+                          color: selected ? const Color(0xFFFFD36B) : Colors.white24,
+                          width: selected ? 2.2 : 1),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                        elevation: selected ? 8 : 0,
+                        shadowColor: const Color(0xFFFFD36B),
+                      ),
+                    );
+                  }).toList(),
+                )),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: gifts.map((gift) =>
+                  SizedBox(width: 104, child: OutlinedButton(
+                    onPressed: () async {
+                      final recipient = recipients.firstWhere((r) => r['user_id'] == selectedRecipientId,
+                        orElse: () => recipients.firstWhere((r) => r['user_id'] == ownerId));
+                      final recipientId = recipient['user_id'] as String;
+                      Navigator.pop(sheetContext);
+                      try {
+                        final result = await _partyService.sendVirtualGift(
+                          widget.room.dbId, recipientId, gift.code);
+                        if (!mounted) return;
+                        final sender = Supabase.instance.client.auth.currentUser?.userMetadata?['display_name'] as String? ?? 'Singer';
+                        final receiver = recipient['display_name'] as String? ?? 'Room Owner';
+                        final giftExp = gift.exp;
+                        final giftStars = gift.coins;
+                        final isOfficialFounder = result['is_official_founder'] == true;
+                        setState(() {
+                          _todayTaskExp = (_todayTaskExp + giftExp).clamp(0, _dailyTaskCap).toInt();
+                          _roomTotalStars = (result['room_total_stars'] as num?)?.toInt() ?? (_roomTotalStars + giftStars);
+                          if (gift.coins >= 200) {
+                            _luxuryGiftData = {'sender': sender, 'receiver': receiver, 'giftName': gift.name, 'giftIcon': gift.emoji, 'quantity': 1};
+                          } else {
+                            _sideGiftData = {'message': '$sender sent ${gift.emoji} ${gift.name} x1 to $receiver', 'combo': 1};
+                          }
+                        });
+                        if (gift.coins >= 200) {
+                          _luxuryGiftTimer?.cancel();
+                          _luxuryGiftTimer = Timer(const Duration(seconds: 4), () {
+                            if (mounted) setState(() => _luxuryGiftData = null);
+                          });
+                        } else {
+                          _giftTimer?.cancel();
+                          _giftTimer = Timer(const Duration(milliseconds: 2500), () {
+                            if (mounted) setState(() => _sideGiftData = null);
+                          });
+                        }
+                        _addSystemMessage('$sender sent ${gift.name} to $receiver · +$giftStars Stars · +$giftExp Room EXP${isOfficialFounder ? ' · 👑 Official Founder Gift: No Diamonds' : ''}');
+                        final stats = await _partyService.loadRoomControlState(widget.room.dbId);
+                        if (mounted) setState(() {
+                          _roomLevel = (stats['room_level'] as num?)?.toInt() ?? _roomLevel;
+                          _roomExp = (stats['room_points'] as num?)?.toInt() ?? _roomExp;
+                          _roomTotalStars = (stats['room_total_stars'] as num?)?.toInt() ?? _roomTotalStars;
+                        });
+                        _info(isOfficialFounder
+                          ? '👑 Founder Gift sent: +$giftStars Stars and +$giftExp Room EXP; 0 Diamonds.'
+                          : '${gift.name} sent! +$giftStars recipient Stars. Remaining coins: ${result['remaining_coins']}.');
+                      } catch (e) {
+                        if (mounted) _info('Gift failed: ${e.toString()}');
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white24), padding: const EdgeInsets.symmetric(vertical: 12)),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(gift.emoji, style: const TextStyle(fontSize: 22)),
+                      Text(gift.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      Text('${gift.coins} Coins · ${gift.coins} Stars', style: const TextStyle(fontSize: 9)),
                     ]),
-                  );
-                }).toList(),
-              )),
-            ]),
+                  ))).toList()),
+              ]),
+            ),
           ),
         ),
       );
     } catch (e) {
-      if (mounted) _info('Could not load room singers: ${e.toString()}');
+      if (mounted) _info('Could not open Gift Box: ${e.toString()}');
     }
   }
 
@@ -2543,7 +2587,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.star, color: Color(0xFFFFD36B), size: 14),
                     const SizedBox(width: 3),
-                    Text('$_roomGiftCoinTotal', style: const TextStyle(
+                    Text('$_roomTotalStars', style: const TextStyle(
                       color: Color(0xFFFFE6A0), fontSize: 10, fontWeight: FontWeight.w900)),
                   ]),
                 ),
