@@ -268,6 +268,12 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
         Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF2E63), size: 90),
         SizedBox(height: 15), Text('SargamStar', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900))
       ])));
+    if (!sargamSupabaseReady) {
+      _identityCheckStarted = false;
+      return UserSession.instance.forceAuthScreen
+          ? const StarMakerAuthScreen()
+          : const LanguageSelectScreen();
+    }
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, snapshot) {
