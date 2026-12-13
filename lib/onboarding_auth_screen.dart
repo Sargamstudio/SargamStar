@@ -647,6 +647,33 @@ class _EmailSheetState extends State<_EmailSheet> {
     name.dispose(); email.dispose(); password.dispose(); otp.dispose(); super.dispose();
   }
 
+  Future<void> _openMainScreen(User user) async {
+    // Hydrate the local profile before leaving the auth sheet. Then navigate
+    // explicitly at the root so Web and Android do not depend on a parent
+    // StreamBuilder rebuilding after a modal route is dismissed.
+    try {
+      await UserSession.instance.loadFromSupabaseUser(user)
+          .timeout(const Duration(seconds: 8));
+    } catch (error, stackTrace) {
+      debugPrint('SargamStar profile hydration skipped after auth: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      await UserSession.instance.save(
+        name: (user.userMetadata?['display_name'] ??
+            user.email?.split('@').first ?? 'Sargam Singer').toString(),
+        method: 'Email',
+        contact: user.email ?? '',
+        sid: (user.userMetadata?['sid'] ?? generate16DigitSid()).toString(),
+        emailAddress: user.email,
+        emailLink: user.email != null,
+      );
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const MainNavigationScreen()),
+      (route) => false,
+    );
+  }
+
   Future<void> submit() async {
     if (!email.text.contains('@') ||
         (signup && password.text.length < 6) ||
@@ -686,7 +713,11 @@ class _EmailSheetState extends State<_EmailSheet> {
           emailLink: true,
           facebook: UserSession.instance.facebookConnected,
         );
-        if (mounted) Navigator.pop(context);
+        final linkedUser = auth.currentUser;
+        if (linkedUser == null) {
+          throw const AuthException('Account link completed but session is missing. Please log in again.');
+        }
+        await _openMainScreen(linkedUser);
       } else if (signup && !verificationPending) {
         pendingSid ??= generate16DigitSid();
         await auth.signInWithOtp(
@@ -725,10 +756,7 @@ class _EmailSheetState extends State<_EmailSheet> {
           },
         )).timeout(const Duration(seconds: 15));
         final account = updated.user ?? verifiedUser;
-        if (mounted) Navigator.pop(context);
-        unawaited(UserSession.instance.loadFromSupabaseUser(account)
-            .timeout(const Duration(seconds: 6))
-            .catchError((e) { debugPrint('SargamStar profile hydration after signup: $e'); }));
+        await _openMainScreen(account);
       } else {
         final response = await auth.signInWithPassword(
           email: email.text.trim(),
@@ -738,10 +766,7 @@ class _EmailSheetState extends State<_EmailSheet> {
         if (user == null) {
           throw const AuthException('Login completed but no user session was returned. Please try again.');
         }
-        if (mounted) Navigator.pop(context);
-        unawaited(UserSession.instance.loadFromSupabaseUser(user)
-            .timeout(const Duration(seconds: 6))
-            .catchError((e) { debugPrint('SargamStar profile hydration after login: $e'); }));
+        await _openMainScreen(user);
       }
     } catch (error, stackTrace) {
       // Supabase signUp is an async Dart HTTP/auth call on this UI isolate;
