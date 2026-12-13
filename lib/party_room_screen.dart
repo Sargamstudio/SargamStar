@@ -390,6 +390,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _hostAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _roomEventsSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _treasureSubscription;
+  Map<String, dynamic> _treasureState = {'current_exp': 0, 'target_exp': 5000, 'ready_at': null};
+  Timer? _treasureTick;
   StreamSubscription<List<Map<String, dynamic>>>? _micRequestsSubscription;
   List<Map<String, dynamic>> _pendingMicRequests = <Map<String, dynamic>>[];
   String? _floatingReaction;
@@ -749,6 +752,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
         try { await _partyService.touchRoomPresence(widget.room.dbId); } catch (_) {}
       });
+      _partyService.loadTreasureChest(widget.room.dbId).then((row) {
+        if (mounted) setState(() => _treasureState = row);
+      }).catchError((_) {});
+      _treasureSubscription = _partyService.watchTreasureChest(widget.room.dbId).listen((rows) {
+        if (mounted && rows.isNotEmpty) setState(() => _treasureState = rows.first);
+      }, onError: (_) {});
+      _treasureTick?.cancel();
+      _treasureTick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
       _roomEventsSubscription = _partyService.watchRoomEvents(widget.room.dbId).listen((rows) {
         if (!mounted || rows.isEmpty) return;
         // Ignore the existing event history on the stream's first snapshot;
@@ -921,6 +934,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _memberSubscription?.cancel();
     _roomSettingsSubscription?.cancel();
     _roomEventsSubscription?.cancel();
+    _treasureSubscription?.cancel();
+    _treasureTick?.cancel();
     _micRequestsSubscription?.cancel();
     _reactionTimer?.cancel();
     _giftTimer?.cancel();
@@ -1601,6 +1616,18 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           giftIcon: _luxuryGiftData!['giftIcon'] as String,
           quantity: _luxuryGiftData!['quantity'] as int,
         ))),
+      Positioned(right: 10, bottom: 126, child: _RoomTreasureChest(
+        currentExp: (_treasureState['current_exp'] as num?)?.toInt() ?? 0,
+        targetExp: (_treasureState['target_exp'] as num?)?.toInt() ?? 5000,
+        readyAt: DateTime.tryParse(_treasureState['ready_at']?.toString() ?? ''),
+        onClaim: () async {
+          try {
+            final reward = await _partyService.claimTreasureChest(widget.room.dbId);
+            if (!mounted) return;
+            _info('Treasure claimed: ${reward['gift_code']} ×${reward['item_count']} added to Baggage!');
+          } catch (e) { if (mounted) _info(e.toString().replaceFirst('Exception: ', '')); }
+        },
+      )),
       if (_sideGiftData != null)
         Positioned(top: 205, left: 0, right: 0, child: IgnorePointer(child: SideComboGiftBanner(
           message: _sideGiftData!['message'] as String,
@@ -2433,3 +2460,30 @@ class _ChatLine {
   final String? userId;
 }
 
+
+
+class _RoomTreasureChest extends StatelessWidget {
+  const _RoomTreasureChest({required this.currentExp,required this.targetExp,required this.readyAt,required this.onClaim});
+  final int currentExp,targetExp;
+  final DateTime? readyAt;
+  final VoidCallback onClaim;
+  @override Widget build(BuildContext context) {
+    final target=targetExp<=0?5000:targetExp;
+    final progress=(currentExp/target).clamp(0.0,1.0);
+    final seconds=readyAt==null?null:readyAt!.difference(DateTime.now()).inSeconds.clamp(0,10);
+    final ready=readyAt!=null && seconds==0;
+    return Material(color:Colors.transparent,child:Container(width:72,padding:const EdgeInsets.all(7),
+      decoration:BoxDecoration(color:const Color(0xDD1A1025),borderRadius:BorderRadius.circular(15),
+        border:Border.all(color:const Color(0xFFFFD36B).withOpacity(.65))),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        InkWell(onTap:ready?onClaim:null,child:Text(ready?'🎁':'🧰',style:const TextStyle(fontSize:31))),
+        Text(ready?'CLAIM':seconds!=null?'Ready in ${seconds}s':'TREASURE',
+          style:const TextStyle(color:Color(0xFFFFD36B),fontSize:8,fontWeight:FontWeight.w900)),
+        const SizedBox(height:4),
+        ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:progress,minHeight:5,
+          backgroundColor:Colors.white12,color:const Color(0xFFFFC857))),
+        const SizedBox(height:2),
+        Text('$currentExp / $target',style:const TextStyle(color:Colors.white70,fontSize:7)),
+      ])));
+  }
+}
