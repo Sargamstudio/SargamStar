@@ -959,7 +959,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
 
   Future<void> _togglePartyMic() async {
-    if (_selectedSeat < 0) { _info('Take a mic seat first to speak'); return; }
+    // Multi Mode requires a claimed mic seat. Solo Mode has no seats.
+    if (_isMultiMode && _selectedSeat < 0) {
+      _info('Take an available mic seat first to speak in Multi Mode.');
+      return;
+    }
     final enable = !_micOn;
     try {
       if (enable) {
@@ -968,16 +972,21 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       } else {
         await _voiceService.setMicrophoneEnabled(false);
       }
-      await _partyService.setSeatMuted(widget.room.dbId, !enable);
+      // Seat mute state exists only in Multi Mode.
+      if (_isMultiMode && _selectedSeat >= 0) {
+        await _partyService.setSeatMuted(widget.room.dbId, !enable);
+      }
       if (!mounted) return;
       setState(() {
         _micOn = enable;
-        final seat = _seats[_selectedSeat]!;
-        _seats[_selectedSeat] = seat.copyWith(muted: !enable);
+        if (_isMultiMode && _selectedSeat >= 0 && _seats[_selectedSeat] != null) {
+          final seat = _seats[_selectedSeat]!;
+          _seats[_selectedSeat] = seat.copyWith(muted: !enable);
+        }
       });
-      _info(enable ? 'Live voice connected. Your microphone is on.' : 'Your microphone is muted.');
+      _info(enable ? 'Live microphone is on.' : 'Your microphone is muted.');
     } catch (e) {
-      if (mounted) _info('Live voice could not connect: ' + e.toString());
+      if (mounted) _info('Microphone error: ' + e.toString());
     }
   }
 
@@ -2475,7 +2484,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               child: Icon(Icons.send, color: Colors.white70, size: 15)))),
         ]))),
       const SizedBox(width: 7),
-      _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _activeSongTitle == null ? _showSongSelectionSheet : _togglePartyMic),
+      _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
       if (_activeSongTitle != null) const SizedBox(width: 5),
       if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
