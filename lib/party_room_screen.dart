@@ -2678,8 +2678,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       onTap: onTap,
       child: Material(
         color: gift ? const Color(0xFFFF3D78) : active ? const Color(0xFF43C9C2) : const Color(0xFF20202D),
-        shape: const CircleBorder(),
-        child: Center(child: Icon(icon, color: Colors.white, size: 16)),
+        elevation: gift ? 7 : 0,
+        shadowColor: gift ? const Color(0xFFFFD36B) : Colors.transparent,
+        shape: CircleBorder(side: BorderSide(color: gift ? const Color(0xFFFFD36B) : Colors.transparent, width: gift ? 1.3 : 0)),
+        child: Center(child: Icon(icon, color: gift ? const Color(0xFFFFE5A0) : Colors.white, size: 16)),
       ),
     )),
     if (badge > 0) Positioned(right: -2, top: -4, child: IgnorePointer(child: Container(
