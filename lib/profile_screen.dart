@@ -101,8 +101,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // rest of the profile from appearing.
     final results = await Future.wait<Object?>([
       service.loadProfileDetails().catchError((_) => null),
-      service.loadAccountStats().catchError((_) => null),
-      service.loadProgress().catchError((_) => null),
+      service.loadAccountStats().catchError((_) => <String, int>{}),
+      service.loadProgress().catchError((_) => <String, int>{}),
       RecordingCloudService().loadMyRecordings().catchError((_) => <Map<String, dynamic>>[]),
       if (authUserAtLoad != null)
         client.from('family_members').select('families(tag)')
