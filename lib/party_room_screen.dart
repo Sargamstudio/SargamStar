@@ -68,7 +68,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
       final tasks = <Future<dynamic>>[_service.loadOpenRooms(), _service.loadFollowingIds()];
       if (user != null) {
         tasks.add(client.from('singer_progress').select('level').eq('user_id', user.id).maybeSingle());
-        tasks.add(client.from('party_rooms').select().eq('host_id', user.id).order('created_at', ascending: false).limit(1).maybeSingle());
+        tasks.add(client.from('party_rooms').select().eq('host_id', user.id).eq('status', 'open').order('created_at', ascending: false).limit(1).maybeSingle());
       }
       final values = await Future.wait(tasks);
       final rows = values[0] as List<Map<String, dynamic>>;
