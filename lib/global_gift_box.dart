@@ -70,10 +70,10 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    final c=Supabase.instance.client;final uid=c.auth.currentUser!.id;
    final rows=await Future.wait<dynamic>([
     c.from('wallets').select('coin_balance,silver_coin_balance').eq('user_id',uid).maybeSingle(),
-    c.from('user_roles').select('role').eq('user_id',uid),
+    c.from('user_gift_baggage').select('gift_code,item_count').eq('user_id',uid),
     c.from('user_gift_baggage').select('gift_code,item_count').eq('user_id',uid),
    ]);
-   final w=rows[0] as Map<String,dynamic>?;final roles=rows[1] as List;final bag=rows[2] as List;
+   final w=rows[0] as Map<String,dynamic>?;final bag=rows[1] as List;
    if(!mounted)return;
    setState((){
     gold=(w?['coin_balance'] as num?)?.toInt()??0;
@@ -95,7 +95,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
   final recipients=_selectedRecipientIds;
   if(recipients.isEmpty){_notice('Select at least one recipient.');return;}
   final total=g.price*quantity*recipients.length;
-  if(fromBag&&(baggage[g.code]??0)<quantity*widget.recipientIds.length){
+  if(fromBag&&(baggage[g.code]??0)<quantity*recipients.length){
    _notice('Not enough items in Baggage.');return;
   }
   if(!fromBag&&!founder&&(g.silver?silver:gold)<total){
@@ -121,7 +121,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
     lastGiftCode=g.code;
     lastSent=now;
     comboTimer?.cancel();comboTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>combo=0);});
-    if(fromBag)baggage[g.code]=(baggage[g.code]??0)-quantity*widget.recipientIds.length;
+    if(fromBag)baggage[g.code]=(baggage[g.code]??0)-quantity*recipients.length;
     UserSession.instance.updateWalletBalances(goldCoins:gold,silverCoinBalance:silver);
    }
    if(!mounted)return;
