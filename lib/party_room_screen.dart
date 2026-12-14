@@ -2595,9 +2595,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       // Solo Mode already has the prominent Sing action on the stage.
       // Do not show a second, confusing mic-mute button in the chat dock.
       if (_isMultiMode)
-        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic)
+        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded,
+          _togglePartyMic, key: const ValueKey('party-mic-control-remounted'))
       else
-        _soloMicButton(),
+        _soloMicButton(key: const ValueKey('solo-mic-control-remounted')),
       if (_activeSongTitle != null) const SizedBox(width: 5),
       if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
@@ -2636,7 +2637,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
   }
 
-  Widget _soloMicButton() => SizedBox(
+  Widget _soloMicButton({Key? key}) => SizedBox(
+    key: key,
     width: 48,
     height: 48,
     child: Material(
@@ -2673,8 +2675,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   );
 
   Widget _dockButton(IconData icon, VoidCallback onTap, {
-    int badge = 0, bool active = false, bool gift = false, double size = 32,
-  }) => SizedBox(width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
+    int badge = 0, bool active = false, bool gift = false, double size = 32, Key? key,
+  }) => SizedBox(key: key, width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
     Positioned.fill(child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
