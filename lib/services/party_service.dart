@@ -188,8 +188,9 @@ class PartyService {
   Future<void> requestCatalogSong(
     String roomId,
     String requesterName,
-    SongCatalogItem song,
-  ) async {
+    SongCatalogItem song, {
+    bool startPlayback = false,
+  }) async {
     final cleanName = requesterName.trim().isEmpty ? 'Singer' : requesterName.trim();
     await _client.from('party_room_songs').insert({
       'room_id': roomId,
@@ -203,6 +204,7 @@ class PartyService {
       'lyrics_lrc': song.lyricsLrc,
       'cover_path': song.coverPath,
       'duration_seconds': song.durationSeconds,
+      if (startPlayback) 'playback_started_at': DateTime.now().toUtc().add(const Duration(seconds: 5)).toIso8601String(),
       'status': 'queued',
     });
   }
