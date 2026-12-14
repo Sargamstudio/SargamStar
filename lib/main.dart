@@ -8,6 +8,7 @@ import 'party_room_screen.dart';
 import 'moment_screen.dart';
 import 'message_screen.dart';
 import 'profile_screen.dart';
+import 'services/song_catalog_service.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -303,53 +304,9 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   int _selectedCategory = 0;
 
-  static const List<_Song> _songs = [
-    _Song(
-      title: 'Kesariya',
-      artist: 'Arijit Singh',
-      language: 'Hindi',
-      duration: '4:28',
-      tags: 'Romantic • Trending',
-      color: Color(0xFFFFB36B),
-      icon: Icons.favorite_rounded,
-    ),
-    _Song(
-      title: 'Heeriye',
-      artist: 'Jasleen Royal, Arijit Singh',
-      language: 'Hindi',
-      duration: '3:19',
-      tags: 'Duet • Popular',
-      color: Color(0xFFB7A2F7),
-      icon: Icons.music_note_rounded,
-    ),
-    _Song(
-      title: 'Apna Bana Le',
-      artist: 'Arijit Singh',
-      language: 'Hindi',
-      duration: '4:21',
-      tags: 'Love • Recommended',
-      color: Color(0xFF79C9C1),
-      icon: Icons.headphones_rounded,
-    ),
-    _Song(
-      title: 'Channa Mereya',
-      artist: 'Arijit Singh',
-      language: 'Hindi',
-      duration: '4:49',
-      tags: 'Classic • Evergreen',
-      color: Color(0xFFF28D9D),
-      icon: Icons.star_rounded,
-    ),
-    _Song(
-      title: 'Tum Hi Ho',
-      artist: 'Arijit Singh',
-      language: 'Hindi',
-      duration: '4:22',
-      tags: 'Romantic • All time hit',
-      color: Color(0xFF79A9E8),
-      icon: Icons.favorite_border_rounded,
-    ),
-  ];
+  List<_Song> _songs = [];
+  bool _songsLoading = true;
+  String? _songsError;
 
   static const List<_Category> _categories = [
     _Category('Recommend', Icons.thumb_up_alt_rounded),
@@ -358,6 +315,60 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
     _Category('Hot Hits', Icons.local_fire_department_rounded),
     _Category('Artists', Icons.mic_external_on_rounded),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSongs();
+  }
+
+  Future<void> _loadSongs() async {
+    try {
+      final items = await SongCatalogService().loadSongs();
+      const colors = [
+        Color(0xFFFFB36B),
+        Color(0xFFB7A2F7),
+        Color(0xFF79C9C1),
+        Color(0xFFF28D9D),
+        Color(0xFF79A9E8),
+      ];
+      const icons = [
+        Icons.favorite_rounded,
+        Icons.music_note_rounded,
+        Icons.headphones_rounded,
+        Icons.star_rounded,
+        Icons.favorite_border_rounded,
+      ];
+      final songs = items.asMap().entries.map((entry) {
+        final item = entry.value;
+        final minutes = (item.durationSeconds ~/ 60).toString();
+        final seconds = (item.durationSeconds % 60).toString().padLeft(2, '0');
+        return _Song(
+          title: item.title,
+          artist: item.artistName,
+          language: item.language,
+          duration: '$minutes:$seconds',
+          tags: '${item.language} • Licensed',
+          color: colors[entry.key % colors.length],
+          icon: icons[entry.key % icons.length],
+          audioPath: item.audioPath,
+          lyricsLrc: item.lyricsLrc,
+          licenseName: item.licenseName,
+          licenseUrl: item.licenseUrl,
+        );
+      }).toList(growable: false);
+      if (mounted) setState(() {
+        _songs = songs;
+        _songsLoading = false;
+        _songsError = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() {
+        _songsLoading = false;
+        _songsError = error.toString();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -417,8 +428,11 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(10)),
-                  child: const Text('Backing track is not loaded for this sample song. Recording currently captures your microphone only.', style: TextStyle(color: Color(0xFF8A5A13), fontSize: 11)),
+                  decoration: BoxDecoration(color: const Color(0xFFEAF7F0), borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    'Licensed backing track • ${song.licenseName}',
+                    style: const TextStyle(color: Color(0xFF246B47), fontSize: 11),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _SingOptionTile(
@@ -448,18 +462,28 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
   }
 
 
-  void _openRecording(BuildContext sheetContext, _Song song,
-      {required String mode}) {
+  Future<void> _openRecording(BuildContext sheetContext, _Song song,
+      {required String mode}) async {
     Navigator.pop(sheetContext);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => KaraokeRecordingScreen(
-          songName: song.title,
-          artistName: song.artist,
-          mode: mode,
+    try {
+      final musicUrl = await SongCatalogService().createAudioUrl(song.audioPath);
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => KaraokeRecordingScreen(
+            songName: song.title,
+            artistName: song.artist,
+            mode: mode,
+            musicUrl: musicUrl,
+            lyricsLrc: song.lyricsLrc,
+          ),
         ),
-      ),
-    );
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load this licensed track: $error')),
+      );
+    }
   }
 
   @override
@@ -472,13 +496,43 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
           SliverToBoxAdapter(child: _buildPromoBanner()),
           SliverToBoxAdapter(child: _buildCategories()),
           SliverToBoxAdapter(child: _buildSectionHeader()),
-          if (songs.isEmpty)
+          if (_songsLoading)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_songsError != null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_rounded, color: AppColors.muted, size: 38),
+                      const SizedBox(height: 10),
+                      const Text('Song catalog could not load', style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      Text(_songsError!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                      const SizedBox(height: 10),
+                      TextButton.icon(onPressed: _loadSongs, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else if (songs.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
-                child: Text(
-                  'No songs found',
-                  style: TextStyle(color: AppColors.muted),
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'No licensed songs are available yet. Songs will appear here after an approved audio track and license are added to the catalog.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted),
+                  ),
                 ),
               ),
             )
@@ -766,6 +820,10 @@ class _Song {
     required this.tags,
     required this.color,
     required this.icon,
+    required this.audioPath,
+    required this.licenseName,
+    required this.licenseUrl,
+    this.lyricsLrc,
   });
 
   final String title;
@@ -775,6 +833,10 @@ class _Song {
   final String tags;
   final Color color;
   final IconData icon;
+  final String audioPath;
+  final String licenseName;
+  final String licenseUrl;
+  final String? lyricsLrc;
 }
 
 class _Category {
