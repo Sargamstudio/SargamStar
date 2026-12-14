@@ -9,6 +9,7 @@ import 'services/recording_cloud_service.dart';
 import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
+import 'drafts_screen.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
 /// camera capture and server publishing require track URLs/backend configuration.
@@ -775,7 +776,14 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(backgroundColor: bg, foregroundColor: Colors.white, elevation: 0,
-          title: const Text('Voice Editor', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+          title: const Text('Voice Editor', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          actions: [IconButton(
+            tooltip: 'My Drafts',
+            icon: const Icon(Icons.library_music_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const DraftsScreen()),
+            ),
+          )]),
       body: SafeArea(child: Column(children: [
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 20), children: [
           _scoreCard(),
