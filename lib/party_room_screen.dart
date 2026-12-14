@@ -1375,11 +1375,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final roles = <Widget>[];
     // Owner is derived only from the room host ID, never from a member-assigned role.
     if (isOwner) {
-      roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8)));
+      roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8), icon: Icons.workspace_premium_rounded));
     } else if (role == 'Admin') {
-      roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E)));
+      roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E), icon: Icons.shield_rounded));
     } else if (role == 'Lead Singer') {
-      roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7)));
+      roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7), icon: Icons.mic_rounded));
     }
     return Container(
       width: double.infinity,
@@ -1438,11 +1438,25 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
-  Widget _roomRoleBadge(String label, Color color) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
-    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+  Widget _roomRoleBadge(String label, Color color, {IconData? icon}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [color.withOpacity(.96), Color.lerp(color, const Color(0xFF17142D), .28)!],
+      ),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Colors.white.withOpacity(.72), width: 1),
+      boxShadow: [BoxShadow(color: color.withOpacity(.38), blurRadius: 8, spreadRadius: 1)],
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (icon != null) ...[
+        Icon(icon, color: Colors.white, size: 14),
+        const SizedBox(width: 4),
+      ],
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+    ]),
   );
 
   Future<void> _showUserProfile(String userId, {String? fallbackName}) async {
