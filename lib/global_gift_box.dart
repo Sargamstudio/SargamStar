@@ -75,7 +75,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    setState((){
     gold=(w?['coin_balance'] as num?)?.toInt()??0;
     silver=(w?['silver_coin_balance'] as num?)?.toInt()??0;
-    founder=roles.any((r)=>['admin','founder'].contains(r['role']));
+    founder=c.auth.currentUser?.appMetadata['isAppDeveloper'] == true;
     baggage={for(final row in bag) row['gift_code'].toString():(row['item_count'] as num).toInt()};
     loading=false;
    });
@@ -134,7 +134,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  @override Widget build(BuildContext context){
   final gifts=_visibleGifts;
   final pages=(gifts.length/8).ceil().clamp(1,99);
-  return SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.78,
+  return SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.42,
    child:Padding(padding:const EdgeInsets.fromLTRB(13,10,13,10),child:Column(children:[
     Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(5))),
     const SizedBox(height:10),
