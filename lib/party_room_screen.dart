@@ -728,9 +728,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (userId == null) throw Exception('Sign in required');
       final staffRole = await _partyService.loadRoomStaffRole();
       final isOfficialStaff = staffRole == 'app_developer' || staffRole == 'co_founder';
-      final activateGuard = isOfficialStaff ? false : await _confirmRoomGuardPayment();
-      if (!isOfficialStaff && !activateGuard) return;
-      await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: activateGuard, hostUserId: widget.room.hostUserId);
+      // Public rooms are free to join; wallet charges must never block entry.
+      await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: false, hostUserId: widget.room.hostUserId);
       await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
       // The entry event is written by the join RPC before the room event stream
