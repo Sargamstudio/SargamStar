@@ -38,11 +38,7 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
 
   @override
   Future<void> init(AudioProcessorOptions options) async {
-    final context = options.audioContext;
-    if (context == null) {
-      throw StateError('Live voice effects are unavailable in this browser session.');
-    }
-    _context = context;
+    _context = web.AudioContext();
     final inputStream = web.MediaStream();
     inputStream.addTrack(options.track as dynamic);
     _source = _context.createMediaStreamSource(inputStream);
