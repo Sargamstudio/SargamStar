@@ -758,26 +758,25 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           final receiver = payload['receiver'] as String? ?? 'a room member';
           final giftName = payload['giftName'] as String? ?? payload['gift_code'] as String? ?? 'Gift';
           final giftIcon = payload['giftIcon'] as String? ?? '🎁';
+          final giftCode = payload['gift_code'] as String? ?? '';
+          const giftPrices = {'lollipop':10,'red_rose':20,'heart_beat':50,'starlight':100,'golden_mic':1,'love_letter':5,'perfume':19,'teddy_bear':50,'diamond_ring':99,'angel_wings':299,'sports_car':999,'royal_castle':2999,'private_jet':2999,'dragon_throne':4999,'galaxy_planet':7999,'sargam_universe':10000};
+          final giftPrice = giftPrices[giftCode] ?? 10;
           final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
           final message = '$sender sent $giftIcon ×$quantity to $receiver';
           setState(() {
             _floatingGiftBanner = message;
             _sideGiftData = {'message': message, 'combo': quantity};
-            if (payload['luxury_animation'] == true) {
-              _luxuryGiftData = {'sender': sender, 'receiver': receiver,
-                'giftName': giftName, 'giftIcon': giftIcon, 'quantity': quantity};
-            }
+            _luxuryGiftData = {'sender': sender, 'receiver': receiver,
+              'giftName': giftName, 'giftIcon': giftIcon, 'quantity': quantity, 'price': giftPrice};
           });
           _giftTimer?.cancel();
           _luxuryGiftTimer?.cancel();
           _giftTimer = Timer(const Duration(seconds: 4), () {
             if (mounted) setState(() { _floatingGiftBanner = null; _sideGiftData = null; });
           });
-          if (payload['luxury_animation'] == true) {
-            _luxuryGiftTimer = Timer(const Duration(seconds: 7), () {
-              if (mounted) setState(() => _luxuryGiftData = null);
-            });
-          }
+          _luxuryGiftTimer = Timer(Duration(milliseconds: giftPrice <= 50 ? 1600 : giftPrice <= 200 ? 2300 : giftPrice <= 500 ? 3100 : giftPrice <= 1000 ? 3900 : 5300), () {
+            if (mounted) setState(() => _luxuryGiftData = null);
+          });
           _refreshRoomGiftRanking();
         } else if (type == 'angel_wing_entry') {
           setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
@@ -2121,6 +2120,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           giftName: _luxuryGiftData!['giftName'] as String,
           giftIcon: _luxuryGiftData!['giftIcon'] as String,
           quantity: _luxuryGiftData!['quantity'] as int,
+          price: _luxuryGiftData!['price'] as int,
         ))),
 
       if (_sideGiftData != null)
