@@ -379,6 +379,7 @@ class LivePartyRoomScreen extends StatefulWidget {
 
 class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   late final List<_PartySeat?> _seats;
+  _PartySeat? _ownerSeat;
   final TextEditingController _chatController = TextEditingController();
   final PartyService _partyService = PartyService();
   final PartyVoiceService _voiceService = PartyVoiceService();
@@ -1092,24 +1093,68 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _applySeatRows(List<Map<String, dynamic>> rows) {
     final currentId = Supabase.instance.client.auth.currentUser?.id;
     final next = List<_PartySeat?>.filled(8, null);
+    _PartySeat? ownerSeat;
     var mySeat = -1;
     for (final row in rows) {
-      final number = (row['seat_number'] as num?)?.toInt() ?? 0;
-      if (number < 1 || number > 8) continue;
+      final number = (row['seat_number'] as num?)?.toInt() ?? -1;
       final id = row['user_id'] as String? ?? '';
       final isMe = id == currentId;
-      if (isMe) mySeat = number - 1;
-      next[number - 1] = _PartySeat(
+      final seat = _PartySeat(
         name: isMe ? 'You' : (row['display_name'] as String? ?? 'Singer'),
-        host: false,
+        host: number == 0 || id == widget.room.hostUserId,
         muted: row['muted'] as bool? ?? true,
         userId: id,
-        role: _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member'),
+        role: number == 0 ? 'Owner Seat' : (_memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member')),
       );
+      if (number == 0) {
+        ownerSeat = seat;
+        if (isMe) mySeat = -2;
+      } else if (number >= 1 && number <= 8) {
+        if (isMe) mySeat = number - 1;
+        next[number - 1] = seat;
+      }
     }
+    _ownerSeat = ownerSeat;
     _seats.setAll(0, next);
     _selectedSeat = mySeat;
     if (mySeat < 0) _micOn = false;
+  }
+
+  Future<void> _takeOwnerSeat() async {
+    final current = _ownerSeat;
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (current != null) {
+      if (current.userId == userId) {
+        try {
+          await _voiceService.setMicrophoneEnabled(false);
+          await _voiceService.disconnect();
+          await _partyService.leaveSeat(widget.room.dbId);
+          if (mounted) {
+            setState(() { _ownerSeat = null; _selectedSeat = -1; _micOn = false; });
+            _addSystemMessage('You left the Owner seat.');
+          }
+        } catch (e) { _info('Could not leave Owner seat: $e'); }
+      } else {
+        _info('${current.name} is using the Owner seat.');
+      }
+      return;
+    }
+    if (!_canManageRoles) {
+      _info('Only Owner, Co-owner or Admin can take the Owner seat.');
+      return;
+    }
+    try {
+      await _partyService.joinSeat(widget.room.dbId, 0);
+      if (!mounted) return;
+      setState(() { _selectedSeat = -2; _micOn = false; });
+      _addSystemMessage('You took the Owner seat.');
+    } catch (e) {
+      _info('Owner seat is no longer available: $e');
+      try {
+        final rows = await _partyService.loadSeats(widget.room.dbId);
+        if (mounted) setState(() => _applySeatRows(rows));
+      } catch (_) {}
+    }
   }
 
   void _seatOptions(int index) {
@@ -2008,22 +2053,36 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ]);
   }
 
-  Widget _buildHostSeat() => Column(mainAxisSize: MainAxisSize.min, children: [
-    Container(width: 56, height: 56,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12, border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
-      child: CircleAvatar(
-        backgroundColor: const Color(0xFF30223B),
-        backgroundImage: _hostAvatarUrl == null || _hostAvatarUrl!.isEmpty ? null : NetworkImage(_hostAvatarUrl!),
-        child: _hostAvatarUrl == null || _hostAvatarUrl!.isEmpty
-          ? Text(widget.room.host.isEmpty ? 'H' : widget.room.host[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
-          : null,
-      )),
-    const SizedBox(height: 3),
-    Text(widget.room.host.isEmpty ? 'Owner' : widget.room.host, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-    const SizedBox(height: 9),
-    const Text('No.0 · Owner', style: TextStyle(color: Colors.white60, fontSize: 10)),
-  ]);
+  Widget _buildHostSeat() {
+    final seat = _ownerSeat;
+    final occupied = seat != null;
+    final avatar = occupied ? _seatAvatarUrls[seat.userId] : null;
+    return InkWell(
+      onTap: _takeOwnerSeat,
+      borderRadius: BorderRadius.circular(18),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 56, height: 56,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
+            border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
+          child: CircleAvatar(
+            backgroundColor: const Color(0xFF30223B),
+            backgroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar),
+            child: !occupied
+              ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
+              : (avatar == null || avatar.isEmpty
+                  ? Text(seat.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
+                  : null),
+          )),
+        const SizedBox(height: 3),
+        Text(occupied ? seat.name : 'Owner Seat', maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 9),
+        Text(occupied ? 'No.0 · ${seat.role}' : 'No.0 · Available to Admin',
+          style: const TextStyle(color: Colors.white60, fontSize: 10)),
+      ]),
+    );
+  }
 
   Widget _buildSeatPair(int firstIndex, double seatSize) {
     final left = _seats[firstIndex], right = _seats[firstIndex + 1];
