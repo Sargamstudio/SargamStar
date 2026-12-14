@@ -843,54 +843,98 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   }
 
   Widget _effectsPanel() {
+    const tiles = <String, List<Color>>{
+      'None': [Color(0xFF3B414D), Color(0xFF171B25)],
+      'Custom': [Color(0xFFB84BCB), Color(0xFF42245F)],
+      'Studio': [Color(0xFF45B7C9), Color(0xFF1D3A62)],
+      'Karaoke': [Color(0xFFB64AE4), Color(0xFF38206C)],
+      'Superstar': [Color(0xFFFF925C), Color(0xFF682C45)],
+      'Gig': [Color(0xFFFFD27A), Color(0xFF5C3D2E)],
+      'Party': [Color(0xFF6E5CFF), Color(0xFF27236E)],
+      'Pop': [Color(0xFFFF6E9D), Color(0xFF612A63)],
+    };
     return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
+      padding: const EdgeInsets.fromLTRB(14, 15, 14, 14),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('VOICE EFFECTS', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const Text('VOICE EFFECTS', style: TextStyle(
+          color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900,
+          letterSpacing: 1,
+        )),
         const SizedBox(height: 5),
-        const Text('All voice effects are FREE. No Gold Coins or Silver Coins are charged.', style: TextStyle(color: Color(0xFF71D6A5), fontSize: 11, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(_effectsService.isSupported ? 'Choose a sound style, apply it, then preview your recording.' : 'Offline effects are supported in the Android app; web preview keeps the original audio.', style: const TextStyle(color: muted, fontSize: 10)),
-        const SizedBox(height: 13),
-        SizedBox(
-          height: 94,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: effects.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final name = effects[index];
-              final selected = _effect == name;
-              return InkWell(
-                onTap: _processing ? null : () => setState(() => _effect = name),
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  width: 62,
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: selected ? const Color(0xFFFF5C91).withValues(alpha: .22) : const Color(0xFF292938),
-                          border: Border.all(
-                            color: selected ? const Color(0xFFFF5C91) : Colors.white12,
-                            width: selected ? 2 : 1,
-                          ),
-                        ),
-                        child: Icon(_effectIcon(name), color: selected ? const Color(0xFFFF82B0) : Colors.white70, size: 23),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: selected ? Colors.white : muted, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
-                    ],
-                  ),
-                ),
-              );
-            },
+        const Text(
+          'All 8 voice effects are FREE — no Gold or Silver Coins.',
+          style: TextStyle(color: Color(0xFF71D6A5), fontSize: 10, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 14),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: effects.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 8,
+            childAspectRatio: .78,
           ),
+          itemBuilder: (context, index) {
+            final name = effects[index];
+            final selected = _effect == name;
+            final colors = tiles[name]!;
+            return InkWell(
+              onTap: _processing ? null : () => setState(() => _effect = name),
+              borderRadius: BorderRadius.circular(12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(11),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: colors,
+                    ),
+                    border: Border.all(
+                      color: selected ? const Color(0xFFFF5C91) : Colors.white12,
+                      width: selected ? 2.5 : 1,
+                    ),
+                    boxShadow: selected ? [
+                      BoxShadow(
+                        color: const Color(0xFFFF5C91).withValues(alpha: .25),
+                        blurRadius: 10,
+                      ),
+                    ] : null,
+                  ),
+                  child: Stack(children: [
+                    Positioned(
+                      right: -9, top: -12,
+                      child: Icon(_effectIcon(name), size: 58, color: Colors.white.withValues(alpha: .10)),
+                    ),
+                    Center(child: Icon(_effectIcon(name), color: Colors.white, size: 30)),
+                    if (selected)
+                      const Positioned(
+                        right: 3, top: 3,
+                        child: Icon(Icons.check_circle, color: Colors.white, size: 14),
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 6),
+                Text(name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: selected ? Colors.white : muted,
+                    fontSize: 8.5,
+                    letterSpacing: .35,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                  )),
+              ]),
+            );
+          },
         ),
       ]),
     );
@@ -898,12 +942,12 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
 
   IconData _effectIcon(String name) {
     switch (name) {
-      case 'None': return Icons.mic_none_rounded;
-      case 'Custom': return Icons.tune_rounded;
-      case 'Studio': return Icons.music_note_rounded;
-      case 'Karaoke': return Icons.graphic_eq_rounded;
-      case 'Superstar': return Icons.auto_awesome_rounded;
-      case 'Gig': return Icons.mic_external_on_rounded;
+      case 'None': return Icons.remove_rounded;
+      case 'Custom': return Icons.auto_awesome_rounded;
+      case 'Studio': return Icons.piano_rounded;
+      case 'Karaoke': return Icons.mic_external_on_rounded;
+      case 'Superstar': return Icons.star_rounded;
+      case 'Gig': return Icons.graphic_eq_rounded;
       case 'Party': return Icons.celebration_rounded;
       case 'Pop': return Icons.album_rounded;
       default: return Icons.graphic_eq_rounded;
