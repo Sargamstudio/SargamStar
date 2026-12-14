@@ -248,7 +248,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     if (!mounted) return;
     setState(() { _finished = true; _paused = true; _recording = false; _pitchAnalyzed = pitchScore != null; _score = pitchScore ?? 0; });
     if (!mounted) return;
-    var finalPath = path!;
+    var finalPath = path;
     final effectsService = AudioEffectsService();
     if (effectsService.isSupported) {
       try {
@@ -545,41 +545,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         ),
       ]),
     );
-  }
-
-  Widget _volumePanel() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15)),
-      child: Column(children: [
-        Row(children: [
-          const Icon(Icons.mic_rounded, color: muted, size: 17),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Microphone input is recorded at device level', style: TextStyle(color: muted, fontSize: 10))),
-        ]),
-        _volumeSlider(Icons.music_note_rounded, 'Music volume', _music, (v) {
-          setState(() => _music = v);
-          _musicPlayer.setVolume(v);
-        }),
-      ]),
-    );
-  }
-
-  Widget _volumeSlider(IconData icon, String label, double value, ValueChanged<double> changed) {
-    return Row(children: [
-      Icon(icon, color: muted, size: 17),
-      const SizedBox(width: 8),
-      SizedBox(width: 76, child: Text(label, style: const TextStyle(color: muted, fontSize: 10))),
-      Expanded(child: SliderTheme(
-        data: SliderTheme.of(context).copyWith(activeTrackColor: const Color(0xFFFF6C9D),
-            inactiveTrackColor: Colors.white12, thumbColor: Colors.white, trackHeight: 3,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6)),
-        child: Slider(value: value, onChanged: changed),
-      )),
-      SizedBox(width: 30, child: Text('${(value * 100).round()}%', textAlign: TextAlign.end,
-          style: const TextStyle(color: Colors.white, fontSize: 9))),
-    ]);
   }
 
   Widget _controls() {
