@@ -2563,9 +2563,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       color: const Color(0xFF20202D),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: _micBusy ? null : _toggleSoloMic,
+      // Handle the physical pointer directly instead of relying on the
+      // InkWell gesture arena. This is a small, isolated Solo-only control.
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerUp: (_) {
+          if (!_micBusy) _toggleSoloMic();
+        },
         child: Center(
           child: _micBusy
               ? const SizedBox(
