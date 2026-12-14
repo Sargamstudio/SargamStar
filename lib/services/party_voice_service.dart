@@ -12,6 +12,8 @@ class PartyVoiceService {
 
   void setVoiceEffect(String effect) => _voiceEffects.setEffect(effect);
 
+  void setVoiceVolume(double volume) => _voiceEffects.setVoiceVolume(volume);
+
   static Future<void>? _liveKitInitialization;
 
   Future<void> _ensureLiveKitInitialized() {
