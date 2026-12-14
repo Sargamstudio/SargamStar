@@ -1096,8 +1096,18 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         ),
         if (hasTrack) ...[
           const SizedBox(height: 8),
-          _volumeSlider(Icons.music_note_rounded, 'Music volume', _musicVolume,
-              (value) => setState(() => _musicVolume = value)),
+          Row(children: [
+            const Icon(Icons.music_note_rounded, color: muted, size: 17),
+            const SizedBox(width: 8),
+            const SizedBox(width: 76, child: Text('Music volume', style: TextStyle(color: muted, fontSize: 10))),
+            Expanded(child: Slider(
+              value: _musicVolume,
+              onChanged: (value) => setState(() => _musicVolume = value),
+              activeColor: const Color(0xFFFF6C9D),
+            )),
+            SizedBox(width: 30, child: Text('${(_musicVolume * 100).round()}%',
+              textAlign: TextAlign.end, style: const TextStyle(color: Colors.white, fontSize: 9))),
+          ]),
           const SizedBox(height: 4),
           SizedBox(
             width: double.infinity,
