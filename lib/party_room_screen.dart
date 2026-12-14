@@ -2521,7 +2521,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       if (enable) {
         await _voiceService.connect(widget.room.dbId);
-        await _voiceService.setMicrophoneEnabled(true);
+        await _voiceService.setSoloMicrophoneEnabled(true);
       } else {
         await _voiceService.setMicrophoneEnabled(false);
       }
