@@ -55,6 +55,11 @@ class LocalRecordingDrafts {
     required String artistName,
     required String duration,
   }) async {
+    if (path.startsWith('blob:')) {
+      throw const AudioRecordingException(
+        'Browser recordings cannot be saved as device-local drafts. Use Save private cloud draft instead.',
+      );
+    }
     if (!await recordingExists(path)) {
       throw const AudioRecordingException('Recording file was not found.');
     }
