@@ -57,6 +57,12 @@ class PartyVoiceService {
     }
   }
 
+  // Request browser microphone access from the user's tap before the
+  // asynchronous LiveKit token and room connection begins.
+  Future<void> prepareSoloMicrophone() async {
+    if (kIsWeb) await requestBrowserMicrophonePermission();
+  }
+
   // Solo Mode uses the browser's native microphone permission prompt on Web.
   // Keep the existing Multi Mode permission path unchanged.
   Future<void> setSoloMicrophoneEnabled(bool enabled) async {
