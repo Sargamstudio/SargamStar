@@ -878,7 +878,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         ]),
         _editorSlider(Icons.mic, 'Voice volume', _voiceVolume, (v) => setState(() => _voiceVolume = v)),
         _editorSlider(Icons.graphic_eq_rounded, 'Denoise', _denoise, (v) => setState(() => _denoise = v)),
-        _editorSlider(Icons.equalizer_rounded, 'EQ tone', _eqTone, (v) => setState(() => _eqTone = v)),
+        _eqToneSlider(),
         const Padding(padding: EdgeInsets.only(top: 4), child: Text('Music mix becomes available when a licensed backing track is loaded for this song.', style: TextStyle(color: muted, fontSize: 10))),
         const SizedBox(height: 12),
         SizedBox(width: double.infinity, child: ElevatedButton.icon(
@@ -897,6 +897,23 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       SizedBox(width: 104, child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11))),
       Expanded(child: Slider(value: value, onChanged: onChanged, activeColor: const Color(0xFFFF6C9D), inactiveColor: Colors.white12)),
       SizedBox(width: 34, child: Text('${(value * 100).round()}%', textAlign: TextAlign.end, style: const TextStyle(color: muted, fontSize: 10))),
+    ]);
+  }
+
+  Widget _eqToneSlider() {
+    final gain = (_eqTone - 0.5) * 12;
+    final label = gain > 0.05 ? '+${gain.toStringAsFixed(1)} dB' : gain < -0.05 ? '${gain.toStringAsFixed(1)} dB' : '0 dB';
+    return Row(children: [
+      const Icon(Icons.equalizer_rounded, color: muted, size: 17),
+      const SizedBox(width: 8),
+      const SizedBox(width: 104, child: Text('EQ tone', style: TextStyle(color: Colors.white, fontSize: 11))),
+      Expanded(child: Slider(
+        value: _eqTone,
+        onChanged: _processing ? null : (value) => setState(() => _eqTone = value),
+        activeColor: const Color(0xFFFF6C9D),
+        inactiveColor: Colors.white12,
+      )),
+      SizedBox(width: 44, child: Text(label, textAlign: TextAlign.end, style: const TextStyle(color: muted, fontSize: 9))),
     ]);
   }
 
