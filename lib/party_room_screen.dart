@@ -1995,99 +1995,33 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _showGifts({String? recipientUserId}) async {
     final ownerId = widget.room.hostUserId;
     if (ownerId.isEmpty) { _info('Room owner could not be identified.'); return; }
-
-    // Solo mode always sends directly to the room owner; it never exposes recipients.
     if (!_isMultiMode) {
-      await showStarMakerGiftBox(context, recipientId: ownerId,
-        recipientName: widget.room.host, recipientIds: [ownerId],
-        roomId: widget.room.dbId, roomMode: 'solo');
+      await showStarMakerGiftBox(context, recipientId: ownerId, recipientName: widget.room.host,
+        recipientIds: [ownerId], roomId: widget.room.dbId, roomMode: 'solo');
       return;
     }
-
-    // Multi mode exposes only currently occupied mic seats (1–8).
-    final seated = <Map<String, dynamic>>[];
-    for (var i = 0; i < _seats.length && i < 8; i++) {
-      final seat = _seats[i];
-      if (seat == null || seat.userId.isEmpty) continue;
-      final profile = await _partyService.loadPublicProfile(seat.userId);
-      seated.add({
-        'user_id': seat.userId,
-        'display_name': (profile['display_name'] as String?)?.trim().isNotEmpty == true
-            ? profile['display_name'] : seat.name,
-        'avatar_url': profile['avatar_url'] ?? _seatAvatarUrls[seat.userId],
-        'seat_number': i + 1,
-      });
+    final seated = <Map<String,dynamic>>[];
+    if (_ownerSeat != null && _ownerSeat!.userId.isNotEmpty) {
+      final id = _ownerSeat!.userId;
+      final profile = await _partyService.loadPublicProfile(id);
+      seated.add({'user_id':id,'display_name':(profile['display_name'] as String?)?.trim().isNotEmpty==true?profile['display_name']:_ownerSeat!.name,
+        'avatar_url':profile['avatar_url'] ?? _seatAvatarUrls[id], 'seat_number':0});
     }
-    if (!mounted) return;
-    if (seated.isEmpty) { _info('No users are seated on the mic.'); return; }
-    final selected = <String>{};
-    if (recipientUserId != null && !seated.any((r) => r['user_id'] == recipientUserId)) {
-      final profile = await _partyService.loadPublicProfile(recipientUserId);
-      seated.add({
-        'user_id': recipientUserId,
-        'display_name': (profile['display_name'] as String?)?.trim().isNotEmpty == true
-            ? profile['display_name'] : (profile['username'] ?? 'Singer'),
-        'avatar_url': profile['avatar_url'] ?? '',
-        'seat_number': null,
-      });
+    for (var i=0;i<_seats.length && i<8;i++) {
+      final seat=_seats[i];
+      if(seat==null || seat.userId.isEmpty) continue;
+      final profile=await _partyService.loadPublicProfile(seat.userId);
+      seated.add({'user_id':seat.userId,'display_name':(profile['display_name'] as String?)?.trim().isNotEmpty==true?profile['display_name']:seat.name,
+        'avatar_url':profile['avatar_url'] ?? _seatAvatarUrls[seat.userId], 'seat_number':i+1});
     }
-    if (recipientUserId != null && seated.any((r) => r['user_id'] == recipientUserId)) {
-      selected.add(recipientUserId);
-    }
-    final chosen = await showModalBottomSheet<List<Map<String, dynamic>>>(
-      context: context, isScrollControlled: true, backgroundColor: _partyPanel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheet) => StatefulBuilder(builder: (sheet, refresh) => SafeArea(
-        child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 22),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Choose Gift Recipients', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            Row(children: [
-              FilterChip(label: const Text('All'), selected: selected.length == seated.length,
-                onSelected: (v) => refresh(() { selected.clear(); if (v) selected.addAll(seated.map((r) => r['user_id'] as String)); }),
-                selectedColor: const Color(0xFF8B3D91), labelStyle: const TextStyle(color: Colors.white)),
-              const SizedBox(width: 8),
-              Text('${selected.length} selected', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            ]),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: seated.map((r) {
-              final id = r['user_id'] as String;
-              final active = selected.contains(id);
-              final avatar = r['avatar_url'] as String?;
-              return InkWell(onTap: () => refresh(() { active ? selected.remove(id) : selected.add(id); }),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(width: 92, padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: const Color(0xFF252238), borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: active ? const Color(0xFFFF70B7) : Colors.white12, width: active ? 2 : 1)),
-                  child: Column(children: [
-                    CircleAvatar(radius: 24, backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                      child: avatar == null || avatar.isEmpty ? const Icon(Icons.person) : null),
-                    const SizedBox(height: 5),
-                    Text('Seat ${r['seat_number']}', style: const TextStyle(color: Colors.white54, fontSize: 9)),
-                    Text(r['display_name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                    if (active) const Icon(Icons.check_circle, color: Color(0xFFFF70B7), size: 15),
-                  ]),
-                ),
-              );
-            }).toList()),
-            const SizedBox(height: 14),
-            SizedBox(width: double.infinity, child: FilledButton(
-              onPressed: selected.isEmpty ? null : () => Navigator.pop(sheet, seated.where((r) => selected.contains(r['user_id'])).toList()),
-              child: Text('Open Gift Box · ${selected.length} recipient(s)'),
-            )),
-          ]),
-        ),
-      )),
-    );
-    if (chosen == null || !mounted || chosen.isEmpty) return;
-    final ids = chosen.map((r) => r['user_id'] as String).toList();
-    final names = chosen.map((r) => r['display_name'].toString()).toList();
-    await showStarMakerGiftBox(context, recipientId: ids.first,
-      recipientName: names.length == 1 ? names.first : '${names.length} selected users',
-      recipientIds: ids, recipientNames: names, roomId: widget.room.dbId, roomMode: 'multi');
+    if(!mounted) return;
+    if(seated.isEmpty){_info('No users are seated on the mic.');return;}
+    final ids=recipientUserId!=null && seated.any((r)=>r['user_id']==recipientUserId)
+      ? <String>[recipientUserId] : seated.map((r)=>r['user_id'] as String).toList();
+    final names=seated.where((r)=>ids.contains(r['user_id'])).map((r)=>r['display_name'].toString()).toList();
+    await showStarMakerGiftBox(context,recipientId:ids.first,recipientName:names.length==1?names.first:'${names.length} selected users',
+      recipientIds:ids,recipientNames:names,roomId:widget.room.dbId,roomMode:'multi',availableRecipients:seated);
   }
-
   void _showGiftSheet() => _showGifts();
 
   @override
