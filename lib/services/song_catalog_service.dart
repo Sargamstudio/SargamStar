@@ -44,19 +44,39 @@ class SongCatalogItem {
 class SongCatalogService {
   final SupabaseClient _client = Supabase.instance.client;
 
+  // Hindi is the primary catalog. Other requested languages follow it.
+  static const List<String> preferredLanguageOrder = [
+    'hindi',
+    'bhojpuri',
+    'english',
+    'tamil',
+    'marathi',
+    'bengali',
+  ];
+
+  static int languagePriority(String language) {
+    final index = preferredLanguageOrder.indexOf(language.trim().toLowerCase());
+    return index < 0 ? preferredLanguageOrder.length : index;
+  }
+
   /// Loads only active tracks whose license metadata has been approved.
-  /// Search is performed over the fetched catalog so titles and singers are
-  /// matched consistently on Android and Web.
+  /// Hindi appears first, followed by the requested regional languages.
   Future<List<SongCatalogItem>> loadSongs({String query = ''}) async {
     final rows = await _client
         .from('song_catalog')
         .select()
         .eq('is_active', true)
-        .order('title')
         .limit(500);
     final songs = rows
         .map((row) => SongCatalogItem.fromJson(Map<String, dynamic>.from(row)))
-        .toList(growable: false);
+        .toList(growable: true);
+    songs.sort((a, b) {
+      final languageOrder = languagePriority(a.language)
+          .compareTo(languagePriority(b.language));
+      if (languageOrder != 0) return languageOrder;
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+
     final normalized = query.trim().toLowerCase();
     if (normalized.isEmpty) return songs;
     return songs.where((song) =>
