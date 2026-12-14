@@ -1275,7 +1275,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _startSoloSong(SongCatalogItem song) async {
-    if (_selectedSeat < 0) {
+    // Solo rooms have no mic seats; only Multi Room singers must claim one.
+    if (_isMultiMode && _selectedSeat < 0) {
       _info('Song selected. Take an available mic seat to start singing.');
       return;
     }
