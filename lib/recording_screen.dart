@@ -709,7 +709,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     try {
       await _previewPlayer.stop();
       final mixed = await mixer.mix(
-        vocalPath: widget.recordingPath,
+        vocalPath: _activeRecordingPath,
         instrumentalUrl: url,
         voiceVolume: _voiceVolume,
         musicVolume: _musicVolume,
