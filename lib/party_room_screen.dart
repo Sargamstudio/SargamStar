@@ -1280,9 +1280,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-      await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
       await _voiceService.connect(widget.room.dbId);
       await _voiceService.setMicrophoneEnabled(true);
+      await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
       if (!mounted) return;
       setState(() {
         _activeSongTitle = song.title;
@@ -1292,6 +1292,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _songFinishTimer = Timer(const Duration(minutes: 3), _finishCurrentSong);
       _info('Live microphone connected. Karaoke track and lyrics are now attached to the room queue.');
     } catch (e) {
+      try { await _voiceService.setMicrophoneEnabled(false); } catch (_) {}
       if (mounted) _info('Could not start singing: ${e.toString()}');
     }
   }
