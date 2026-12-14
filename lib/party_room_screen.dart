@@ -1360,7 +1360,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ]),
   );
 
-  Widget _buildRoomIdentityBanner(Map<String, dynamic> profile, String role) {
+  Widget _buildRoomIdentityBanner(Map<String, dynamic> profile, String role, {required bool isOwner}) {
     final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
         ? (profile['display_name'] as String).trim()
         : (profile['username'] as String? ?? 'Singer');
@@ -1373,13 +1373,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final received = (profile['user_stars'] as num?)?.toInt() ?? 0;
     final sid = profile['sid']?.toString() ?? '';
     final roles = <Widget>[];
-    if (role == 'Owner' || role == 'Co-owner') {
+    // Owner is derived only from the room host ID, never from a member-assigned role.
+    if (isOwner) {
       roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8)));
-    }
-    if (role == 'Admin' || role == 'Co-owner') {
+    } else if (role == 'Admin') {
       roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E)));
-    }
-    if (role == 'Lead Singer') {
+    } else if (role == 'Lead Singer') {
       roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7)));
     }
     return Container(
@@ -1495,7 +1494,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 ),
               ]),
               const SizedBox(height: 2),
-              _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? (userId == widget.room.hostUserId ? 'Owner' : 'Member')),
+              _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? 'Member', isOwner: userId == widget.room.hostUserId),
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: Text(
                 'UID: ${profile['sid'] ?? userId.substring(0, 8)}',
@@ -1786,7 +1785,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    child: _buildRoomIdentityBanner(profile, role),
+                    child: _buildRoomIdentityBanner(profile, role, isOwner: id == widget.room.hostUserId),
                   ),
                 );
               },
