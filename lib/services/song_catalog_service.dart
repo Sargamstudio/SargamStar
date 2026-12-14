@@ -62,14 +62,24 @@ class SongCatalogService {
   /// Loads only active tracks whose license metadata has been approved.
   /// Hindi appears first, followed by the requested regional languages.
   Future<List<SongCatalogItem>> loadSongs({String query = ''}) async {
-    final rows = await _client
-        .from('song_catalog')
-        .select()
-        .eq('is_active', true)
-        .limit(500);
-    final songs = rows
-        .map((row) => SongCatalogItem.fromJson(Map<String, dynamic>.from(row)))
-        .toList(growable: true);
+    // Fetch in pages instead of applying a hard 500-row ceiling. This keeps
+    // the catalog ready for the 500+ Hindi-track target as more licensed
+    // backing tracks are added to Supabase.
+    const pageSize = 500;
+    final songs = <SongCatalogItem>[];
+    var offset = 0;
+    while (true) {
+      final rows = await _client
+          .from('song_catalog')
+          .select()
+          .eq('is_active', true)
+          .order('title')
+          .range(offset, offset + pageSize - 1);
+      songs.addAll(rows.map((row) =>
+          SongCatalogItem.fromJson(Map<String, dynamic>.from(row))));
+      if (rows.length < pageSize) break;
+      offset += pageSize;
+    }
     songs.sort((a, b) {
       final languageOrder = languagePriority(a.language)
           .compareTo(languagePriority(b.language));
