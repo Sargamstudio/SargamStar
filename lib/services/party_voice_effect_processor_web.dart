@@ -72,7 +72,7 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
     _modulator.connect(_dry.gain);
     _oscillator.start();
 
-    _processedTrack = _destination.stream.getAudioTracks().first;
+    _processedTrack = _destination.stream.getAudioTracks()[0];
     await _context.resume();
     _applyEffect();
   }
