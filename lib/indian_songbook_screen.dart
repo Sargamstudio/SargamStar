@@ -44,6 +44,24 @@ class _IndianSongbookScreenState extends State<IndianSongbookScreen> {
     return songs;
   }
 
+  Future<void> _startFreeStyle() async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const KaraokeRecordingScreen(
+          songTitle: 'Free Style',
+          artistName: 'SARGAM STAR',
+          mode: 'Free Style',
+          lyricsLrc: '[00:00.00]SARGAM STAR',
+          freeStyle: true,
+        ),
+      ));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
   Future<void> _sing(SongCatalogItem song) async {
     if (_opening) return;
     setState(() => _opening = true);
@@ -112,6 +130,26 @@ class _IndianSongbookScreenState extends State<IndianSongbookScreen> {
               ..._alphabet.split('').map((letter) => _letterChip(letter, letter)),
             ],
           )),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+            child: Material(
+              color: const Color(0xFF241D32),
+              borderRadius: BorderRadius.circular(15),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFFFE0EA),
+                  child: Icon(Icons.mic_rounded, color: Color(0xFFFF557F)),
+                ),
+                title: const Text('Free Style', style: TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                subtitle: const Text('09:00 • No music • Sing or play your own instrument',
+                  style: TextStyle(color: Color(0xFFC8B9D3), fontSize: 10)),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                  color: Color(0xFFFF82B0), size: 17),
+                onTap: _opening ? null : _startFreeStyle,
+              ),
+            ),
+          ),
           Expanded(child: StreamBuilder<List<SongCatalogItem>>(
             stream: SongCatalogService().watchSongs(),
             builder: (context, snapshot) {
