@@ -2408,7 +2408,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               child: Icon(Icons.send, color: Colors.white70, size: 15)))),
         ]))),
       const SizedBox(width: 7),
-      _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
+      _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _activeSongTitle == null ? _showSongSelectionSheet : _togglePartyMic),
       if (_activeSongTitle != null) const SizedBox(width: 5),
       if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
