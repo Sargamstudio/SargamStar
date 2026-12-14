@@ -707,6 +707,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: false, hostUserId: widget.room.hostUserId);
       await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
+      // Take a server-backed event-ID baseline after joining. Comparing event
+      // timestamps to the phone clock can silently discard real gifts when
+      // the device clock differs from the database clock.
+      final seenRoomEventIds = await _partyService.loadRoomEventIds(widget.room.dbId);
+      if (!mounted) return;
       // Gift totals are secondary UI; load them in the background.
       _refreshRoomGiftRanking().catchError((_) => <Map<String, dynamic>>[]);
       _presenceTimer?.cancel();
@@ -725,14 +730,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       _roomEventsSubscription = _partyService.watchRoomEvents(widget.room.dbId).listen((rows) {
         if (!mounted || rows.isEmpty) return;
-        // Ignore the existing event history on the stream's first snapshot;
-        // only show entry/activity events created after this user joined.
-        final joinedAt = _roomJoinedAt;
-        final newEvents = joinedAt == null ? <Map<String, dynamic>>[] : rows.where((row) {
-          final createdAt = DateTime.tryParse(row['created_at'] as String? ?? '');
-          return createdAt != null && !createdAt.isBefore(joinedAt);
+        // Only process event IDs that were not present when this user joined.
+        // This is independent of client/server clock skew.
+        final newEvents = rows.where((row) {
+          final id = row['id']?.toString() ?? '';
+          return id.isNotEmpty && !seenRoomEventIds.contains(id);
         }).toList();
         if (newEvents.isEmpty) return;
+        for (final row in newEvents) {
+          final id = row['id']?.toString() ?? '';
+          if (id.isNotEmpty) seenRoomEventIds.add(id);
+        }
         final event = newEvents.last;
         final payload = Map<String, dynamic>.from(event['payload'] as Map? ?? {});
         final type = event['event_type'] as String? ?? '';
@@ -759,15 +767,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           final giftName = payload['giftName'] as String? ?? payload['gift_code'] as String? ?? 'Gift';
           final giftIcon = payload['giftIcon'] as String? ?? '🎁';
           final giftCode = payload['gift_code'] as String? ?? '';
-          const giftPrices = {'lollipop':10,'red_rose':20,'heart_beat':50,'starlight':100,'golden_mic':1,'love_letter':5,'perfume':19,'teddy_bear':50,'diamond_ring':99,'angel_wings':299,'sports_car':999,'royal_castle':2999,'private_jet':2999,'dragon_throne':4999,'galaxy_planet':7999,'sargam_universe':10000};
-          final giftPrice = giftPrices[giftCode] ?? 10;
+          const giftPrices = {'lollipop':10,'red_rose':20,'heart_beat':50,'starlight':100,'golden_mic':1,'love_letter':5,'perfume':19,'teddy_bear':50,'diamond_ring':99,'royal_crown':999,'love_yacht':999,'sports_car':999,'private_jet':2999,'angel_wings':299,'royal_castle':2999,'dragon_throne':4999,'galaxy_planet':7999,'sargam_universe':10000};
           final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
+          final giftPrice = (payload['gift_star_value'] as num?)?.toInt() ?? (giftPrices[giftCode] ?? 10) * quantity;
           final message = '$sender sent $giftIcon ×$quantity to $receiver';
           setState(() {
             _floatingGiftBanner = message;
             _sideGiftData = {'message': message, 'combo': quantity};
             _luxuryGiftData = {'sender': sender, 'receiver': receiver,
-              'giftName': giftName, 'giftIcon': giftIcon, 'quantity': quantity, 'price': giftPrice};
+              'giftName': giftName, 'giftIcon': giftIcon, 'giftCode': giftCode,
+              'quantity': quantity, 'price': giftPrice};
           });
           _giftTimer?.cancel();
           _luxuryGiftTimer?.cancel();
@@ -2119,6 +2128,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           receiver: _luxuryGiftData!['receiver'] as String,
           giftName: _luxuryGiftData!['giftName'] as String,
           giftIcon: _luxuryGiftData!['giftIcon'] as String,
+          giftCode: _luxuryGiftData!['giftCode'] as String,
           quantity: _luxuryGiftData!['quantity'] as int,
           price: _luxuryGiftData!['price'] as int,
         ))),
