@@ -1452,9 +1452,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (!mounted) return;
       final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
           ? profile['display_name'] as String : (fallbackName ?? 'Singer');
-      final avatar = profile['avatar_url'] as String? ?? '';
-      final frame = profile['room_frame_url'] as String? ?? '';
-      final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
       final family = profile['family'] as Map<String, dynamic>?;
       final level = (profile['account_level'] as num?)?.toInt() ?? 1;
       final stars = (profile['user_stars'] as num?)?.toInt() ?? 0;
@@ -1785,11 +1782,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 final profile = snap.data ?? <String, dynamic>{};
                 final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
                     ? profile['display_name'] as String : (profile['username'] as String? ?? 'Singer');
-                final avatar = profile['avatar_url'] as String? ?? '';
-                final frame = profile['room_frame_url'] as String? ?? '';
-                final family = profile['family'] as Map<String, dynamic>?;
-                final level = (profile['account_level'] as num?)?.toInt() ?? 1;
-                final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
                 return InkWell(
                   onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
                   child: Padding(
