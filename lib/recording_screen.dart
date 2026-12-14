@@ -360,6 +360,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           children: [
             if (_recordingError != null)
               Padding(padding: const EdgeInsets.all(12), child: Text(_recordingError!, style: const TextStyle(color: Colors.redAccent))),
+            _pitchBar(),
             _recordingHeader(),
             Expanded(child: _lyricsPanel()),
             _effectBar(),
@@ -367,6 +368,38 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _pitchBar() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF201C2C),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Row(children: [
+        const Icon(Icons.music_note_rounded, color: Color(0xFFFF82B0), size: 16),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('KEY', style: TextStyle(
+          color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: _pitchShift <= -4 ? null : () => setState(() => _pitchShift--),
+          icon: const Icon(Icons.remove_circle_outline_rounded, size: 18),
+          color: Colors.white70,
+        ),
+        Text(_pitchShift > 0 ? '+$_pitchShift' : '$_pitchShift',
+          style: const TextStyle(color: Color(0xFFFFD45C), fontSize: 12, fontWeight: FontWeight.w900)),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: _pitchShift >= 4 ? null : () => setState(() => _pitchShift++),
+          icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+          color: Colors.white70,
+        ),
+      ]),
     );
   }
 
