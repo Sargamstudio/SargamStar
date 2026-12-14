@@ -1,0 +1,70 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const uuid = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+const codes = ["lollipop","red_rose","starlight","heart_beat","love_letter","perfume","teddy_bear","golden_mic","diamond_ring","fireworks","royal_crown","love_yacht","sports_car","private_jet","angel_wings","royal_castle","dragon_throne","galaxy_planet","sargam_universe"];
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const headers = { ...cors, "Content-Type": "application/json" };
+  if (req.method !== "POST") return new Response(JSON.stringify({error:"Method not allowed"}), {status:405,headers});
+  try {
+    const authorization = req.headers.get("Authorization");
+    if (!authorization) throw new Error("Sign in is required.");
+    const url = Deno.env.get("SUPABASE_URL") ?? "";
+    const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!url || !anon || !serviceKey) throw new Error("Server configuration is incomplete.");
+    const userClient = createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
+    const {data:auth,error:authError}=await userClient.auth.getUser();
+    if(authError || !auth.user) throw new Error("Please sign in again.");
+    const body=await req.json();
+    const roomId=typeof body.room_id==="string" && body.room_id ? body.room_id : null;
+    const requestedRecipientId=typeof body.recipient_id==="string" ? body.recipient_id : "";
+    const requestedRecipientIds=Array.isArray(body.recipient_ids) ? body.recipient_ids : (requestedRecipientId ? [requestedRecipientId] : []);
+    const giftCode=typeof body.gift_code==="string" ? body.gift_code : "";
+    const quantity=Number(body.quantity ?? 1);
+    const contextType=typeof body.context_type==="string" ? body.context_type : null;
+    const contextId=typeof body.context_id==="string" ? body.context_id : null;
+    const source=body.source==="baggage" ? "baggage" : "wallet";
+    if(roomId && !uuid(roomId)) throw new Error("Invalid room.");
+    if(requestedRecipientIds.some((id: unknown)=>!uuid(id))) throw new Error("Invalid recipient.");
+    if(roomId && (requestedRecipientIds.length<1 || requestedRecipientIds.length>9)) throw new Error("Choose between 1 and 9 seated recipients.");
+    if(!codes.includes(giftCode)) throw new Error("Invalid gift.");
+    if(![1,10,66,99,520].includes(quantity)) throw new Error("Invalid gift quantity.");
+    if(!roomId && (!contextType || !uuid(contextId))) throw new Error("Song or cover context is required.");
+    const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+    const senderId=auth.user.id;
+    let recipientId=requestedRecipientId;
+    if(roomId){
+      const {data:room,error}=await admin.from("party_rooms").select("id,status,host_id").eq("id",roomId).maybeSingle();
+      if(error || !room || room.status!=="open") throw new Error("Party room is not available.");
+      const {data:members,error:memberError}=await admin.from("party_room_members").select("user_id").eq("room_id",roomId).eq("user_id",senderId);
+      const senderIsHost=room.host_id===senderId;
+      if(memberError || (!senderIsHost && !members?.length)) throw new Error("You must be in this party room to send a gift.");
+      recipientId=requestedRecipientIds[0] ?? room.host_id;
+    } else {
+      if(!recipientId) throw new Error("Song singer is missing.");
+      if(contextType==="moment_post"){
+        const {data:post,error}=await admin.from("moment_posts").select("user_id").eq("id",contextId).maybeSingle();
+        if(error || !post || post.user_id!==recipientId) throw new Error("This Moment does not belong to the selected singer.");
+      } else if(contextType==="recording"){
+        const {data:recording,error}=await admin.from("recordings").select("user_id").eq("id",contextId).maybeSingle();
+        if(error || !recording || recording.user_id!==recipientId) throw new Error("This cover does not belong to the selected singer.");
+      } else throw new Error("Unsupported gift destination.");
+    }
+    const {data,error}=roomId
+      ? await admin.rpc(source==="baggage" ? "process_baggage_gift_batch" : "process_virtual_gift_batch",{p_sender:senderId,p_room:roomId,p_gift_code:giftCode,p_quantity:quantity,p_recipients:requestedRecipientIds})
+      : await admin.rpc("process_virtual_gift",{
+          p_sender:senderId,p_recipient:recipientId,p_room:roomId,p_gift_code:giftCode,
+          p_quantity:quantity,p_context_type:contextType,p_context_id:contextId,
+        });
+    if(error) throw error;
+    return new Response(JSON.stringify(data),{status:200,headers});
+  }catch(error){
+    return new Response(JSON.stringify({error:error instanceof Error?error.message:"Gift could not be sent."}),{status:400,headers});
+  }
+});
