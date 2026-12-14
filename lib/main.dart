@@ -305,6 +305,7 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
   int _selectedCategory = 0;
 
   List<_Song> _songs = [];
+  StreamSubscription<List<SongCatalogItem>>? _catalogSubscription;
   bool _songsLoading = true;
   String? _songsError;
 
@@ -323,20 +324,16 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
   }
 
   Future<void> _loadSongs() async {
-    try {
-      final items = await SongCatalogService().loadSongs();
+    await _catalogSubscription?.cancel();
+    setState(() { _songsLoading = true; _songsError = null; });
+    _catalogSubscription = SongCatalogService().watchSongs().listen((items) {
       const colors = [
-        Color(0xFFFFB36B),
-        Color(0xFFB7A2F7),
-        Color(0xFF79C9C1),
-        Color(0xFFF28D9D),
-        Color(0xFF79A9E8),
+        Color(0xFFFFB36B), Color(0xFFB7A2F7), Color(0xFF79C9C1),
+        Color(0xFFF28D9D), Color(0xFF79A9E8),
       ];
       const icons = [
-        Icons.favorite_rounded,
-        Icons.music_note_rounded,
-        Icons.headphones_rounded,
-        Icons.star_rounded,
+        Icons.favorite_rounded, Icons.music_note_rounded,
+        Icons.headphones_rounded, Icons.star_rounded,
         Icons.favorite_border_rounded,
       ];
       final songs = items.asMap().entries.map((entry) {
@@ -344,32 +341,26 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
         final minutes = (item.durationSeconds ~/ 60).toString();
         final seconds = (item.durationSeconds % 60).toString().padLeft(2, '0');
         return _Song(
-          title: item.title,
-          artist: item.artistName,
+          title: item.title, artist: item.artistName,
           duration: '$minutes:$seconds',
           tags: '${item.language} • Licensed',
           color: colors[entry.key % colors.length],
           icon: icons[entry.key % icons.length],
-          audioPath: item.audioPath,
-          lyricsLrc: item.lyricsLrc,
+          audioPath: item.audioPath, lyricsLrc: item.lyricsLrc,
           licenseName: item.licenseName,
         );
       }).toList(growable: false);
       if (mounted) setState(() {
-        _songs = songs;
-        _songsLoading = false;
-        _songsError = null;
+        _songs = songs; _songsLoading = false; _songsError = null;
       });
-    } catch (error) {
-      if (mounted) setState(() {
-        _songsLoading = false;
-        _songsError = error.toString();
-      });
-    }
+    }, onError: (Object error) {
+      if (mounted) setState(() { _songsLoading = false; _songsError = error.toString(); });
+    });
   }
 
   @override
   void dispose() {
+    _catalogSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
