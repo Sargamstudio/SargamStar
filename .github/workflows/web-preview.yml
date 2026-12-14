@@ -44,6 +44,11 @@ jobs:
       - name: Build Flutter web app
         run: flutter build web --release --base-href "/SargamStar/"
 
+      - name: Include Supabase karaoke upload portal
+        run: |
+          mkdir -p build/web/upload
+          cp -R docs/upload/. build/web/upload/
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
