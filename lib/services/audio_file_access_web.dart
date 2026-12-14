@@ -5,10 +5,10 @@ import 'package:just_audio/just_audio.dart';
 final Set<String> _activeRecordingUrls = <String>{};
 
 Future<bool> recordingExists(String path) async =>
-    _activeRecordingUrls.contains(path);
+    path.startsWith('blob:') || _activeRecordingUrls.contains(path);
 
 Future<Uint8List> readRecordingBytes(String path) async {
-  if (!_activeRecordingUrls.contains(path)) {
+  if (!path.startsWith('blob:') && !_activeRecordingUrls.contains(path)) {
     throw StateError('This browser recording is no longer available. Save it to your cloud account before closing this tab.');
   }
   final response = await html.HttpRequest.request(path, responseType: 'arraybuffer');
@@ -18,7 +18,10 @@ Future<Uint8List> readRecordingBytes(String path) async {
 }
 
 Future<void> deleteRecordingFile(String path) async {
-  if (_activeRecordingUrls.remove(path)) html.Url.revokeObjectUrl(path);
+  if (path.startsWith('blob:') || _activeRecordingUrls.remove(path)) {
+    html.Url.revokeObjectUrl(path);
+    _activeRecordingUrls.remove(path);
+  }
 }
 
 Future<void> playRecordingFile(AudioPlayer player, String path) =>
