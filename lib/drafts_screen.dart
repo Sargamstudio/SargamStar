@@ -217,7 +217,6 @@ class _DraftsScreenState extends State<DraftsScreen> {
   @override
   Widget build(BuildContext context) {
     const background = Color(0xFF101018);
-    const panel = Color(0xFF1B1B27);
     const muted = Color(0xFF9A9AAC);
     return Scaffold(
       backgroundColor: background,
