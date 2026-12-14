@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 class LuxuryGiftEffectOverlay extends StatefulWidget {
   const LuxuryGiftEffectOverlay({
     super.key, required this.sender, required this.receiver,
-    required this.giftName, required this.giftIcon, required this.giftCode, required this.quantity,
+    required this.giftName, required this.giftIcon, this.giftCode = '', required this.quantity,
     this.senderAvatarUrl, this.receiverAvatarUrl, this.price = 10,
   });
   final String sender, receiver, giftName, giftIcon, giftCode;
@@ -105,7 +105,7 @@ class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
           gradient: RadialGradient(center: Alignment.center, radius: 1.0,
             colors: [Color(0x44FFB347), Color(0x229B315E), Color(0x000A0718)]))),
         AnimatedBuilder(animation: _controller, builder: (context, _) =>
-          CustomPaint(painter: _GiftParticlePainter(_controller.value))),
+          CustomPaint(painter: _GiftParticlePainter(_controller.value, _giftAccent(), widget.giftCode))),
         Center(child: AnimatedBuilder(animation: _controller, builder: (context, _) =>
           Transform.scale(scale: _scale.value, child: Column(
             mainAxisSize: MainAxisSize.min, children: [
@@ -154,28 +154,66 @@ class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
 }
 
 class _GiftParticlePainter extends CustomPainter {
-  _GiftParticlePainter(this.progress);
+  _GiftParticlePainter(this.progress, this.accent, this.giftCode);
   final double progress;
+  final Color accent;
+  final String giftCode;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..style = PaintingStyle.fill;
-    for (var i = 0; i < 58; i++) {
+    final isPetal = giftCode == 'red_rose' || giftCode == 'angel_wings';
+    final isVehicle = giftCode == 'sports_car' || giftCode == 'love_yacht' || giftCode == 'private_jet';
+    final isGalaxy = giftCode == 'galaxy_planet' || giftCode == 'sargam_universe';
+    final isHeart = giftCode == 'heart_beat' || giftCode == 'love_letter';
+    final count = giftCode == 'lollipop' ? 24 : giftCode == 'red_rose' ? 72 : isVehicle ? 34 : isGalaxy ? 110 : 58;
+    for (var i = 0; i < count; i++) {
       final seed = i * 37.7;
-      final x = ((math.sin(seed) * .5 + .5) * size.width + progress * (i.isEven ? 65 : -65)) % size.width;
-      final y = ((math.cos(seed * .7) * .5 + .5) * size.height - progress * (35 + (i % 5) * 20)) % size.height;
-      final radius = 1.2 + (i % 4) * .8;
-      paint.color = (i % 3 == 0 ? const Color(0xFFFFE68A) : i % 3 == 1 ? const Color(0xFFFF8DB5) : Colors.white)
-        .withValues(alpha: .35 + .6 * (1 - (progress - .5).abs()));
-      canvas.drawCircle(Offset(x, y), radius, paint);
-      if (i % 5 == 0) {
-        final path = Path()..moveTo(x, y - radius * 2.4)..lineTo(x + radius * .55, y)
-          ..lineTo(x, y + radius * 2.4)..lineTo(x - radius * .55, y)..close();
-        canvas.drawPath(path, paint);
+      final phase = progress * math.pi * 2;
+      final baseX = (math.sin(seed) * .5 + .5) * size.width;
+      final baseY = (math.cos(seed * .7) * .5 + .5) * size.height;
+      final drift = isVehicle ? progress * (i.isEven ? 240 : -240) : progress * (i.isEven ? 65 : -65);
+      final x = (baseX + drift + size.width) % size.width;
+      final y = (baseY - progress * (isPetal ? 180 : 55 + (i % 5) * 20) + size.height) % size.height;
+      final radius = isGalaxy ? 1.0 + (i % 5) * 1.1 : 1.2 + (i % 4) * .8;
+      paint.color = (i % 3 == 0 ? accent : i % 3 == 1 ? Colors.white : accent.withOpacity(.55))
+          .withValues(alpha: .25 + .65 * (1 - (progress - .5).abs()));
+      if (isHeart) {
+        final heart = Path()
+          ..moveTo(x, y + radius)
+          ..cubicTo(x - radius * 2.2, y - radius, x - radius * 2.2, y - radius * 2.6, x, y - radius * .6)
+          ..cubicTo(x + radius * 2.2, y - radius * 2.6, x + radius * 2.2, y - radius, x, y + radius);
+        canvas.drawPath(heart, paint);
+      } else if (isPetal) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(math.sin(phase + seed) * .9);
+        canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: radius * 1.5, height: radius * 3.6), paint);
+        canvas.restore();
+      } else if (isVehicle) {
+        final streak = Paint()..color = accent.withOpacity(.35)..strokeWidth = radius;
+        canvas.drawLine(Offset(x - 16, y), Offset(x + 16, y), streak);
+      } else if (isGalaxy) {
+        final orbit = Offset(x + math.cos(phase + seed) * 5, y + math.sin(phase + seed) * 5);
+        canvas.drawCircle(orbit, radius, paint);
+        if (i % 8 == 0) {
+          final orbitPaint = Paint()..color = accent.withOpacity(.22)..style = PaintingStyle.stroke..strokeWidth = 1;
+          canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: radius * 7, height: radius * 2), orbitPaint);
+        }
+      } else {
+        canvas.drawCircle(Offset(x, y), radius, paint);
+        if (i % 5 == 0) {
+          final path = Path()..moveTo(x, y - radius * 2.4)..lineTo(x + radius * .55, y)
+            ..lineTo(x, y + radius * 2.4)..lineTo(x - radius * .55, y)..close();
+          canvas.drawPath(path, paint);
+        }
       }
     }
   }
+
   @override
-  bool shouldRepaint(covariant _GiftParticlePainter oldDelegate) => oldDelegate.progress != progress;
+  bool shouldRepaint(covariant _GiftParticlePainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.giftCode != giftCode || oldDelegate.accent != accent;
 }
 
 class SideComboGiftBanner extends StatelessWidget {
