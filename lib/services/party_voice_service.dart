@@ -94,7 +94,9 @@ class PartyVoiceService {
     final participant = room.localParticipant;
     if (participant == null) throw StateError('Voice participant is not ready yet.');
 
-    if (enabled) {
+    // Browser permission must be requested from the original user gesture
+    // before awaiting LiveKit connection. Native Android uses permission_handler.
+    if (enabled && !kIsWeb) {
       final permission = await Permission.microphone.request();
       if (!permission.isGranted) {
         throw StateError(permission.isPermanentlyDenied
