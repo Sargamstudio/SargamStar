@@ -221,6 +221,20 @@ class PartyService {
     });
   }
 
+  Future<void> finishQueuedSong(String roomId, String songId) async {
+    await _client.from('party_room_songs')
+        .update({'status': 'finished'})
+        .eq('room_id', roomId)
+        .eq('id', songId);
+  }
+
+  Future<void> cutQueuedSong(String roomId, String songId) async {
+    await _client.from('party_room_songs')
+        .delete()
+        .eq('room_id', roomId)
+        .eq('id', songId);
+  }
+
   Future<void> sendMessage(String roomId, String authorName, String body) async {
     final clean = body.trim();
     if (clean.isEmpty || clean.length > 500) throw const FormatException('Message must be 1–500 characters.');
