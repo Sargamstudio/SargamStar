@@ -114,7 +114,7 @@
       if (!user || (expectedUid && user.id !== expectedUid)) throw new Error('Sign in with the Sargam Star account that opened this page.');
       currentUser = user;
       const audioPath = pathFor(user.id, audio);
-      const coverPath = pathFor(user.id, cover);
+      const coverPath = cover ? pathFor(user.id, cover) : null;
       setStatus('uploadStatus', 'Uploading karaoke audio…');
       await uploadWithProgress(audioPath, audio, (fraction) => $('progressBar').style.width = Math.round(fraction * 70) + '%');
       uploaded.push(audioPath);
