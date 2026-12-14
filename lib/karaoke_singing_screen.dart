@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart';
 import 'recording_screen.dart';
 
 /// Public singing-screen name. Existing app routes can migrate to this widget
