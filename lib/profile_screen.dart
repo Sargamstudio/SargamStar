@@ -92,23 +92,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Map<String, int>? progress;
     List<Map<String, dynamic>>? recordings;
     String? familyTag;
-    try {
-      final service = ProfileService();
-      profile = await service.loadProfileDetails();
-      stats = await service.loadAccountStats();
-      progress = await service.loadProgress();
-      recordings = await RecordingCloudService().loadMyRecordings();
-      final authUser = Supabase.instance.client.auth.currentUser;
-      if (authUser != null) {
-        final familyRow = await Supabase.instance.client
-            .from('family_members')
-            .select('families(tag)')
-            .eq('user_id', authUser.id)
-            .maybeSingle();
-        final familyData = familyRow?['families'];
-        if (familyData is Map) familyTag = familyData['tag'] as String?;
-      }
-    } catch (_) {}
+    final service = ProfileService();
+    final client = Supabase.instance.client;
+    final authUserAtLoad = client.auth.currentUser;
+
+    // Fetch independent profile sections together instead of waiting for each
+    // network request one by one. A failed optional section must not block the
+    // rest of the profile from appearing.
+    final results = await Future.wait<Object?>([
+      service.loadProfileDetails().catchError((_) => null),
+      service.loadAccountStats().catchError((_) => null),
+      service.loadProgress().catchError((_) => null),
+      RecordingCloudService().loadMyRecordings().catchError((_) => <Map<String, dynamic>>[]),
+      if (authUserAtLoad != null)
+        client.from('family_members').select('families(tag)')
+            .eq('user_id', authUserAtLoad.id).maybeSingle()
+            .then((row) => row?['families'] is Map
+                ? (row?['families'] as Map)['tag'] as String?
+                : null)
+            .catchError((_) => null)
+      else
+        Future<String?>.value(null),
+    ]);
+    profile = results[0] as Map<String, dynamic>?;
+    stats = results[1] as Map<String, int>?;
+    progress = results[2] as Map<String, int>?;
+    recordings = results[3] as List<Map<String, dynamic>>?;
+    familyTag = results[4] as String?;
 
     final authUser = Supabase.instance.client.auth.currentUser;
     final metadata = authUser?.userMetadata ?? const <String, dynamic>{};
