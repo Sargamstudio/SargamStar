@@ -91,11 +91,15 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
       PartyRoomInfo? own;
       if (ownRow != null) {
         final hostId = ownRow['host_id'] as String? ?? '';
+        var ownOnline = 0;
+        for (final room in mapped) {
+          if (room.dbId == ownRow['id']) { ownOnline = room.online; break; }
+        }
         own = PartyRoomInfo(
           id: ownRow['room_code']?.toString() ?? '',
           dbId: ownRow['id'] as String,
           name: ownRow['room_name'] as String? ?? 'My Party Room',
-          host: 'You', hostUserId: hostId, online: 0,
+          host: 'You', hostUserId: hostId, online: ownOnline,
           level: _asInt(ownRow['room_level']) < 1 ? 1 : _asInt(ownRow['room_level']),
           tags: ownRow['room_language'] as String? ?? 'Open mic',
           coverUrl: ownRow['room_background_url'] as String?,
