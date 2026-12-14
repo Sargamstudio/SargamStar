@@ -1360,6 +1360,92 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ]),
   );
 
+  Widget _buildRoomIdentityBanner(Map<String, dynamic> profile, String role) {
+    final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
+        ? (profile['display_name'] as String).trim()
+        : (profile['username'] as String? ?? 'Singer');
+    final avatar = profile['avatar_url'] as String? ?? '';
+    final frame = profile['room_frame_url'] as String? ?? '';
+    final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
+    final family = profile['family'] as Map<String, dynamic>?;
+    final familyName = (family?['tag'] ?? family?['name'] ?? '').toString();
+    final diamonds = (profile['diamond_balance'] as num?)?.toInt() ?? 0;
+    final received = (profile['user_stars'] as num?)?.toInt() ?? 0;
+    final sid = profile['sid']?.toString() ?? '';
+    final roles = <Widget>[];
+    if (role == 'Owner' || role == 'Co-owner') {
+      roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8)));
+    }
+    if (role == 'Admin' || role == 'Co-owner') {
+      roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E)));
+    }
+    if (role == 'Lead Singer') {
+      roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7)));
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFCFCFF),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFE7E8F1)),
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 5))],
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        SizedBox(width: 76, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          Container(
+            width: 68, height: 68,
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
+              colors: [Color(0xFF55D8F4), Color(0xFF2468C7), Color(0xFF9BEAFF)],
+            )),
+            padding: const EdgeInsets.all(4),
+            child: CircleAvatar(
+              backgroundColor: const Color(0xFF49365F),
+              backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
+              child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
+            ),
+          ),
+          if (hasFrame)
+            Image.network(frame, width: 82, height: 82, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          const Positioned(right: 0, bottom: 1, child: CircleAvatar(radius: 11,
+            backgroundColor: Color(0xFFFFC928), child: Icon(Icons.star, color: Colors.white, size: 14))),
+        ])),
+        const SizedBox(width: 9),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFF171925), fontSize: 17, fontWeight: FontWeight.w900)),
+          if (sid.isNotEmpty)
+            Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF656A78), fontSize: 10, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 5),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            ...roles,
+            _roomRoleBadge('💎 $diamonds', const Color(0xFF4564B8)),
+            if (familyName.isNotEmpty)
+              _roomRoleBadge('👥 $familyName', const Color(0xFF7141A6)),
+          ]),
+          const SizedBox(height: 5),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.star, color: Color(0xFFE63883), size: 17),
+            const SizedBox(width: 4),
+            const Text('Received', style: TextStyle(color: Color(0xFF626A77), fontSize: 11)),
+            const SizedBox(width: 7),
+            Flexible(child: Text(received.toString(), overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFD72E79), fontSize: 16, fontWeight: FontWeight.w900))),
+          ]),
+        ])),
+      ]),
+    );
+  }
+
+  Widget _roomRoleBadge(String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+  );
+
   Future<void> _showUserProfile(String userId, {String? fallbackName}) async {
     try {
       final profile = await _partyService.loadMiniProfile(userId);
@@ -1412,27 +1498,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 ),
               ]),
               const SizedBox(height: 2),
-              Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                CircleAvatar(radius: 43, backgroundColor: Colors.white12,
-                  backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
-                  child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 38) : null),
-                if (hasFrame) ...[
-                  Image.network(frame, width: 94, height: 94, fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                  const Positioned(right: -2, bottom: 0,
-                    child: CircleAvatar(radius: 12, backgroundColor: Color(0xFFFFC928),
-                      child: Icon(Icons.star, color: Colors.white, size: 16))),
-                ],
-              ]),
-              const SizedBox(height: 9),
-              Text(name, textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('UID: ${profile['sid'] ?? userId.substring(0, 8)}',
-                  style: const TextStyle(color: Colors.white60, fontSize: 11)),
-                IconButton(icon: const Icon(Icons.copy, color: Colors.white70, size: 16),
-                  onPressed: () { Clipboard.setData(ClipboardData(text: profile['sid']?.toString() ?? userId)); _info('UID copied'); }),
-              ]),
+              _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? (userId == widget.room.hostUserId ? 'Owner' : 'Member')),
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: Text(
+                'UID: ${profile['sid'] ?? userId.substring(0, 8)}',
+                style: const TextStyle(color: Colors.white60, fontSize: 11))),
+              Align(alignment: Alignment.centerRight, child: IconButton(
+                icon: const Icon(Icons.copy, color: Colors.white70, size: 16),
+                onPressed: () { Clipboard.setData(ClipboardData(text: profile['sid']?.toString() ?? userId)); _info('UID copied'); })),
               Wrap(alignment: WrapAlignment.center, children: [
                 if (profile['gender'] != null || profile['age'] != null)
                   _profilePill('${profile['gender'] ?? '—'} · ${profile['age'] ?? '—'}', Colors.pinkAccent),
@@ -1717,36 +1790,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 final family = profile['family'] as Map<String, dynamic>?;
                 final level = (profile['account_level'] as num?)?.toInt() ?? 1;
                 final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
-                return InkWell(onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                    child: Row(children: [
-                      Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                        CircleAvatar(radius: 23, backgroundColor: Colors.white12,
-                          backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
-                          child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white) : null),
-                        if (hasFrame) ...[
-                          Image.network(frame, width: 52, height: 52, fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                          const Positioned(right: -3, bottom: -1,
-                            child: CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFC928),
-                              child: Icon(Icons.star, color: Colors.white, size: 11))),
-                        ],
-                      ]),
-                      const SizedBox(width: 12),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
-                        const SizedBox(height: 5),
-                        Wrap(children: [
-                          if (role == 'Owner') _profilePill('Owner', Colors.tealAccent),
-                          if (role == 'Admin' || role == 'Co-owner') _profilePill('Admin', Colors.deepOrangeAccent),
-                          if (role == 'Lead Singer') _profilePill('Lead Singer', Colors.purpleAccent),
-                          _profilePill('$level', Colors.lightBlueAccent, icon: Icons.diamond),
-                          if (family != null) _profilePill((family['tag'] ?? family['name'] ?? '').toString(), Colors.purpleAccent, icon: Icons.groups),
-                        ]),
-                      ])),
-                    ]),
-                  ));
+                return InkWell(
+                  onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    child: _buildRoomIdentityBanner(profile, role),
+                  ),
+                );
               },
             );
           })),
