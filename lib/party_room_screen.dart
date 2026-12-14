@@ -2519,7 +2519,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic)
       else
         Transform.translate(
-          offset: const Offset(0, -14),
+          offset: const Offset(0, -42),
           child: _soloMicButton(),
         ),
       if (_activeSongTitle != null) const SizedBox(width: 5),
@@ -2588,7 +2588,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                       ? Icons.mic_off_rounded
                       : Icons.mic_rounded,
                   color: Colors.white,
-                  size: 22,
+                  size: 25,
                 ),
         ),
       ),
