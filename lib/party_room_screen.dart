@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
+import 'services/song_catalog_service.dart';
+import 'party_room_song_picker.dart';
 import 'services/party_voice_service.dart';
 import 'onboarding_auth_screen.dart';
 import 'widgets/luxury_gift_effect.dart';
@@ -1266,78 +1268,28 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   ];
 
   Future<void> _showSongSelectionSheet() async {
-    final searchController = TextEditingController();
-    String query = '';
-    String category = 'Hot Hits';
+    if (_selectedSeat < 0) {
+      _info('Take a mic seat first to pick a song.');
+      return;
+    }
     await showModalBottomSheet<void>(
-      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF19172E),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheetContext) => StatefulBuilder(builder: (context, refreshSheet) {
-        final songs = _hotSongs.where((song) {
-          final matchesQuery = ('${song['title']} ${song['singer']}').toLowerCase().contains(query.toLowerCase());
-          final matchesCategory = category == 'Hot Hits' || (category == 'Queue' ? _songQueue.contains(song['title']) : song['category'] == category);
-          return matchesQuery && matchesCategory;
-        }).toList();
-        Widget tab(String label, String value) => GestureDetector(
-          onTap: () => refreshSheet(() => category = value),
-          child: Container(margin: const EdgeInsets.only(right: 7), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: category == value ? const Color(0xFFFF557F) : Colors.white10, borderRadius: BorderRadius.circular(18)),
-            child: Text(label, style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: category == value ? FontWeight.w900 : FontWeight.w600))),
-        );
-        return SizedBox(height: MediaQuery.sizeOf(context).height * .75,
-          child: SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(15, 13, 15, MediaQuery.viewInsetsOf(context).bottom + 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8)))),
-              const SizedBox(height: 13),
-              Row(children: [const Expanded(child: Text('Choose your karaoke song', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
-                IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70))]),
-              Container(height: 38, decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
-                child: Row(children: [
-                  const SizedBox(width: 12), const Icon(Icons.search, size: 18, color: Colors.white70),
-                  const SizedBox(width: 8), Expanded(child: TextField(controller: searchController, onChanged: (v) => refreshSheet(() => query = v),
-                    style: const TextStyle(color: Colors.white, fontSize: 12), decoration: const InputDecoration(hintText: 'Search songs, singers...', hintStyle: TextStyle(color: Colors.white54, fontSize: 12), border: InputBorder.none, isDense: true))),
-                  if (query.isNotEmpty) IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                    onPressed: () { searchController.clear(); refreshSheet(() => query = ''); }, icon: const Icon(Icons.close, color: Colors.white70, size: 17)),
-                ])),
-              const SizedBox(height: 12),
-              SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-                tab('Hot Hits (20)', 'Hot Hits'), tab('Bollywood', 'Bollywood'), tab('Romantic', 'Romantic'), tab('Queue (${_songQueue.length})', 'Queue'),
-              ])),
-              const SizedBox(height: 8),
-              Expanded(child: songs.isEmpty ? const Center(child: Text('No songs found', style: TextStyle(color: Colors.white54)))
-                : ListView.builder(itemCount: songs.length, itemBuilder: (context, index) {
-                  final song = songs[index]; final title = song['title']!;
-                  final queued = _songQueue.contains(title);
-                  return Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.white.withOpacity(.045), borderRadius: BorderRadius.circular(13)),
-                    child: Row(children: [
-                      Container(width: 44, height: 44, decoration: BoxDecoration(borderRadius: BorderRadius.circular(9),
-                        gradient: LinearGradient(colors: [Color(0xFF5B347B + index * 101), const Color(0xFF251C46)])),
-                        child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 23)),
-                      const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
-                        Text('${song['singer']} • ${song['size']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 9)),
-                        const Text('🔥 Hot', style: TextStyle(color: Color(0xFFFFB36A), fontSize: 9, fontWeight: FontWeight.w800)),
-                      ])),
-                      const SizedBox(width: 5),
-                      _songActionPill(queued ? 'Queued' : 'Queue', () async {
-                        if (queued) return;
-                        try {
-                          final user = Supabase.instance.client.auth.currentUser;
-                          final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-                          await _partyService.requestSong(widget.room.dbId, requester, title);
-                          if (mounted) setState(() => _songQueue.add(title));
-                          refreshSheet(() {});
-                        } catch (e) { if (mounted) _info('Could not queue song: $e'); }
-                      }, filled: false),
-                      const SizedBox(width: 5),
-                      _songActionPill('Sing', () { Navigator.pop(sheetContext); _startSoloSong(title); }, filled: true),
-                    ]));
-                })),
-            ]))));
-      }),
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF19172E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => PartyRoomSongPicker(
+        queuedTitles: _songQueue.toSet(),
+        onQueueSong: (song) async {
+          final user = Supabase.instance.client.auth.currentUser;
+          final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+          await _partyService.requestCatalogSong(widget.room.dbId, requester, song);
+          if (mounted) _info('Added to the Party Room singing queue.');
+        },
+        onSingSong: _startSoloSong,
+      ),
     );
-    searchController.dispose();
   }
 
   Widget _songActionPill(String label, VoidCallback onTap, {required bool filled}) => Material(
@@ -1346,22 +1298,21 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))));
 
-  Future<void> _startSoloSong(String title) async {
-    if (title.trim().isEmpty) return;
+  Future<void> _startSoloSong(SongCatalogItem song) async {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-      await _partyService.requestSong(widget.room.dbId, requester, title.trim());
+      await _partyService.requestCatalogSong(widget.room.dbId, requester, song);
       await _voiceService.connect(widget.room.dbId);
       await _voiceService.setMicrophoneEnabled(true);
       if (!mounted) return;
       setState(() {
-        _activeSongTitle = title.trim();
+        _activeSongTitle = song.title;
         _micOn = true;
       });
       _songFinishTimer?.cancel();
       _songFinishTimer = Timer(const Duration(minutes: 3), _finishCurrentSong);
-      _info('Microphone is on. A synced karaoke track is required for real lyrics and pitch analysis.');
+      _info('Live microphone connected. Karaoke track and lyrics are now attached to the room queue.');
     } catch (e) {
       if (mounted) _info('Could not start singing: ${e.toString()}');
     }
