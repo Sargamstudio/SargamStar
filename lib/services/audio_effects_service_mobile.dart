@@ -39,11 +39,44 @@ class AudioEffectsService {
         case 'Original':
         case 'None':
           break;
+        case 'Custom':
+          effects.addAll([
+            NoiseSuppress(strength: 0.45),
+            Compressor(thresholdDb: -21, ratio: 2.4, makeupGainDb: 1.5),
+            Reverb(roomSize: 0.35, damping: 0.65, mix: reverbMix),
+            Limiter(ceilingDb: -1),
+          ]);
+          break;
         case 'Karaoke':
           effects.addAll([
             NoiseSuppress(strength: 0.7),
             Compressor(thresholdDb: -20, ratio: 3.0, makeupGainDb: 2.0),
             Reverb(roomSize: 0.24, damping: 0.72, mix: reverbMix.clamp(0.12, 0.35).toDouble()),
+            Limiter(ceilingDb: -1),
+          ]);
+          break;
+        case 'Superstar':
+          effects.addAll([
+            NoiseSuppress(strength: 0.62),
+            Compressor(thresholdDb: -24, ratio: 3.2, makeupGainDb: 2.5),
+            Reverb(roomSize: 0.62, damping: 0.5, mix: reverbMix.clamp(0.25, 0.7).toDouble()),
+            DelayEffect(timeMs: 145, feedback: 0.12, mix: 0.08),
+            Limiter(ceilingDb: -1),
+          ]);
+          break;
+        case 'Gig':
+          effects.addAll([
+            Compressor(thresholdDb: -23, ratio: 2.1, makeupGainDb: 1.8),
+            Reverb(roomSize: 0.78, damping: 0.4, mix: reverbMix.clamp(0.25, 0.65).toDouble()),
+            Limiter(ceilingDb: -1),
+          ]);
+          break;
+        case 'Pop':
+          effects.addAll([
+            NoiseSuppress(strength: 0.5),
+            Compressor(thresholdDb: -20, ratio: 2.8, makeupGainDb: 2.2),
+            Chorus(rateHz: 0.7, depth: 0.18, mix: 0.08),
+            Reverb(roomSize: 0.3, damping: 0.7, mix: reverbMix.clamp(0.12, 0.38).toDouble()),
             Limiter(ceilingDb: -1),
           ]);
           break;
