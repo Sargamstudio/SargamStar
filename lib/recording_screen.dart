@@ -8,6 +8,7 @@ import 'services/audio_file_access.dart';
 import 'services/recording_cloud_service.dart';
 import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
+import 'services/lrc_parser.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
 /// camera capture and server publishing require track URLs/backend configuration.
@@ -20,6 +21,7 @@ class KaraokeRecordingScreen extends StatefulWidget {
     String? mode,
     bool? isDuet,
     this.musicUrl,
+    this.lyricsLrc,
   }) : songTitle = songTitle ?? songName ?? 'Untitled song',
        mode = mode ?? ((isDuet ?? false) ? 'Start Duet (Collab)' : 'Solo');
 
@@ -27,6 +29,7 @@ class KaraokeRecordingScreen extends StatefulWidget {
   final String artistName;
   final String mode;
   final String? musicUrl;
+  final String? lyricsLrc;
   String get songName => songTitle;
   bool get isDuet => mode != 'Solo';
 
@@ -48,12 +51,13 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   String? _recordingError;
   bool _paused = false, _hook = true, _finished = false, _recording = false, _pitchAnalyzed = false;
 
-  // Real, time-synced lyrics are not yet available for the sample catalogue.
-  final List<_LyricLine> _lyrics = const [];
+  late final List<LrcLyricLine> _lyrics;
+  int _activeLyricIndex = -1;
 
   @override
   void initState() {
     super.initState();
+    _lyrics = LrcParser.parse(widget.lyricsLrc ?? '');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showRecordingSetup();
     });
@@ -136,12 +140,16 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       setState(() {
         _seconds++;
       });
-      if (_lyricsScroll.hasClients && _seconds % 4 == 0) {
-        final max = _lyricsScroll.position.maxScrollExtent;
-        if (max > 0) {
-          final next = (_seconds ~/ 4 * 42).toDouble();
-          _lyricsScroll.animateTo(next > max ? 0 : next,
-              duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
+      final activeIndex = LrcParser.activeIndexAt(
+        _lyrics, Duration(seconds: _seconds),
+      );
+      if (activeIndex != _activeLyricIndex) {
+        _activeLyricIndex = activeIndex;
+        if (activeIndex >= 0 && _lyricsScroll.hasClients) {
+          final target = (activeIndex * 48.0)
+              .clamp(0.0, _lyricsScroll.position.maxScrollExtent);
+          _lyricsScroll.animateTo(target,
+              duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
         }
       }
     });
@@ -364,11 +372,14 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             itemCount: _lyrics.length,
             itemBuilder: (_, index) {
               final line = _lyrics[index];
-              final color = line.part == _Part.a ? const Color(0xFF58B7FF)
-                  : line.part == _Part.b ? const Color(0xFFFF75B5) : const Color(0xFFFFD45C);
+              final active = index == _activeLyricIndex;
               return Padding(padding: const EdgeInsets.symmetric(vertical: 11),
                 child: Text(line.text, textAlign: TextAlign.center,
-                    style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w800)));
+                    style: TextStyle(
+                      color: active ? const Color(0xFFFFD45C) : const Color(0xFF9A9AAC),
+                      fontSize: active ? 22 : 19,
+                      fontWeight: FontWeight.w800,
+                    )));
             },
           ),
         )),
@@ -568,16 +579,6 @@ class _SetupTip extends StatelessWidget {
   );
 }
 
-enum _Part { a, b }
-
-class _LyricLine {
-  const _LyricLine(this.text, this.part);
-  final String text;
-  final _Part part;
-}
-
-/// Local audio preview and draft saving are supported. Effects remain UI
-/// settings until a DSP processing engine and cloud publishing backend are added.
 class VoiceEditorScreen extends StatefulWidget {
   const VoiceEditorScreen({
     super.key,
