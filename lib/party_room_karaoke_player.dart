@@ -10,9 +10,15 @@ class PartyRoomKaraokePlayer extends StatefulWidget {
   const PartyRoomKaraokePlayer({
     super.key,
     required this.song,
+    this.canManageSong = false,
+    this.onFinish,
+    this.onCut,
   });
 
   final Map<String, dynamic> song;
+  final bool canManageSong;
+  final VoidCallback? onFinish;
+  final VoidCallback? onCut;
 
   @override
   State<PartyRoomKaraokePlayer> createState() => _PartyRoomKaraokePlayerState();
@@ -177,6 +183,34 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
               backgroundColor: Colors.white12, color: const Color(0xFFFF668F));
           },
         ),
+        if (widget.canManageSong) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              onPressed: widget.onFinish,
+              icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
+              label: const Text('Finish', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF70E5B3),
+                side: const BorderSide(color: Color(0x6670E5B3)),
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: widget.onCut,
+              icon: const Icon(Icons.content_cut_rounded, size: 14),
+              label: const Text('Cut', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFF8CA8),
+                side: const BorderSide(color: Color(0x66FF8CA8)),
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+            )),
+          ]),
+        ],
       ]),
     );
   }
