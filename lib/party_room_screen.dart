@@ -2580,13 +2580,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 const SizedBox(width: 4),
                 GestureDetector(
                   onTap: () => _finishQueuedPartySong(song),
-                  child: const Padding(padding: EdgeInsets.all(4),
-                    child: Icon(Icons.check_circle_outline_rounded, color: Color(0xFF70E5B3), size: 17)),
+                  child: const Padding(padding: EdgeInsets.all(3),
+                    child: Text('Finish', style: TextStyle(color: Color(0xFF70E5B3), fontSize: 8, fontWeight: FontWeight.w900))),
                 ),
                 GestureDetector(
                   onTap: () => _cutQueuedPartySong(song),
-                  child: const Padding(padding: EdgeInsets.all(4),
-                    child: Icon(Icons.content_cut_rounded, color: Color(0xFFFF8CA8), size: 17)),
+                  child: const Padding(padding: EdgeInsets.all(3),
+                    child: Text('Cut', style: TextStyle(color: Color(0xFFFF8CA8), fontSize: 8, fontWeight: FontWeight.w900))),
                 ),
               ],
             ]),
