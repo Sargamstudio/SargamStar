@@ -138,7 +138,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  void _notice(String message){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
  @override Widget build(BuildContext context){
   final gifts=_visibleGifts;
-  final pages=(gifts.length/8).ceil().clamp(1,99);
+  final pages=(gifts.length/8).ceil().clamp(1,99).toInt();
   return SafeArea(child:SizedBox(height:(MediaQuery.of(context).size.height*.42).clamp(300.0,330.0).toDouble(),
    child:Padding(padding:const EdgeInsets.fromLTRB(13,10,13,10),child:Column(children:[
     Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(5))),
