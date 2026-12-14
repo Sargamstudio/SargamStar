@@ -1482,12 +1482,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 ),
               ]),
               const SizedBox(height: 2),
-              Stack(alignment: Alignment.center, children: [
+              Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                 CircleAvatar(radius: 43, backgroundColor: Colors.white12,
                   backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
                   child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 38) : null),
-                if (hasFrame) Image.network(frame, width: 94, height: 94, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                if (hasFrame) ...[
+                  Image.network(frame, width: 94, height: 94, fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  const Positioned(right: -2, bottom: 0,
+                    child: CircleAvatar(radius: 12, backgroundColor: Color(0xFFFFC928),
+                      child: Icon(Icons.star, color: Colors.white, size: 16))),
+                ],
               ]),
               const SizedBox(height: 9),
               Text(name, textAlign: TextAlign.center,
@@ -1785,12 +1790,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 return InkWell(onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
                   child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                     child: Row(children: [
-                      Stack(alignment: Alignment.center, children: [
+                      Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                         CircleAvatar(radius: 23, backgroundColor: Colors.white12,
                           backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
                           child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white) : null),
-                        if (hasFrame) Image.network(frame, width: 52, height: 52, fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        if (hasFrame) ...[
+                          Image.network(frame, width: 52, height: 52, fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                          const Positioned(right: -3, bottom: -1,
+                            child: CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFC928),
+                              child: Icon(Icons.star, color: Colors.white, size: 11))),
+                        ],
                       ]),
                       const SizedBox(width: 12),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
