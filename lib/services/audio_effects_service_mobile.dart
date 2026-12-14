@@ -13,7 +13,7 @@ class AudioEffectsService {
     double voiceVolume = 1,
     double syncMs = 0,
   }) async {
-    if (preset == 'None' && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0) {
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0) {
       return inputPath;
     }
     if (!inputPath.toLowerCase().endsWith('.wav')) {
@@ -29,13 +29,38 @@ class AudioEffectsService {
     await output.parent.create(recursive: true);
     final preparedPath = await _preparePcm(inputPath, directory.path, voiceVolume, syncMs);
 
-    if (preset == 'None' && reverbMix <= 0.001) return preparedPath;
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001) return preparedPath;
 
     final engine = AudioFxEngine(config: const EngineConfig(sampleRate: 48000, bufferSize: 512, channels: 1));
     try {
       await engine.init();
       final effects = <AudioEffect>[];
       switch (preset) {
+        case 'Original':
+        case 'None':
+          break;
+        case 'Karaoke':
+          effects.addAll([
+            NoiseSuppress(strength: 0.7),
+            Compressor(thresholdDb: -20, ratio: 3.0, makeupGainDb: 2.0),
+            Reverb(roomSize: 0.24, damping: 0.72, mix: reverbMix.clamp(0.12, 0.35).toDouble()),
+            Limiter(ceilingDb: -1),
+          ]);
+          break;
+        case 'Concert':
+          effects.addAll([
+            Compressor(thresholdDb: -23, ratio: 2.0, makeupGainDb: 1.5),
+            Reverb(roomSize: 0.82, damping: 0.42, mix: reverbMix.clamp(0.3, 0.75).toDouble()),
+            DelayEffect(timeMs: 180, feedback: 0.16, mix: 0.10),
+            Limiter(ceilingDb: -1),
+          ]);
+          break;
+        case 'Echo':
+          effects.addAll([
+            DelayEffect(timeMs: 300, feedback: 0.34, mix: 0.32),
+            Reverb(roomSize: 0.48, damping: 0.56, mix: reverbMix),
+          ]);
+          break;
         case 'Studio':
           effects.addAll([
             NoiseSuppress(strength: 0.55),
