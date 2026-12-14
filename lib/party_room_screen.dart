@@ -776,6 +776,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             _sideGiftData = {'message': message, 'combo': quantity};
             _luxuryGiftData = {'sender': sender, 'receiver': receiver,
               'giftName': giftName, 'giftIcon': giftIcon, 'giftCode': giftCode,
+              'eventId': event['id']?.toString() ?? DateTime.now().microsecondsSinceEpoch.toString(),
               'quantity': quantity, 'price': giftPrice};
           });
           _giftTimer?.cancel();
@@ -2124,6 +2125,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         ),
       if (_luxuryGiftData != null)
         Positioned.fill(child: IgnorePointer(child: LuxuryGiftEffectOverlay(
+          key: ValueKey<String>(_luxuryGiftData!['eventId'] as String),
           sender: _luxuryGiftData!['sender'] as String,
           receiver: _luxuryGiftData!['receiver'] as String,
           giftName: _luxuryGiftData!['giftName'] as String,
