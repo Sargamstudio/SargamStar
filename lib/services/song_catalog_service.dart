@@ -12,6 +12,9 @@ class SongCatalogItem {
     required this.licenseUrl,
     this.lyricsLrc,
     this.coverPath,
+    this.category = 'Hindi',
+    this.source = 'catalog',
+    this.copyrightNotice = '',
   });
 
   final String id;
@@ -24,6 +27,9 @@ class SongCatalogItem {
   final String licenseUrl;
   final String? lyricsLrc;
   final String? coverPath;
+  final String category;
+  final String source;
+  final String copyrightNotice;
 
   factory SongCatalogItem.fromJson(Map<String, dynamic> json) {
     return SongCatalogItem(
@@ -37,6 +43,9 @@ class SongCatalogItem {
       licenseUrl: json['license_url'] as String,
       lyricsLrc: json['lyrics_lrc'] as String?,
       coverPath: json['cover_path'] as String?,
+      category: json['category'] as String? ?? (json['language'] as String? ?? 'Hindi'),
+      source: json['source'] as String? ?? 'catalog',
+      copyrightNotice: json['copyright_notice'] as String? ?? '',
     );
   }
 }
@@ -94,6 +103,27 @@ class SongCatalogService {
       song.artistName.toLowerCase().contains(normalized) ||
       song.language.toLowerCase().contains(normalized)
     ).toList(growable: false);
+  }
+
+  /// Realtime catalog shared by Solo Studio and Party Room pickers.
+  /// The stream is ordered locally so all clients get deterministic A–Z order.
+  Stream<List<SongCatalogItem>> watchSongs() {
+    return _client
+        .from('song_catalog')
+        .stream(primaryKey: ['id'])
+        .eq('is_active', true)
+        .map((rows) {
+          final songs = rows
+              .map((row) => SongCatalogItem.fromJson(Map<String, dynamic>.from(row)))
+              .toList(growable: true);
+          songs.sort((a, b) {
+            final languageOrder = languagePriority(a.language)
+                .compareTo(languagePriority(b.language));
+            if (languageOrder != 0) return languageOrder;
+            return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+          });
+          return List<SongCatalogItem>.unmodifiable(songs);
+        });
   }
 
   Future<String> createAudioUrl(String audioPath) {
