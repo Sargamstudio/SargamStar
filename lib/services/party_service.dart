@@ -417,6 +417,12 @@ class PartyService {
     };
   }
 
+  Future<Set<String>> loadRoomEventIds(String roomId) async {
+    final rows = await _client.from('party_room_events').select('id')
+        .eq('room_id', roomId);
+    return rows.map((row) => row['id'].toString()).toSet();
+  }
+
   Stream<List<Map<String, dynamic>>> watchRoomEvents(String roomId) {
     return _client.from('party_room_events').stream(primaryKey: ['id'])
       .eq('room_id', roomId).order('created_at')
