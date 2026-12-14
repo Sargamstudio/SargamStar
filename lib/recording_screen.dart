@@ -11,6 +11,8 @@ import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
 import 'services/audio_mixer_service.dart';
 import 'drafts_screen.dart';
+import 'live_voice_effect_sheet.dart';
+import 'simple_save_publish_screen.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
 /// camera capture and server publishing require track URLs/backend configuration.
@@ -50,7 +52,9 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   final AudioRecordingService _audio = AudioRecordingService();
   final AudioPlayer _musicPlayer = AudioPlayer();
   Timer? _timer;
-  double _music = .55, _score = 0;
+  double _music = .55, _score = 0, _voiceVolume = 1;
+  String _liveEffect = 'Original';
+  int _pitchShift = 0;
   int _seconds = 0;
   String? _recordingError;
   bool _paused = false, _hook = true, _finished = false, _recording = false, _pitchAnalyzed = false;
@@ -248,15 +252,39 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     if (!mounted) return;
     setState(() { _finished = true; _paused = true; _recording = false; _pitchAnalyzed = pitchScore != null; _score = pitchScore ?? 0; });
     if (!mounted) return;
+    var finalPath = path!;
+    try {
+      finalPath = await AudioEffectsService().process(
+        inputPath: path,
+        preset: _liveEffect,
+        reverbMix: switch (_liveEffect) {
+          'Original' => 0,
+          'Studio' => .28,
+          'KTV' => .24,
+          'Concert' => .52,
+          'Hall' => .42,
+          'Warm' => .20,
+          _ => .25,
+        },
+        voiceVolume: _voiceVolume,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Selected voice preset could not be rendered: $error')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => VoiceEditorScreen(
+      builder: (_) => SimpleSavePublishScreen(
         songName: widget.songName,
         artistName: widget.artistName,
         score: _score,
         grade: _grade,
         duration: _time,
-        recordingPath: path!,
-        instrumentalUrl: widget.musicUrl,
+        recordingPath: finalPath,
       ),
     ));
   }
@@ -307,7 +335,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
               Padding(padding: const EdgeInsets.all(12), child: Text(_recordingError!, style: const TextStyle(color: Colors.redAccent))),
             _recordingHeader(),
             Expanded(child: _lyricsPanel()),
-            _volumePanel(),
+            _effectBar(),
             _controls(),
           ],
         ),
@@ -421,6 +449,43 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     const SizedBox(width: 4),
     Text(label, style: const TextStyle(color: muted, fontSize: 8)),
   ]);
+
+  Widget _effectBar() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15)),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('LIVE AUDIO', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
+          Text(_liveEffect, style: const TextStyle(color: Color(0xFFFF82B0), fontSize: 11, fontWeight: FontWeight.w800)),
+        ])),
+        OutlinedButton.icon(
+          onPressed: () => LiveVoiceEffectSheet.show(
+            context,
+            initialEffect: _liveEffect,
+            voiceVolume: _voiceVolume,
+            musicVolume: _music,
+            pitchShift: _pitchShift,
+            onEffectChanged: (value) => setState(() => _liveEffect = value),
+            onVoiceVolumeChanged: (value) => setState(() => _voiceVolume = value),
+            onMusicVolumeChanged: (value) {
+              setState(() => _music = value);
+              _musicPlayer.setVolume(value);
+            },
+            onPitchShiftChanged: (value) => setState(() => _pitchShift = value),
+          ),
+          icon: const Icon(Icons.graphic_eq_rounded, size: 17),
+          label: const Text('Effect'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFFFF6C9D)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          ),
+        ),
+      ]),
+    );
+  }
 
   Widget _volumePanel() {
     return Container(
