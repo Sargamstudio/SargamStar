@@ -2425,12 +2425,18 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Widget _dockButton(IconData icon, VoidCallback onTap, {
     int badge = 0, bool active = false, bool gift = false, double size = 32,
   }) => SizedBox(width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
-    Material(color: gift ? const Color(0xFFFF3D78) : active ? const Color(0xFF43C9C2) : const Color(0xFF20202D),
-      shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap,
-        child: Center(child: Icon(icon, color: Colors.white, size: 16)))),
-    if (badge > 0) Positioned(right: -2, top: -4, child: Container(
+    Positioned.fill(child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Material(
+        color: gift ? const Color(0xFFFF3D78) : active ? const Color(0xFF43C9C2) : const Color(0xFF20202D),
+        shape: const CircleBorder(),
+        child: Center(child: Icon(icon, color: Colors.white, size: 16)),
+      ),
+    )),
+    if (badge > 0) Positioned(right: -2, top: -4, child: IgnorePointer(child: Container(
       width: 11, height: 11,
-      decoration: const BoxDecoration(color: Color(0xFFE52F42), shape: BoxShape.circle),)),
+      decoration: const BoxDecoration(color: Color(0xFFE52F42), shape: BoxShape.circle),))),
   ]));
 
 }
