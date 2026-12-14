@@ -874,8 +874,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       _songSubscription = _partyService.watchSongQueue(widget.room.dbId).listen((rows) {
         if (!mounted) return;
-        final playable = rows.where((row) => row['playback_started_at'] != null &&
-            row['audio_path'] is String && (row['audio_path'] as String).isNotEmpty).toList();
+        final now = DateTime.now().toUtc();
+        // A queue row can remain marked "queued" after its playback window
+        // has ended. Do not resurrect an old recording when someone enters.
+        final playable = rows.where((row) {
+          final path = row['audio_path'];
+          final startedText = row['playback_started_at'] as String?;
+          if (path is! String || path.trim().isEmpty || startedText == null) return false;
+          final startedAt = DateTime.tryParse(startedText)?.toUtc();
+          if (startedAt == null) return false;
+          final durationSeconds = (row['duration_seconds'] as num?)?.toInt() ?? 180;
+          final elapsed = now.difference(startedAt).inSeconds;
+          return elapsed <= durationSeconds + 12;
+        }).toList();
         setState(() {
           _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song'));
           _queuedPartySongs..clear()..addAll(rows.map((r) => Map<String, dynamic>.from(r)));
@@ -2628,13 +2639,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               child: Icon(Icons.send, color: Colors.white70, size: 15)))),
         ]))),
       const SizedBox(width: 7),
+      // Solo Mode already has the prominent Sing action on the stage.
+      // Do not show a second, confusing mic-mute button in the chat dock.
       if (_isMultiMode)
-        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic)
-      else
-        Transform.translate(
-          offset: const Offset(0, -42),
-          child: _soloMicButton(),
-        ),
+        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
       if (_activeSongTitle != null) const SizedBox(width: 5),
       if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
