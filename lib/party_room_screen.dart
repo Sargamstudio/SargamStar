@@ -1419,21 +1419,197 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     await _showUserProfile(seat.userId, fallbackName: seat.name);
   }
 
+  Widget _profilePill(String text, Color color, {IconData? icon}) => Container(
+    margin: const EdgeInsets.only(right: 5, bottom: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: color.withOpacity(.18), borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: color.withOpacity(.55))),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (icon != null) ...[Icon(icon, size: 11, color: color), const SizedBox(width: 3)],
+      Text(text, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+    ]),
+  );
+
   Future<void> _showUserProfile(String userId, {String? fallbackName}) async {
     try {
-      final profile = await _partyService.loadPublicProfile(userId);
+      final profile = await _partyService.loadMiniProfile(userId);
       if (!mounted) return;
-      final displayName = (profile['display_name'] as String?)?.trim();
-      await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
-        backgroundColor: _partyPanel,
-        title: Text(displayName?.isNotEmpty == true ? displayName! : (fallbackName ?? 'Singer'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-        content: Text('SargamStar Singer\nSID: ${profile['sid'] ?? '—'}',
-          style: const TextStyle(color: Colors.white70)),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialog),
-          child: const Text('Close'))],
+      final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
+          ? profile['display_name'] as String : (fallbackName ?? 'Singer');
+      final avatar = profile['avatar_url'] as String? ?? '';
+      final frame = profile['room_frame_url'] as String? ?? '';
+      final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
+      final family = profile['family'] as Map<String, dynamic>?;
+      final level = (profile['account_level'] as num?)?.toInt() ?? 1;
+      final stars = (profile['user_stars'] as num?)?.toInt() ?? 0;
+      final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
+      final following = profile['is_following'] == true;
+      final isSelf = userId == Supabase.instance.client.auth.currentUser?.id;
+      await showDialog<void>(context: context, builder: (dialog) => StatefulBuilder(
+        builder: (dialog, refresh) => Dialog(
+          backgroundColor: const Color(0xFF21172D),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          child: SingleChildScrollView(child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                const Spacer(),
+                if (!isSelf) PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, color: Colors.white),
+                  color: const Color(0xFF30233D),
+                  onSelected: (action) async {
+                    Navigator.pop(dialog);
+                    await _runMiniProfileAction(userId, name, action, profile);
+                  },
+                  itemBuilder: (ctx) {
+                    final role = _memberRoles[userId] ?? 'Member';
+                    final items = <PopupMenuEntry<String>>[];
+                    if (_canManageRoles && !isSelf) {
+                      if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Co-owner' ? 'remove_co_owner' : 'set_co_owner', child: Text(role == 'Co-owner' ? 'Remove Co-Owner' : 'Set as Co-Owner')));
+                      if (_myRole == 'Owner' || _myRole == 'Co-owner') items.add(PopupMenuItem(value: role == 'Admin' ? 'remove_admin' : 'set_admin', child: Text(role == 'Admin' ? 'Remove Admin' : 'Set as Admin')));
+                      if (_myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin') items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer', child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer')));
+                      items.add(const PopupMenuDivider());
+                      items.add(const PopupMenuItem(value: 'invite_to_mic', child: Text('Invite to Mic Seat')));
+                      items.add(const PopupMenuItem(value: 'mute', child: Text('Mute Mic')));
+                      items.add(const PopupMenuItem(value: 'unmute', child: Text('Unmute Mic')));
+                      items.add(const PopupMenuItem(value: 'remove_from_mic', child: Text('Kick from Seat')));
+                      items.add(const PopupMenuItem(value: 'kick', child: Text('Kick out of Room')));
+                      items.add(const PopupMenuItem(value: 'ban', child: Text('Ban from Room')));
+                    }
+                    items.add(const PopupMenuItem(value: 'report', child: Text('Report User')));
+                    return items;
+                  },
+                ),
+              ]),
+              const SizedBox(height: 2),
+              Stack(alignment: Alignment.center, children: [
+                CircleAvatar(radius: 43, backgroundColor: Colors.white12,
+                  backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
+                  child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 38) : null),
+                if (hasFrame) Image.network(frame, width: 94, height: 94, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              ]),
+              const SizedBox(height: 9),
+              Text(name, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('UID: ${profile['sid'] ?? userId.substring(0, 8)}',
+                  style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                IconButton(icon: const Icon(Icons.copy, color: Colors.white70, size: 16),
+                  onPressed: () { Clipboard.setData(ClipboardData(text: profile['sid']?.toString() ?? userId)); _info('UID copied'); }),
+              ]),
+              Wrap(alignment: WrapAlignment.center, children: [
+                if (profile['gender'] != null || profile['age'] != null)
+                  _profilePill('${profile['gender'] ?? '—'} · ${profile['age'] ?? '—'}', Colors.pinkAccent),
+                _profilePill('Lv.$level', Colors.lightBlueAccent, icon: Icons.diamond),
+                if (vip > 0) _profilePill('VIP $vip', const Color(0xFFFFC857), icon: Icons.workspace_premium),
+              ]),
+              if ((profile['bio'] as String? ?? '').trim().isNotEmpty)
+                Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(profile['bio'] as String, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12))),
+              const SizedBox(height: 10),
+              Row(children: [
+                _profileStat('Followers', '${profile['followers_count'] ?? 0}'),
+                Container(width: 1, height: 38, color: Colors.white24),
+                _profileStat('Following', '${profile['following_count'] ?? 0}'),
+                Container(width: 1, height: 38, color: Colors.white24),
+                _profileStat('Received ★', '★ $stars'),
+              ]),
+              if (family != null) Padding(padding: const EdgeInsets.only(top: 10),
+                child: _profilePill('${family['tag'] ?? family['name'] ?? ''}', Colors.purpleAccent, icon: Icons.groups)),
+              const SizedBox(height: 14),
+              if (!isSelf) Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+                _profileAction('Follow', following ? Icons.person_remove : Icons.person_add, () async {
+                  try {
+                    if (following) { await _partyService.unfollowUser(userId); refresh(() {}); }
+                    else { await _partyService.followUser(userId); refresh(() {}); }
+                    profile['is_following'] = !following;
+                    profile['followers_count'] = ((profile['followers_count'] as num?)?.toInt() ?? 0) + (following ? -1 : 1);
+                    refresh(() {});
+                  } catch (e) { _info('Follow failed: $e'); }
+                }),
+                _profileAction('@Mention', Icons.alternate_email, () {
+                  _chatController.text = '@${profile['username'] ?? name} ';
+                  _chatController.selection = TextSelection.collapsed(offset: _chatController.text.length);
+                  Navigator.pop(dialog);
+                }),
+                _profileAction('Send Gift', Icons.card_giftcard, () {
+                  Navigator.pop(dialog); _showGifts(recipientUserId: userId);
+                }),
+                _profileAction('Chat (DM)', Icons.chat_bubble_outline, () {
+                  Navigator.pop(dialog); _openDirectMessage(userId, name);
+                }),
+              ]),
+            ]),
+          )),
+        ),
       ));
     } catch (e) { if (mounted) _info('Could not load singer profile: $e'); }
+  }
+
+  Widget _profileStat(String label, String value) => Expanded(child: Column(children: [
+    Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+    const SizedBox(height: 3),
+    Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+  ]));
+
+  Widget _profileAction(String label, IconData icon, VoidCallback onTap) => InkWell(
+    onTap: onTap, borderRadius: BorderRadius.circular(12),
+    child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(color: _partyPink.withOpacity(.15), borderRadius: BorderRadius.circular(12)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: _partyPink, size: 19), const SizedBox(height: 3),
+        Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+      ])),
+  );
+
+  Future<void> _openDirectMessage(String userId, String name) async {
+    final controller = TextEditingController();
+    final send = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
+      backgroundColor: _partyPanel, title: Text('Chat with $name', style: const TextStyle(color: Colors.white)),
+      content: TextField(controller: controller, autofocus: true, maxLength: 2000,
+        style: const TextStyle(color: Colors.white), decoration: _partyInputDecoration('Write a private message')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Send')),
+      ],
+    ));
+    if (send == true && controller.text.trim().isNotEmpty) {
+      try { await _partyService.sendDirectMessage(userId, controller.text); if (mounted) _info('Private message sent.'); }
+      catch (e) { if (mounted) _info('DM failed: $e'); }
+    }
+    controller.dispose();
+  }
+
+  Future<void> _runMiniProfileAction(String userId, String name, String action, Map<String, dynamic> profile) async {
+    try {
+      if (action == 'report') {
+        final reason = await showDialog<String>(context: context, builder: (d) => AlertDialog(
+          backgroundColor: _partyPanel, title: const Text('Report User', style: TextStyle(color: Colors.white)),
+          content: const Text('Report this user for inappropriate behaviour?', style: TextStyle(color: Colors.white70)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(d, 'Inappropriate behaviour'), child: const Text('Report')),
+          ],
+        ));
+        if (reason != null) { await _partyService.reportRoomUser(userId, reason, details: 'Reported from room ${widget.room.id}'); _info('Report submitted.'); }
+        return;
+      }
+      if (action == 'ban') {
+        final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
+          backgroundColor: _partyPanel, title: const Text('Permanently ban?', style: TextStyle(color: Colors.white)),
+          content: Text('$name will not be able to re-enter this room.', style: const TextStyle(color: Colors.white70)),
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Ban'))],
+        ));
+        if (ok != true) return;
+        await _partyService.banRoomMember(widget.room.dbId, userId);
+      } else {
+        await _partyService.manageRoomMember(widget.room.dbId, userId, action);
+      }
+      if (mounted) _info('Room action completed: $action');
+    } catch (e) { if (mounted) _info('Action failed: $e'); }
   }
 
   Future<void> _showActiveGamePanel() async {
@@ -1581,27 +1757,60 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _showOnlineViewers() async {
-    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
-      builder: (sheet) => SafeArea(child: SizedBox(height: 320, child: Column(children: [
-        const Padding(padding: EdgeInsets.all(16), child: Text('Online Singers', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
-        Expanded(child: ListView(children: activeUsers.map((user) => ListTile(
-          leading: const CircleAvatar(child: Icon(Icons.person)),
-          title: Text(user['display_name']?.toString() ?? 'Singer', style: const TextStyle(color: Colors.white)),
-          subtitle: const Text('Online', style: TextStyle(color: Colors.white54)),
-          trailing: _canManageRoles ? IconButton(
-            tooltip: 'Approve for locked-room entry',
-            icon: const Icon(Icons.verified_user, color: Color(0xFF72D6B2)),
-            onPressed: () async {
-              final id = user['user_id']?.toString() ?? '';
-              if (id.isEmpty) return;
-              try {
-                await _partyService.setRoomMemberApproved(widget.room.dbId, id, true);
-                if (mounted) _info('Member approved for locked-room entry.');
-              } catch (e) { if (mounted) _info('Approval failed: ' + e.toString()); }
-            },
-          ) : null,
-        )).toList())),
-      ]))),
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      backgroundColor: _partyPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) => SafeArea(child: SizedBox(height: MediaQuery.of(sheet).size.height * .62,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.all(16), child: Row(children: [
+            const Expanded(child: Text('Online Members', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+            Text('${activeUsers.length}', style: const TextStyle(color: Colors.white60)),
+          ])),
+          Expanded(child: ListView.builder(itemCount: activeUsers.length, itemBuilder: (ctx, index) {
+            final user = activeUsers[index];
+            final id = user['user_id']?.toString() ?? '';
+            final role = _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member');
+            return FutureBuilder<Map<String, dynamic>>(
+              future: _partyService.loadMiniProfile(id),
+              builder: (ctx, snap) {
+                final profile = snap.data ?? <String, dynamic>{};
+                final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
+                    ? profile['display_name'] as String : (profile['username'] as String? ?? 'Singer');
+                final avatar = profile['avatar_url'] as String? ?? '';
+                final frame = profile['room_frame_url'] as String? ?? '';
+                final family = profile['family'] as Map<String, dynamic>?;
+                final level = (profile['account_level'] as num?)?.toInt() ?? 1;
+                final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
+                return InkWell(onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    child: Row(children: [
+                      Stack(alignment: Alignment.center, children: [
+                        CircleAvatar(radius: 23, backgroundColor: Colors.white12,
+                          backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
+                          child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white) : null),
+                        if (hasFrame) Image.network(frame, width: 52, height: 52, fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      ]),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                        const SizedBox(height: 5),
+                        Wrap(children: [
+                          if (role == 'Owner') _profilePill('Owner', Colors.tealAccent),
+                          if (role == 'Admin' || role == 'Co-owner') _profilePill('Admin', Colors.deepOrangeAccent),
+                          if (role == 'Lead Singer') _profilePill('Lead Singer', Colors.purpleAccent),
+                          _profilePill('$level', Colors.lightBlueAccent, icon: Icons.diamond),
+                          if (family != null) _profilePill((family['tag'] ?? family['name'] ?? '').toString(), Colors.purpleAccent, icon: Icons.groups),
+                        ]),
+                      ])),
+                    ]),
+                  ));
+              },
+            );
+          })),
+        ]),
+      )),
     );
   }
 
