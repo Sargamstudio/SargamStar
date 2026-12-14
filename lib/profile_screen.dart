@@ -189,27 +189,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _changeProfileImage({required bool cover}) async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: cover ? 1800 : 900);
-    if (picked == null) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      _notice('Photo change karne ke liye pehle sign in karein.');
+      return;
+    }
+
     try {
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) throw StateError('Please sign in to change your photo.');
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 88,
+        maxWidth: cover ? 1800 : 900,
+      );
+      if (picked == null) return;
+
       final bytes = await picked.readAsBytes();
-      final ext = picked.name.contains('.') ? picked.name.split('.').last.toLowerCase() : 'jpg';
-      final path = user.id + '/' + (cover ? 'cover_' : 'avatar_') + DateTime.now().millisecondsSinceEpoch.toString() + '.' + ext;
-      final storage = Supabase.instance.client.storage.from('profile-media');
-      await storage.uploadBinary(path, bytes, fileOptions: FileOptions(upsert: true, contentType: 'image/' + ext));
+      if (bytes.isEmpty) throw StateError('Selected image is empty.');
+      final rawExt = picked.name.contains('.') ? picked.name.split('.').last.toLowerCase() : 'jpg';
+      final ext = const {'jpeg': 'jpg', 'png': 'png', 'webp': 'webp', 'gif': 'gif'}.containsKey(rawExt)
+          ? rawExt
+          : 'jpg';
+      final mime = ext == 'jpg' ? 'image/jpeg' : 'image/' + ext;
+      final path = user.id + '/' + (cover ? 'cover_' : 'avatar_') +
+          DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
+      final client = Supabase.instance.client;
+      final storage = client.storage.from('profile-media');
+
+      await storage.uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(
+          upsert: false,
+          contentType: mime,
+          cacheControl: '3600',
+        ),
+      );
       final url = storage.getPublicUrl(path);
-      await Supabase.instance.client.from('profiles').upsert({
-        'id': user.id,
-        if (cover) 'cover_url': url else 'avatar_url': url,
-      }, onConflict: 'id');
+
+      final existing = await client.from('profiles').select('id')
+          .eq('id', user.id).maybeSingle();
+      if (existing == null) {
+        final metadata = user.userMetadata ?? const <String, dynamic>{};
+        final displayName = (metadata['display_name'] ?? metadata['full_name'] ??
+            metadata['name'] ?? user.email?.split('@').first ?? 'Sargam Singer').toString();
+        await client.from('profiles').insert({
+          'id': user.id,
+          'display_name': displayName,
+          'bio': '',
+          'user_stars': 0,
+          'has_active_room_level_frame': false,
+          'vip_level': 0,
+          if (cover) 'cover_url': url else 'avatar_url': url,
+        });
+      } else {
+        await client.from('profiles').update({
+          if (cover) 'cover_url': url else 'avatar_url': url,
+        }).eq('id', user.id);
+      }
+
       if (!mounted) return;
-      setState(() { if (cover) { coverUrl = url; } else { avatarUrl = url; } });
+      setState(() {
+        if (cover) {
+          coverUrl = url;
+        } else {
+          avatarUrl = url;
+          UserSession.instance.avatarUrl = url;
+        }
+      });
       _notice(cover ? 'Background photo updated.' : 'Profile photo updated.');
     } catch (e) {
-      _notice('Photo upload failed. Check that the public profile-media storage bucket exists. ' + e.toString());
+      if (!mounted) return;
+      _notice('Photo update nahi ho paya: ' + e.toString());
     }
   }
 
