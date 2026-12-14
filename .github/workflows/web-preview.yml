@@ -26,6 +26,11 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Validate upload portal and bulk importer JavaScript
+        run: |
+          node --check docs/upload/app.js
+          node --check scripts/import_indian_songs.js
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
