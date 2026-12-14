@@ -148,6 +148,28 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      - name: Verify image picker Android plugin registration after package resolution
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          registrants = list(Path("android").rglob("GeneratedPluginRegistrant.java"))
+          if len(registrants) != 1:
+              raise SystemExit(f"Expected one GeneratedPluginRegistrant.java, found: {registrants}")
+          content = registrants[0].read_text()
+          required = {
+              "image_picker_android": "ImagePicker",
+              "shared_preferences_android": "SharedPreferences",
+              "jni": "JniPlugin",
+          }
+          missing = [name for name, symbol in required.items() if symbol not in content]
+          if missing:
+              raise SystemExit("Android plugin registration missing: " + ", ".join(missing))
+          activities = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+          if len(activities) != 1 or "FlutterActivity" not in activities[0].read_text():
+              raise SystemExit("MainActivity must extend FlutterActivity for automatic plugin registration.")
+          print("Verified image picker, shared preferences, and JNI Android plugins are registered.")
+          PY
+
       - name: Trace JNI dependency chain
         run: |
           flutter pub deps --style=compact | tee build-pub-deps.txt
