@@ -346,7 +346,6 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
         return _Song(
           title: item.title,
           artist: item.artistName,
-          language: item.language,
           duration: '$minutes:$seconds',
           tags: '${item.language} • Licensed',
           color: colors[entry.key % colors.length],
@@ -354,7 +353,6 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
           audioPath: item.audioPath,
           lyricsLrc: item.lyricsLrc,
           licenseName: item.licenseName,
-          licenseUrl: item.licenseUrl,
         );
       }).toList(growable: false);
       if (mounted) setState(() {
@@ -815,27 +813,23 @@ class _Song {
   const _Song({
     required this.title,
     required this.artist,
-    required this.language,
     required this.duration,
     required this.tags,
     required this.color,
     required this.icon,
     required this.audioPath,
     required this.licenseName,
-    required this.licenseUrl,
     this.lyricsLrc,
   });
 
   final String title;
   final String artist;
-  final String language;
   final String duration;
   final String tags;
   final Color color;
   final IconData icon;
   final String audioPath;
   final String licenseName;
-  final String licenseUrl;
   final String? lyricsLrc;
 }
 
