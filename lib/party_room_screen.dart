@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
 import 'services/song_catalog_service.dart';
 import 'party_room_song_picker.dart';
+import 'party_room_karaoke_player.dart';
 import 'services/party_voice_service.dart';
 import 'onboarding_auth_screen.dart';
 import 'widgets/luxury_gift_effect.dart';
@@ -418,6 +419,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String _roomBackgroundTheme = 'neon_laser_stage';
   String? _roomBackgroundUrl;
   final List<String> _songQueue = <String>[];
+  Map<String, dynamic>? _activePartySong;
   bool _micOn = false;
   bool _roomLocked = false;
   bool _roomIsLocked = false;
@@ -867,7 +869,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       _songSubscription = _partyService.watchSongQueue(widget.room.dbId).listen((rows) {
         if (!mounted) return;
-        setState(() { _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song')); });
+        final playable = rows.where((row) => row['playback_started_at'] != null &&
+            row['audio_path'] is String && (row['audio_path'] as String).isNotEmpty).toList();
+        setState(() {
+          _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song'));
+          _activePartySong = playable.isEmpty ? null : Map<String, dynamic>.from(playable.last);
+        });
       }, onError: (Object error) { if (mounted) _info('Song queue update failed: ' + error.toString()); });
       _memberSubscription = _partyService.watchRoomMembers(widget.room.dbId).listen((rows) {
         if (!mounted) return;
@@ -1302,7 +1309,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-      await _partyService.requestCatalogSong(widget.room.dbId, requester, song);
+      await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
       await _voiceService.connect(widget.room.dbId);
       await _voiceService.setMicrophoneEnabled(true);
       if (!mounted) return;
@@ -1909,6 +1916,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               icon: const Icon(Icons.keyboard_arrow_up), label: const Text('Restore room')))
           : Stack(clipBehavior: Clip.none, children: [
               if (_isMultiMode) Positioned(top: 0, left: 0, right: 0, child: _buildSeats()),
+              if (_activePartySong != null)
+                Positioned(top: 190, left: 14, right: 14,
+                  child: PartyRoomKaraokePlayer(
+                    key: ValueKey(_activePartySong!['id']),
+                    song: _activePartySong!,
+                  )),
               if (!_isMultiMode)
                 Positioned(right: 14, bottom: 130, child: _buildSingButton()),
               if (!_isMultiMode && _micOn && _activeSongTitle != null)
