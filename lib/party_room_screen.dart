@@ -2659,7 +2659,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       // Solo Mode already has the prominent Sing action on the stage.
       // Do not show a second, confusing mic-mute button in the chat dock.
       if (_isMultiMode)
-        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
+        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic)
+      else
+        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _toggleSoloMic),
       if (_activeSongTitle != null) const SizedBox(width: 5),
       if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
