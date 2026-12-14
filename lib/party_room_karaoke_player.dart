@@ -28,8 +28,6 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   bool _loading = true;
   String? _error;
 
-  String get _songId => widget.song['id']?.toString() ?? '';
-
   @override
   void initState() {
     super.initState();
