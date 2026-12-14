@@ -1943,7 +1943,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           title: 'Multi Mode', subtitle: 'Up to 8 users on mic, group chat & singing'),
         const SizedBox(height: 10),
         _modeCard(dialogContext, multi: false, icon: Icons.mic_external_on_rounded,
-          title: 'Solo Mode', subtitle: 'Single-singer karaoke stage with song queue'),
+          title: 'Solo Mode', subtitle: 'Single-singer karaoke stage'),
       ]),
     ));
   }
@@ -2037,9 +2037,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               icon: const Icon(Icons.keyboard_arrow_up), label: const Text('Restore room')))
           : Stack(clipBehavior: Clip.none, children: [
               if (_isMultiMode) Positioned(top: 0, left: 0, right: 0, child: _buildSeats()),
-              if (_queuedPartySongs.isNotEmpty)
-                Positioned(left: 14, right: 14, bottom: 185, height: 78,
-                  child: _buildSongQueuePanel()),
               if (_activePartySong != null)
                 Positioned(top: 190, left: 14, right: 14,
                   child: PartyRoomKaraokePlayer(
@@ -2510,63 +2507,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return userId != null &&
         (song['requested_by'] == userId || widget.room.hostUserId == userId);
   }
-
-  Widget _buildSongQueuePanel() => Container(
-    padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-    decoration: BoxDecoration(
-      color: const Color(0xE8171428),
-      borderRadius: BorderRadius.circular(13),
-      border: Border.all(color: const Color(0x66FF6C9A)),
-    ),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.queue_music_rounded, color: Color(0xFFFF86A8), size: 13),
-        const SizedBox(width: 5),
-        Text('SONG QUEUE · ${_queuedPartySongs.length}',
-          style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
-      ]),
-      const SizedBox(height: 4),
-      Expanded(child: ListView(
-        reverse: true,
-        scrollDirection: Axis.horizontal,
-        children: _queuedPartySongs.map((song) {
-          final title = song['title'] as String? ?? 'Song';
-          final requester = song['requester_name'] as String? ?? 'Singer';
-          final active = song['playback_started_at'] != null;
-          return Container(
-            width: 190,
-            margin: const EdgeInsets.only(left: 7),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(color: Colors.white.withOpacity(.06),
-              borderRadius: BorderRadius.circular(9)),
-            child: Row(children: [
-              Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                Text(active ? 'Playing · $requester' : 'Queued · $requester',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white54, fontSize: 8)),
-              ])),
-              if (_canManageQueuedSong(song)) ...[
-                const SizedBox(width: 4),
-                GestureDetector(
-                  onTap: () => _finishQueuedPartySong(song),
-                  child: const Padding(padding: EdgeInsets.all(3),
-                    child: Text('Finish', style: TextStyle(color: Color(0xFF70E5B3), fontSize: 8, fontWeight: FontWeight.w900))),
-                ),
-                GestureDetector(
-                  onTap: () => _cutQueuedPartySong(song),
-                  child: const Padding(padding: EdgeInsets.all(3),
-                    child: Text('Cut', style: TextStyle(color: Color(0xFFFF8CA8), fontSize: 8, fontWeight: FontWeight.w900))),
-                ),
-              ],
-            ]),
-          );
-        }).toList(),
-      )),
-    ]),
-  );
 
   Widget _buildActions() => Container(
     padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
