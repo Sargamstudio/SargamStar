@@ -1,0 +1,13 @@
+{
+  "name": "sargamstar-song-import",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Bulk import licensed karaoke assets into Sargam Star Supabase catalog",
+  "type": "commonjs",
+  "scripts": {
+    "import": "node import_indian_songs.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.116.0"
+  }
+}
