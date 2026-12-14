@@ -799,7 +799,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _partyService.loadSeatLocks(widget.room.dbId),
       ]);
       final initial = initialResults[0] as List<Map<String, dynamic>>;
-      final queuedSongs = initialResults[1] as List<Map<String, dynamic>>;
+      final queuedSongs = (initialResults[1] as List<Map<String, dynamic>>).where((row) {
+        final startedText = row['playback_started_at'] as String?;
+        if (startedText == null) return true; // Keep songs that are waiting in the queue.
+        final startedAt = DateTime.tryParse(startedText)?.toUtc();
+        if (startedAt == null) return false;
+        final duration = (row['duration_seconds'] as num?)?.toInt() ?? 180;
+        final elapsed = DateTime.now().toUtc().difference(startedAt).inSeconds;
+        return elapsed >= -15 && elapsed <= duration + 12;
+      }).toList();
       final initialSeats = initialResults[2] as List<Map<String, dynamic>>;
       final initialMembers = initialResults[3] as List<Map<String, dynamic>>;
       final initialRoomSettings = initialResults[4] as Map<String, dynamic>;
@@ -875,21 +883,25 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _songSubscription = _partyService.watchSongQueue(widget.room.dbId).listen((rows) {
         if (!mounted) return;
         final now = DateTime.now().toUtc();
-        // A queue row can remain marked "queued" after its playback window
-        // has ended. Do not resurrect an old recording when someone enters.
-        final playable = rows.where((row) {
-          final path = row['audio_path'];
+        // Keep unstarted requests in the waiting queue, but remove stale
+        // playback rows completely so they cannot reappear as a song card.
+        final visibleRows = rows.where((row) {
           final startedText = row['playback_started_at'] as String?;
-          if (path is! String || path.trim().isEmpty || startedText == null) return false;
+          if (startedText == null) return true;
           final startedAt = DateTime.tryParse(startedText)?.toUtc();
           if (startedAt == null) return false;
           final durationSeconds = (row['duration_seconds'] as num?)?.toInt() ?? 180;
           final elapsed = now.difference(startedAt).inSeconds;
-          return elapsed <= durationSeconds + 12;
+          return elapsed >= -15 && elapsed <= durationSeconds + 12;
+        }).toList();
+        final playable = visibleRows.where((row) {
+          final path = row['audio_path'];
+          return path is String && path.trim().isNotEmpty &&
+              row['playback_started_at'] != null;
         }).toList();
         setState(() {
-          _songQueue..clear()..addAll(rows.map((r) => r['title'] as String? ?? 'Song'));
-          _queuedPartySongs..clear()..addAll(rows.map((r) => Map<String, dynamic>.from(r)));
+          _songQueue..clear()..addAll(visibleRows.map((r) => r['title'] as String? ?? 'Song'));
+          _queuedPartySongs..clear()..addAll(visibleRows.map((r) => Map<String, dynamic>.from(r)));
           _activePartySong = playable.isEmpty ? null : Map<String, dynamic>.from(playable.last);
         });
       }, onError: (Object error) { if (mounted) _info('Song queue update failed: ' + error.toString()); });
