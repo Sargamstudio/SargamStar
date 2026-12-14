@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'services/lrc_parser.dart';
 import 'services/song_catalog_service.dart';
+import 'live_voice_effect_sheet.dart';
 
 /// Plays a room queue item at its server-scheduled UTC start time and follows
 /// its LRC lyrics using the actual audio playback position.
@@ -13,12 +14,18 @@ class PartyRoomKaraokePlayer extends StatefulWidget {
     this.canManageSong = false,
     this.onFinish,
     this.onCut,
+    this.initialVoiceEffect = 'Original',
+    this.onVoiceEffectChanged,
+    this.onVoiceVolumeChanged,
   });
 
   final Map<String, dynamic> song;
   final bool canManageSong;
   final VoidCallback? onFinish;
   final VoidCallback? onCut;
+  final String initialVoiceEffect;
+  final ValueChanged<String>? onVoiceEffectChanged;
+  final ValueChanged<double>? onVoiceVolumeChanged;
 
   @override
   State<PartyRoomKaraokePlayer> createState() => _PartyRoomKaraokePlayerState();
@@ -32,6 +39,10 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   List<LrcLyricLine> _lyrics = const [];
   int _activeLine = -1;
   bool _loading = true;
+  late String _voiceEffect = widget.initialVoiceEffect;
+  double _voiceVolume = 1.0;
+  double _musicVolume = .8;
+  int _pitchShift = 0;
   String? _error;
 
   @override
@@ -65,7 +76,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       if (!mounted) return;
       _lyrics = LrcParser.parse(widget.song['lyrics_lrc'] as String? ?? '');
       await _player.setUrl(audioUrl);
-      await _player.setVolume(0.8);
+      await _player.setVolume(_musicVolume);
 
       final scheduledText = widget.song['playback_started_at'] as String?;
       final scheduledAt = scheduledText == null ? DateTime.now().toUtc() : DateTime.parse(scheduledText).toUtc();
@@ -108,6 +119,29 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
         });
       }
     }
+  }
+
+  Future<void> _openAudioSettings() async {
+    await LiveVoiceEffectSheet.show(
+      context,
+      initialEffect: _voiceEffect,
+      voiceVolume: _voiceVolume,
+      musicVolume: _musicVolume,
+      pitchShift: _pitchShift,
+      onEffectChanged: (effect) {
+        setState(() => _voiceEffect = effect);
+        widget.onVoiceEffectChanged?.call(effect);
+      },
+      onVoiceVolumeChanged: (value) {
+        setState(() => _voiceVolume = value);
+        widget.onVoiceVolumeChanged?.call(value);
+      },
+      onMusicVolumeChanged: (value) {
+        setState(() => _musicVolume = value);
+        _player.setVolume(value);
+      },
+      onPitchShiftChanged: (value) => setState(() => _pitchShift = value),
+    );
   }
 
   @override
@@ -171,6 +205,22 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
               ),
             )),
           )),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.center,
+          child: OutlinedButton.icon(
+            onPressed: _loading || _error != null ? null : _openAudioSettings,
+            icon: const Icon(Icons.graphic_eq_rounded, size: 16),
+            label: Text('Effect · $_voiceEffect'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFFF7CA0)),
+              backgroundColor: const Color(0x22FF557F),
+              minimumSize: const Size(130, 34),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            ),
+          ),
+        ),
         const SizedBox(height: 3),
         StreamBuilder<Duration>(
           stream: _player.positionStream,
