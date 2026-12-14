@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions> {
   dynamic _context;
   dynamic _source;
+  dynamic _inputGain;
   dynamic _filter;
   dynamic _delay;
   dynamic _feedback;
@@ -17,6 +18,7 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
   dynamic _modulator;
   dynamic _processedTrack;
   String _selectedEffect = 'original';
+  double _voiceVolume = 1.0;
 
   @override
   String get name => 'sargam-party-voice-effects';
@@ -25,8 +27,13 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
   MediaStreamTrack? get processedTrack => _processedTrack as MediaStreamTrack?;
 
   void setEffect(String effect) {
-    _selectedEffect = effect;
+    _selectedEffect = effect.toLowerCase();
     _applyEffect();
+  }
+
+  void setVoiceVolume(double volume) {
+    _voiceVolume = volume.clamp(0.0, 1.0).toDouble();
+    if (_inputGain != null) _inputGain.gain.value = _voiceVolume;
   }
 
   @override
@@ -39,6 +46,8 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
     final inputStream = web.MediaStream();
     inputStream.addTrack(options.track as dynamic);
     _source = _context.createMediaStreamSource(inputStream);
+    _inputGain = _context.createGain();
+    _inputGain.gain.value = _voiceVolume;
     _filter = _context.createBiquadFilter();
     _delay = _context.createDelay(1.0);
     _feedback = _context.createGain();
@@ -56,7 +65,8 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
     _dry.gain.value = 1;
     _wet.gain.value = 0;
 
-    _source.connect(_filter);
+    _source.connect(_inputGain);
+    _inputGain.connect(_filter);
     _filter.connect(_dry);
     _dry.connect(_destination);
     _filter.connect(_delay);
@@ -90,6 +100,36 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
     _modulator.gain.value = 0;
 
     switch (_selectedEffect) {
+      case 'studio':
+        _delay.delayTime.value = 0.065;
+        _feedback.gain.value = 0.24;
+        _dry.gain.value = 0.94;
+        _wet.gain.value = 0.24;
+        break;
+      case 'ktv':
+        _delay.delayTime.value = 0.12;
+        _feedback.gain.value = 0.42;
+        _dry.gain.value = 0.84;
+        _wet.gain.value = 0.38;
+        break;
+      case 'concert':
+        _delay.delayTime.value = 0.24;
+        _feedback.gain.value = 0.58;
+        _dry.gain.value = 0.78;
+        _wet.gain.value = 0.68;
+        break;
+      case 'hall':
+        _delay.delayTime.value = 0.19;
+        _feedback.gain.value = 0.62;
+        _dry.gain.value = 0.82;
+        _wet.gain.value = 0.58;
+        break;
+      case 'warm':
+        _filter.type = 'lowshelf';
+        _filter.frequency.value = 260;
+        _filter.Q.value = 0.7;
+        _dry.gain.value = 1;
+        break;
       case 'echo':
         _delay.delayTime.value = 0.28;
         _feedback.gain.value = 0.38;
@@ -142,11 +182,12 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
   @override
   Future<void> destroy() async {
     try { _oscillator?.stop(); } catch (_) {}
-    for (final node in [_source, _filter, _delay, _feedback, _dry, _wet, _oscillator, _modulator]) {
+    for (final node in [_source, _inputGain, _filter, _delay, _feedback, _dry, _wet, _oscillator, _modulator]) {
       try { node?.disconnect(); } catch (_) {}
     }
     _context = null;
     _source = null;
+    _inputGain = null;
     _filter = null;
     _delay = null;
     _feedback = null;
