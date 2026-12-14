@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -53,6 +54,24 @@ class PartyVoiceService {
       await room.disconnect();
       throw StateError('Live voice connection failed: $error');
     }
+  }
+
+  // Solo Mode uses the browser's native microphone permission prompt on Web.
+  // Keep the existing Multi Mode permission path unchanged.
+  Future<void> setSoloMicrophoneEnabled(bool enabled) async {
+    final room = _room;
+    if (room == null) throw StateError('Join the voice room first.');
+    final participant = room.localParticipant;
+    if (participant == null) throw StateError('Voice participant is not ready yet.');
+    if (enabled && !kIsWeb) {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        throw StateError(permission.isPermanentlyDenied
+            ? 'Microphone permission is blocked. Open Android Settings > Apps > SargamStar > Permissions > Microphone and allow it.'
+            : 'Microphone permission is required to speak in Party Room.');
+      }
+    }
+    await participant.setMicrophoneEnabled(enabled);
   }
 
   Future<void> setMicrophoneEnabled(bool enabled) async {
