@@ -2037,7 +2037,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     song: _activePartySong!,
                   )),
               if (!_isMultiMode)
-                Positioned(right: 14, bottom: 130, child: _buildSingButton()),
+                Positioned(right: 14, bottom: 138, child: _buildSingButton()),
               if (!_isMultiMode && _micOn && _activeSongTitle != null)
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2182,8 +2182,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
     Widget _buildSingButton() => SizedBox(
-    width: 55,
-    height: 55,
+    width: 59,
+    height: 59,
     child: DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -2211,7 +2211,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.mic, color: Colors.white, size: 27),
+              Icon(Icons.mic, color: Colors.white, size: 29),
               Text('Sing', style: TextStyle(
                 color: Colors.white, fontSize: 9, height: 1.0,
                 fontWeight: FontWeight.w800,
@@ -2523,7 +2523,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         await _voiceService.connect(widget.room.dbId);
         await _voiceService.setSoloMicrophoneEnabled(true);
       } else {
-        await _voiceService.setMicrophoneEnabled(false);
+        await _voiceService.setSoloMicrophoneEnabled(false);
       }
       if (!mounted) return;
       setState(() => _micOn = enable);
@@ -2536,16 +2536,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Widget _soloMicButton() => SizedBox(
-    width: 42, height: 42,
+    width: 44, height: 44,
     child: Material(
       color: const Color(0xFF20202D),
       shape: const CircleBorder(),
-      child: IconButton(
-        tooltip: 'Solo microphone',
-        onPressed: _micBusy ? null : _toggleSoloMic,
-        icon: _micBusy
-          ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-          : Icon(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, color: Colors.white, size: 19),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _micBusy ? null : _toggleSoloMic,
+        child: Center(
+          child: _micBusy
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : Icon(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, color: Colors.white, size: 21),
+        ),
       ),
     ),
   );
@@ -3020,7 +3023,20 @@ class _RoomTreasureChest extends StatelessWidget {
       decoration:BoxDecoration(color:const Color(0xDD1A1025),borderRadius:BorderRadius.circular(15),
         border:Border.all(color:const Color(0xFFFFD36B).withOpacity(.65))),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
-        InkWell(onTap:ready?onClaim:null,child:Text(ready?'🎁':'🧰',style:const TextStyle(fontSize:31))),
+        InkWell(
+          onTap: ready ? onClaim : null,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 42, height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFFFFD36B).withOpacity(.13),
+              border: Border.all(color: const Color(0xFFFFD36B).withOpacity(.55)),
+            ),
+            child: Text(ready ? '🎁' : '🧰', style: const TextStyle(fontSize: 27)),
+          ),
+        ),
         Text(ready?'CLAIM':seconds!=null?'Ready in ${seconds}s':'TREASURE',
           style:const TextStyle(color:Color(0xFFFFD36B),fontSize:8,fontWeight:FontWeight.w900)),
         const SizedBox(height:4),
