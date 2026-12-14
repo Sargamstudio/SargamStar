@@ -548,9 +548,9 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   static const Color bg = Color(0xFF101018);
   static const Color panel = Color(0xFF1B1B27);
   static const Color muted = Color(0xFF9A9AAC);
-  static const List<String> effects = ['Original', 'Karaoke', 'Studio', 'Concert', 'Echo', 'Warm', 'Party', 'Hall', 'Supernatural', 'Distant', 'Vinyl'];
+  static const List<String> effects = ['None', 'Custom', 'Studio', 'Karaoke', 'Superstar', 'Gig', 'Party', 'Pop'];
 
-  String _effect = 'Original';
+  String _effect = 'None';
   double _reverb = .35;
   double _sync = 0;
   double _voiceVolume = 1;
@@ -830,17 +830,14 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
 
   IconData _effectIcon(String name) {
     switch (name) {
-      case 'Original': return Icons.mic_none_rounded;
+      case 'None': return Icons.mic_none_rounded;
+      case 'Custom': return Icons.tune_rounded;
+      case 'Studio': return Icons.studio_rounded;
       case 'Karaoke': return Icons.graphic_eq_rounded;
-      case 'Studio': return Icons.music_note_rounded;
-      case 'Concert': return Icons.groups_rounded;
-      case 'Echo': return Icons.waves_rounded;
-      case 'Warm': return Icons.wb_sunny_rounded;
+      case 'Superstar': return Icons.auto_awesome_rounded;
+      case 'Gig': return Icons.mic_external_on_rounded;
       case 'Party': return Icons.celebration_rounded;
-      case 'Hall': return Icons.account_balance_rounded;
-      case 'Supernatural': return Icons.auto_awesome_rounded;
-      case 'Distant': return Icons.spatial_audio_off_rounded;
-      case 'Vinyl': return Icons.album_rounded;
+      case 'Pop': return Icons.album_rounded;
       default: return Icons.graphic_eq_rounded;
     }
   }
