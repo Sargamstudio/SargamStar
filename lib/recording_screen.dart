@@ -476,9 +476,9 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   static const Color bg = Color(0xFF101018);
   static const Color panel = Color(0xFF1B1B27);
   static const Color muted = Color(0xFF9A9AAC);
-  static const List<String> effects = ['None', 'Studio', 'Distant', 'Warm', 'Vinyl', 'Party', 'Supernatural', 'Hall'];
+  static const List<String> effects = ['Original', 'Karaoke', 'Studio', 'Concert', 'Echo', 'Warm', 'Party', 'Hall', 'Supernatural', 'Distant', 'Vinyl'];
 
-  String _effect = 'None';
+  String _effect = 'Original';
   double _reverb = .35;
   double _sync = 0;
   double _voiceVolume = 1;
@@ -709,7 +709,9 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('VOICE EFFECTS', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 5),
-        Text(_effectsService.isSupported ? 'Select a preset and apply it to your recorded WAV audio.' : 'Offline effects are supported in the Android app; web preview keeps the original audio.', style: const TextStyle(color: muted, fontSize: 10)),
+        const Text('All voice effects are FREE. No Gold Coins or Silver Coins are charged.', style: TextStyle(color: Color(0xFF71D6A5), fontSize: 11, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(_effectsService.isSupported ? 'Choose a sound style, apply it, then preview your recording.' : 'Offline effects are supported in the Android app; web preview keeps the original audio.', style: const TextStyle(color: muted, fontSize: 10)),
         const SizedBox(height: 13),
         Wrap(spacing: 8, runSpacing: 9, children: effects.map((name) {
           final selected = _effect == name;
