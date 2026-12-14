@@ -36,9 +36,16 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
     if (_inputGain != null) _inputGain.gain.value = _voiceVolume;
   }
 
+  /// Create/resume Web Audio while the user's microphone tap still has
+  /// browser user activation. LiveKit may connect over the network afterward.
+  Future<void> prepare() async {
+    _context ??= web.AudioContext();
+    await _context.resume();
+  }
+
   @override
   Future<void> init(AudioProcessorOptions options) async {
-    _context = web.AudioContext();
+    _context ??= web.AudioContext();
     final inputStream = web.MediaStream();
     inputStream.addTrack(options.track as dynamic);
     _source = _context.createMediaStreamSource(inputStream);
