@@ -87,6 +87,12 @@ class SongCatalogService {
   }
 
   Future<String> createAudioUrl(String audioPath) {
+    // Publicly hosted tracks with an approved open license can be streamed
+    // directly; uploaded private-bucket tracks still use short-lived URLs.
+    final uri = Uri.tryParse(audioPath);
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+      return Future<String>.value(audioPath);
+    }
     return _client.storage.from('song-catalog').createSignedUrl(audioPath, 3600);
   }
 
