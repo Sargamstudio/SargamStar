@@ -48,16 +48,8 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   String? _recordingError;
   bool _paused = false, _hook = true, _finished = false, _recording = false, _pitchAnalyzed = false;
 
-  final List<_LyricLine> _lyrics = const [
-    _LyricLine('दिल की राहों में', _Part.a),
-    _LyricLine('तेरा ही नाम है', _Part.b),
-    _LyricLine('हम दोनों का ये', _Part.together),
-    _LyricLine('एक नया अरमान है', _Part.together),
-    _LyricLine('चाँदनी रातों में', _Part.a),
-    _LyricLine('सपनों की बातें हैं', _Part.b),
-    _LyricLine('साथ चलें हम यूँ', _Part.together),
-    _LyricLine('मंज़िलें पास हैं', _Part.together),
-  ];
+  // Real, time-synced lyrics are not yet available for the sample catalogue.
+  final List<_LyricLine> _lyrics = const [];
 
   @override
   void initState() {
@@ -293,7 +285,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           children: [
             if (_recordingError != null)
               Padding(padding: const EdgeInsets.all(12), child: Text(_recordingError!, style: const TextStyle(color: Colors.redAccent))),
-            _scorePanel(),
+            _recordingHeader(),
             Expanded(child: _lyricsPanel()),
             _volumePanel(),
             _controls(),
@@ -303,55 +295,51 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     );
   }
 
-  Widget _scorePanel() {
+  Widget _recordingHeader() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: .06))),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 62, height: 62,
-            child: Stack(alignment: Alignment.center, children: [
-              SizedBox(width: 58, height: 58,
-                child: CircularProgressIndicator(value: _score / 100, strokeWidth: 5,
-                    backgroundColor: Colors.white12, valueColor: AlwaysStoppedAnimation<Color>(_gradeColor))),
-              Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(_pitchAnalyzed ? _score.round().toString() : '--', style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-                const Text('SCORE', style: TextStyle(color: muted, fontSize: 7)),
-              ]),
-            ]),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(children: [
+        Container(
+          width: 42, height: 42,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              colors: [Color(0xFFFF4D85), Color(0xFFFF8A5B)],
+            ),
           ),
-          const SizedBox(width: 13),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('PITCH STABILITY • ESTIMATE ONLY', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+          child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 23),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.songName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
             const SizedBox(height: 3),
-            Text(_grade, style: TextStyle(color: _gradeColor, fontSize: 27, height: 1, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
-            Row(children: ['A', 'S', 'SS', 'SSS'].map((g) {
-              final active = g == _grade;
-              return Expanded(child: Container(
-                margin: const EdgeInsets.only(right: 4),
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                decoration: BoxDecoration(
-                  color: active ? _gradeColor.withValues(alpha: .2) : Colors.white.withValues(alpha: .05),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: active ? _gradeColor : Colors.transparent),
-                ),
-                child: Text(g, textAlign: TextAlign.center,
-                    style: TextStyle(color: active ? _gradeColor : muted, fontSize: 9, fontWeight: FontWeight.w900)),
-              ));
-            }).toList()),
-          ])),
-          const SizedBox(width: 8),
-          Column(children: [
-            const Icon(Icons.fiber_manual_record, color: Color(0xFFFF526F), size: 9),
-            const SizedBox(height: 3),
+            Text(widget.artistName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: muted, fontSize: 10)),
+          ],
+        )),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFF4D85).withValues(alpha: .13),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.fiber_manual_record_rounded,
+              color: _recording && !_paused ? const Color(0xFFFF526F) : muted, size: 9),
+            const SizedBox(width: 5),
             Text(_time, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
           ]),
-        ],
-      ),
+        ),
+      ]),
     );
   }
 
@@ -392,7 +380,15 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             },
           ),
         )),
-        const Text('Lyrics preview • sample lines', style: TextStyle(color: muted, fontSize: 9)),
+        if (_lyrics.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 22),
+            child: Text(
+              'Lyrics are not available for this track yet',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
+          ),
       ]),
     );
   }
@@ -440,34 +436,102 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
 
   Widget _controls() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: const BoxDecoration(color: Color(0xFF171721), border: Border(top: BorderSide(color: Colors.white10))),
-      child: SafeArea(top: false, child: Column(children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _action(Icons.videocam_off, 'Camera unavailable',
-              () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Camera recording is not enabled in this build yet.')))),
-          _action(Icons.short_text_rounded, _hook ? 'Hook: On' : 'Full song',
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: const BoxDecoration(
+        color: Color(0xFF171721),
+        border: Border(top: BorderSide(color: Colors.white10)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _action(Icons.restart_alt_rounded, 'Restart', _restart),
+            _action(Icons.short_text_rounded, _hook ? '40s Hook' : 'Full song',
               () => setState(() => _hook = !_hook), active: _hook),
-          _action(Icons.restart_alt_rounded, 'Restart', _restart),
+            _action(Icons.videocam_outlined, 'Video',
+              _captureUnavailable),
+          ]),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _roundControl(
+                icon: Icons.check_rounded,
+                label: 'Finish',
+                color: const Color(0xFF343443),
+                onTap: _finish,
+                size: 48,
+              ),
+              const SizedBox(width: 28),
+              GestureDetector(
+                onTap: _togglePause,
+                child: Container(
+                  width: 76, height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFF416C),
+                    border: Border.all(color: Colors.white, width: 4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF416C).withValues(alpha: .35),
+                        blurRadius: 18, spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    !_recording || _paused ? Icons.mic_rounded : Icons.pause_rounded,
+                    color: Colors.white, size: 34,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 28),
+              _roundControl(
+                icon: _paused ? Icons.play_arrow_rounded : Icons.stop_rounded,
+                label: _paused ? 'Resume' : 'Pause',
+                color: const Color(0xFF343443),
+                onTap: _togglePause,
+                size: 48,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            !_recording ? 'Tap the microphone to start' : _paused ? 'Recording paused' : 'Recording • sing along',
+            style: const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600),
+          ),
         ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(
-            onPressed: _togglePause,
-            icon: Icon(!_recording ? Icons.mic_rounded : _paused ? Icons.play_arrow : Icons.pause),
-            label: Text(!_recording ? 'Start' : _paused ? 'Resume' : 'Pause'),
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24), padding: const EdgeInsets.symmetric(vertical: 13)),
-          )),
-          const SizedBox(width: 10),
-          Expanded(flex: 2, child: ElevatedButton.icon(
-            onPressed: _finish,
-            icon: const Icon(Icons.check_circle_outline_rounded),
-            label: const Text('Finish'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
-          )),
+      ),
+    );
+  }
+
+  void _captureUnavailable() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Video recording is not enabled on this screen yet.')),
+    );
+  }
+
+  Widget _roundControl({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+    required double size,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(30),
+      child: SizedBox(
+        width: 58,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: size, height: size,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: Icon(icon, color: Colors.white, size: 23),
+          ),
+          const SizedBox(height: 5),
+          Text(label, style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
         ]),
-      ])),
+      ),
     );
   }
 
