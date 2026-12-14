@@ -3061,9 +3061,8 @@ class _RoomTreasureChest extends StatelessWidget {
     final progress=(currentExp/target).clamp(0.0,1.0);
     final seconds=readyAt==null?null:readyAt!.difference(DateTime.now()).inSeconds.clamp(0,10);
     final ready=readyAt!=null && seconds==0;
-    return Material(color:Colors.transparent,child:Container(width:72,padding:const EdgeInsets.all(7),
-      decoration:BoxDecoration(color:const Color(0xDD1A1025),borderRadius:BorderRadius.circular(15),
-        border:Border.all(color:const Color(0xFFFFD36B).withOpacity(.65))),
+    return Material(color:Colors.transparent,child:SizedBox(width:72,
+      child:Padding(padding:const EdgeInsets.all(7),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         InkWell(
           onTap: ready ? onClaim : null,
@@ -3086,6 +3085,6 @@ class _RoomTreasureChest extends StatelessWidget {
           backgroundColor:Colors.white12,color:const Color(0xFFFFC857))),
         const SizedBox(height:2),
         Text('$currentExp / $target',style:const TextStyle(color:Colors.white70,fontSize:7)),
-      ])));
+      ]))));
   }
 }
