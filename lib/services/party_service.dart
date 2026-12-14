@@ -276,6 +276,8 @@ class PartyService {
 
   Future<Map<String, dynamic>> loadMiniProfile(String userId) async {
     final profile = await loadPublicProfile(userId);
+    final giftWallet = await _client.from('singer_gift_wallets')
+        .select('diamond_balance').eq('user_id', userId).maybeSingle();
     final progress = await _client.from('singer_progress')
         .select('level').eq('user_id', userId).maybeSingle();
     final followers = await _client.from('singer_follows')
@@ -301,6 +303,7 @@ class PartyService {
     }
     return <String, dynamic>{
       ...profile,
+      'diamond_balance': (giftWallet?['diamond_balance'] as num?)?.toInt() ?? 0,
       'account_level': (progress?['level'] as num?)?.toInt() ?? 1,
       'followers_count': followers.length,
       'following_count': following.length,
