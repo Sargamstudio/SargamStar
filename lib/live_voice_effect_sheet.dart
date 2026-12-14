@@ -66,7 +66,7 @@ class _LiveVoiceEffectSheetState extends State<LiveVoiceEffectSheet> {
   static const _presets = <(String, IconData)>[
     ('Original', Icons.mic_none_rounded),
     ('Studio', Icons.graphic_eq_rounded),
-    ('KTV', Icons.spatial_audio_rounded),
+    ('KTV', Icons.headphones_rounded),
     ('Concert', Icons.speaker_group_rounded),
     ('Hall', Icons.account_balance_rounded),
     ('Warm', Icons.wb_sunny_outlined),
