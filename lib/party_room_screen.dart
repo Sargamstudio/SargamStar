@@ -455,7 +455,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     'lead_singer' => 'Lead Singer', 'singer' => 'Member', _ => role,
   };
   List<Map<String, dynamic>> _includeCurrentUserPresence(List<Map<String, dynamic>> rows) {
-    final uid = Supabase.instance.client.auth.currentUser?.id;
     // Online presence must come only from the server membership table.
     // Never synthesize the current user: that can display phantom members.
     return rows;
