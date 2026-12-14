@@ -2056,7 +2056,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Widget _buildHostSeat() {
     final seat = _ownerSeat;
     final occupied = seat != null;
-    final avatar = occupied ? _seatAvatarUrls[seat.userId] : null;
+    final avatar = occupied ? _seatAvatarUrls[seat!.userId] : null;
     return InkWell(
       onTap: _takeOwnerSeat,
       borderRadius: BorderRadius.circular(18),
@@ -2070,15 +2070,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             child: !occupied
               ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
               : (avatar == null || avatar.isEmpty
-                  ? Text(seat.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
+                  ? Text(seat!.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
                   : null),
           )),
         const SizedBox(height: 3),
-        Text(occupied ? seat.name : 'Owner Seat', maxLines: 1, overflow: TextOverflow.ellipsis,
+        Text(occupied ? seat!.name : 'Owner Seat', maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
         const SizedBox(height: 9),
-        Text(occupied ? 'No.0 · ${seat.role}' : 'No.0 · Available to Admin',
+        Text(occupied ? 'No.0 · ${seat!.role}' : 'No.0 · Available to Admin',
           style: const TextStyle(color: Colors.white60, fontSize: 10)),
       ]),
     );
