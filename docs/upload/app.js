@@ -102,7 +102,7 @@
     const audio = $('audio').files[0];
     const cover = $('cover').files[0];
     const lyrics = $('lyrics').value.trim();
-    if (!audio || !cover) return setStatus('uploadStatus', 'Choose both karaoke audio and a cover image.', 'error');
+    if (!audio) return setStatus('uploadStatus', 'Choose a karaoke audio file.', 'error');
     if (!/^\s*\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/m.test(lyrics)) return setStatus('uploadStatus', 'Add valid timestamped LRC lyrics before uploading.', 'error');
     if (!$('rightsConfirm').checked) return setStatus('uploadStatus', 'Confirm the rights declaration first.', 'error');
     if (audio.size > 100 * 1024 * 1024) return setStatus('uploadStatus', 'Audio file exceeds the 100 MB limit.', 'error');
@@ -118,9 +118,13 @@
       setStatus('uploadStatus', 'Uploading karaoke audio…');
       await uploadWithProgress(audioPath, audio, (fraction) => $('progressBar').style.width = Math.round(fraction * 70) + '%');
       uploaded.push(audioPath);
-      setStatus('uploadStatus', 'Uploading cover image…');
-      await uploadWithProgress(coverPath, cover, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 25)) + '%');
-      uploaded.push(coverPath);
+      if (cover) {
+        setStatus('uploadStatus', 'Uploading cover image…');
+        await uploadWithProgress(coverPath, cover, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 25)) + '%');
+        uploaded.push(coverPath);
+      } else {
+        $('progressBar').style.width = '95%';
+      }
 
       const duration = await new Promise((resolve) => {
         const probe = new Audio();
@@ -138,8 +142,8 @@
         uploaded_by: user.id,
         duration_seconds: duration,
         audio_path: audioPath,
-        lyrics_lrc: lyrics,
-        cover_path: coverPath,
+        lyrics_lrc: lyrics || null,
+        cover_path: cover ? coverPath : null,
         license_name: $('licenseName').value.trim(),
         license_url: $('licenseUrl').value.trim(),
         copyright_notice: $('copyrightNotice').value.trim(),
