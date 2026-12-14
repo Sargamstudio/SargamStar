@@ -2093,7 +2093,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _buildActions(),
       ])),
       if (_angelWingEntry != null)
-        Positioned.fill(child: _buildAngelWingEntry()),
+        Positioned.fill(
+          // This is a decorative 3-second entrance animation. It must never
+          // sit above the room controls in the hit-test tree or block taps.
+          child: IgnorePointer(
+            ignoring: true,
+            child: _buildAngelWingEntry(),
+          ),
+        ),
       if (_luxuryGiftData != null)
         Positioned.fill(child: IgnorePointer(child: LuxuryGiftEffectOverlay(
           sender: _luxuryGiftData!['sender'] as String,
