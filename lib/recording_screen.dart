@@ -62,8 +62,52 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   @override
   void initState() {
     super.initState();
-    _beginRecording();
-    _startBackingTrack();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showRecordingSetup();
+    });
+  }
+
+  Future<void> _showRecordingSetup() async {
+    final start = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Ready to sing?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Get the best recording with these quick checks:', style: TextStyle(color: muted, fontSize: 12)),
+            SizedBox(height: 16),
+            _SetupTip(icon: Icons.headphones_rounded, title: 'Use headphones', detail: 'Helps prevent the music from leaking into your microphone.'),
+            SizedBox(height: 12),
+            _SetupTip(icon: Icons.mic_rounded, title: 'Allow microphone', detail: 'SargamStar needs mic access to record your voice.'),
+            SizedBox(height: 12),
+            _SetupTip(icon: Icons.volume_down_rounded, title: 'Keep volume comfortable', detail: 'Set your music volume before you start singing.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel', style: TextStyle(color: muted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF4D85), foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Start Singing', style: TextStyle(fontWeight: FontWeight.w900)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (start != true) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await _beginRecording();
+    if (_recording && mounted) await _startBackingTrack();
   }
 
   Future<void> _startBackingTrack() async {
@@ -123,6 +167,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     try {
       if (!_recording) {
         await _beginRecording();
+        if (_recording && mounted) await _startBackingTrack();
       } else if (_paused) {
         await _audio.resume();
         await _musicPlayer.play();
@@ -409,8 +454,8 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             onPressed: _togglePause,
-            icon: Icon(_paused || !_recording ? Icons.play_arrow : Icons.pause),
-            label: Text(_paused || !_recording ? 'Resume' : 'Pause'),
+            icon: Icon(!_recording ? Icons.mic_rounded : _paused ? Icons.play_arrow : Icons.pause),
+            label: Text(!_recording ? 'Start' : _paused ? 'Resume' : 'Pause'),
             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24), padding: const EdgeInsets.symmetric(vertical: 13)),
           )),
           const SizedBox(width: 10),
@@ -438,6 +483,33 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       ),
     );
   }
+}
+
+class _SetupTip extends StatelessWidget {
+  const _SetupTip({required this.icon, required this.title, required this.detail});
+
+  final IconData icon;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: const Color(0xFFFF6C9D).withValues(alpha: .14), borderRadius: BorderRadius.circular(10)),
+        child: Icon(icon, color: const Color(0xFFFF82B0), size: 19),
+      ),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+        const SizedBox(height: 2),
+        Text(detail, style: const TextStyle(color: Color(0xFF9A9AAC), fontSize: 10)),
+      ])),
+    ],
+  );
 }
 
 enum _Part { a, b, together }
