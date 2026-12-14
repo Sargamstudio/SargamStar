@@ -9,6 +9,7 @@ import 'services/recording_cloud_service.dart';
 import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
+import 'services/audio_mixer_service.dart';
 import 'drafts_screen.dart';
 
 /// Records the user's real microphone audio locally. Backing-track streaming,
@@ -238,6 +239,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         grade: _grade,
         duration: _time,
         recordingPath: path!,
+        instrumentalUrl: widget.musicUrl,
       ),
     ));
   }
@@ -589,6 +591,7 @@ class VoiceEditorScreen extends StatefulWidget {
     required this.grade,
     required this.duration,
     required this.recordingPath,
+    this.instrumentalUrl,
   });
 
   final String songName;
@@ -597,6 +600,7 @@ class VoiceEditorScreen extends StatefulWidget {
   final String grade;
   final String duration;
   final String recordingPath;
+  final String? instrumentalUrl;
 
   @override
   State<VoiceEditorScreen> createState() => _VoiceEditorScreenState();
@@ -618,6 +622,8 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   bool _previewing = false;
   bool _saving = false;
   bool _processing = false;
+  bool _mixing = false;
+  double _musicVolume = .55;
   late String _activeRecordingPath;
   final AudioEffectsService _effectsService = AudioEffectsService();
   bool _uploaded = false;
@@ -680,6 +686,49 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       );
     } finally {
       if (mounted) setState(() => _processing = false);
+    }
+  }
+
+  Future<void> _mixWithBackingTrack() async {
+    final url = widget.instrumentalUrl;
+    if (url == null || url.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No licensed backing track is attached to this song yet.')),
+      );
+      return;
+    }
+    final mixer = AudioMixerService();
+    if (!mixer.isSupported) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Offline mixing is currently available in the Android app.')),
+      );
+      return;
+    }
+    if (_mixing || _processing) return;
+    setState(() => _mixing = true);
+    try {
+      await _previewPlayer.stop();
+      final mixed = await mixer.mix(
+        vocalPath: widget.recordingPath,
+        instrumentalUrl: url,
+        voiceVolume: _voiceVolume,
+        musicVolume: _musicVolume,
+        vocalOffsetMs: _sync,
+      );
+      if (!mounted) return;
+      setState(() {
+        _activeRecordingPath = mixed;
+        _previewing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vocal and backing track mixed. Play the result to check it.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Mixing failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _mixing = false);
     }
   }
 
@@ -798,6 +847,8 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           _effectsPanel(),
           const SizedBox(height: 16),
           _adjustmentPanel(),
+          const SizedBox(height: 12),
+          _mixingPanel(),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(13),
@@ -1024,6 +1075,48 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
       )),
       SizedBox(width: 44, child: Text(label, textAlign: TextAlign.end, style: const TextStyle(color: muted, fontSize: 9))),
     ]);
+  }
+
+  Widget _mixingPanel() {
+    final hasTrack = widget.instrumentalUrl != null &&
+        widget.instrumentalUrl!.trim().isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('BACKING TRACK MIX', style: TextStyle(
+          color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1,
+        )),
+        const SizedBox(height: 5),
+        Text(
+          hasTrack
+              ? 'Balance your vocal and instrumental before saving or posting.'
+              : 'No licensed instrumental URL is attached to this song yet.',
+          style: const TextStyle(color: muted, fontSize: 10),
+        ),
+        if (hasTrack) ...[
+          const SizedBox(height: 8),
+          _volumeSlider(Icons.music_note_rounded, 'Music volume', _musicVolume,
+              (value) => setState(() => _musicVolume = value)),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _mixing || _processing ? null : _mixWithBackingTrack,
+              icon: _mixing
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.graphic_eq_rounded),
+              label: Text(_mixing ? 'Mixing audio…' : 'Mix vocal + instrumental'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF4D85),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+              ),
+            ),
+          ),
+        ],
+      ]),
+    );
   }
 
   Widget _publishButtons() {
