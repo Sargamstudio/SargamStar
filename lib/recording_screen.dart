@@ -267,6 +267,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           _ => .25,
         },
         voiceVolume: _voiceVolume,
+        pitchShiftSemitones: _pitchShift,
       );
     } catch (error) {
       if (mounted) {
