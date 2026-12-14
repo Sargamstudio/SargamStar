@@ -101,7 +101,8 @@ class PartyVoiceService {
       }
     }
 
-    await participant.setMicrophoneEnabled(enabled);
+    await participant.setMicrophoneEnabled(enabled,
+      audioCaptureOptions: AudioCaptureOptions(processor: _voiceEffects));
   }
 
   Future<void> disconnect() async {
