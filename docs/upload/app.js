@@ -51,7 +51,7 @@
     } finally { $('sendOtp').disabled = false; }
   });
 
-  $('audio').addEventListener('change', () => {
+  $('verifyOtp').addEventListener('click', async () => {\n    const phone = $('identity').value.trim();\n    const token = $('otpCode').value.trim();\n    if (!phone || phone.includes('@') || !token) return setStatus('authStatus', 'Enter the phone number and OTP.', 'error');\n    try {\n      const { error } = await client.auth.verifyOtp({ phone, token, type: 'sms' });\n      if (error) throw error;\n      await refreshIdentity();\n    } catch (error) { setStatus('authStatus', error.message || String(error), 'error'); }\n  });\n\n  $('audio').addEventListener('change', () => {
     const file = $('audio').files[0];
     const preview = $('preview');
     if (!file) { preview.classList.add('hide'); return; }
@@ -69,7 +69,6 @@
       const xhr = new XMLHttpRequest();
       xhr.open('POST', SUPABASE_URL + '/storage/v1/object/' + BUCKET + '/' + encodedPath(path));
       xhr.setRequestHeader('apikey', SUPABASE_KEY);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + client.auth.getSession().then);
       client.auth.getSession().then(({ data, error }) => {
         if (error || !data.session) return reject(error || new Error('Sign in again.'));
         xhr.setRequestHeader('Authorization', 'Bearer ' + data.session.access_token);
