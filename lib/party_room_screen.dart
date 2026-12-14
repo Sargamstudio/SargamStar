@@ -456,13 +456,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   };
   List<Map<String, dynamic>> _includeCurrentUserPresence(List<Map<String, dynamic>> rows) {
     final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (uid == null || uid.isEmpty || rows.any((row) => row['user_id'] == uid)) return rows;
-    return <Map<String, dynamic>>[...rows, {
-      'user_id': uid,
-      'member_role': uid == widget.room.hostUserId ? 'host' : 'singer',
-      'is_muted': false,
-      'joined_at': DateTime.now().toUtc().toIso8601String(),
-    }];
+    // Online presence must come only from the server membership table.
+    // Never synthesize the current user: that can display phantom members.
+    return rows;
   }
 
   void _applyMemberRows(List<Map<String, dynamic>> rows) {
@@ -711,11 +707,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         // The profile lookup must not delay the room's first render.
         _partyService.loadPublicProfile(userId).then((profile) {
           if (!mounted) return;
+          final entryName = profile['display_name'] as String? ?? 'App Developer';
           setState(() => _angelWingEntry = {
-            'display_name': profile['display_name'] as String? ?? 'App Developer',
+            'display_name': entryName,
             'avatar_url': profile['avatar_url'] as String? ?? '',
             'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 SARGAMSTAR OFFICIAL FOUNDER & DEVELOPER',
           });
+          _addSystemMessage(staffRole == 'co_founder'
+              ? '✨ OFFICIAL CO-FOUNDER $entryName entered the room!'
+              : '👑 SargamStar Official Founder & Developer $entryName entered the room!');
           _angelWingTimer?.cancel();
     _songFinishTimer?.cancel();
     _scoreCardTimer?.cancel();
@@ -829,7 +829,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _messages.clear();
         _messages.addAll(initial.where((r) {
           final body = (r['body'] as String? ?? '').toLowerCase();
-          return !body.contains('updated the room background wallpaper');
+          final createdAt = DateTime.tryParse(r['created_at'] as String? ?? '');
+          final joinedAt = _roomJoinedAt;
+          return !body.contains('updated the room background wallpaper') &&
+              joinedAt != null && createdAt != null && !createdAt.isBefore(joinedAt);
         }).map((r) => _ChatLine(
           r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', r['author_name'] == 'System',
           userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
@@ -904,7 +907,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _messages.clear();
           _messages.addAll(rows.where((r) {
             final body = (r['body'] as String? ?? '').toLowerCase();
-            return !body.contains('updated the room background wallpaper');
+            final createdAt = DateTime.tryParse(r['created_at'] as String? ?? '');
+            final joinedAt = _roomJoinedAt;
+            return !body.contains('updated the room background wallpaper') &&
+                joinedAt != null && createdAt != null && !createdAt.isBefore(joinedAt);
           }).map((r) => _ChatLine(
             r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', r['author_name'] == 'System',
             userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
