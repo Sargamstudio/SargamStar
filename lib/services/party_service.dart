@@ -242,10 +242,10 @@ class PartyService {
     final progress = await _client.from('singer_progress')
         .select('level').eq('user_id', userId).maybeSingle();
     final followers = await _client.from('singer_follows')
-        .select('follower_id', const FetchOptions(count: CountOption.exact, head: true))
+        .select('follower_id')
         .eq('following_id', userId);
     final following = await _client.from('singer_follows')
-        .select('following_id', const FetchOptions(count: CountOption.exact, head: true))
+        .select('following_id')
         .eq('follower_id', userId);
     final familyMember = await _client.from('family_members')
         .select('family_id').eq('user_id', userId).maybeSingle();
@@ -265,8 +265,8 @@ class PartyService {
     return <String, dynamic>{
       ...profile,
       'account_level': (progress?['level'] as num?)?.toInt() ?? 1,
-      'followers_count': followers.count ?? 0,
-      'following_count': following.count ?? 0,
+      'followers_count': followers.length,
+      'following_count': following.length,
       'family': family,
       'is_following': isFollowing,
     };
