@@ -2650,7 +2650,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerUp: (_) {
-          if (!_micBusy) _toggleSoloMic();
+          if (_micBusy) return;
+          // In Solo Mode, the dock mic opens the song picker before a song
+          // is active. Once a song is active, the same control toggles mic.
+          if (_activeSongTitle == null) {
+            _showSongSelectionSheet();
+          } else {
+            _toggleSoloMic();
+          }
         },
         child: Center(
           child: _micBusy
