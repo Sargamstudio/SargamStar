@@ -11,7 +11,9 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
   @override
   MediaStreamTrack? get processedTrack => null;
 
-  void setEffect(String effect) { _selectedEffect = effect; }
+  void setEffect(String effect) { _selectedEffect = effect.toLowerCase(); }
+
+  void setVoiceVolume(double volume) {}
 
   String get selectedEffect => _selectedEffect;
 
