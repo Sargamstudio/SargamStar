@@ -555,6 +555,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   double _sync = 0;
   double _voiceVolume = 1;
   double _denoise = 0;
+  double _eqTone = .5;
   final AudioPlayer _previewPlayer = AudioPlayer();
   bool _previewing = false;
   bool _saving = false;
@@ -592,7 +593,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
   }
 
   Future<void> _applySelectedEffect() async {
-    if (_processing || (_effect == 'None' && _reverb <= 0.001 && _voiceVolume == 1 && _sync == 0 && _denoise <= 0.001)) return;
+    if (_processing || (_effect == 'None' && _reverb <= 0.001 && _voiceVolume == 1 && _sync == 0 && _denoise <= 0.001 && (_eqTone - .5).abs() <= 0.01)) return;
     if (!_effectsService.isSupported) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Voice effects are available in the Android app.')),
@@ -608,6 +609,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         voiceVolume: _voiceVolume,
         syncMs: _sync,
         denoiseStrength: _denoise,
+        eqTone: _eqTone,
       );
       if (!mounted) return;
       setState(() => _activeRecordingPath = processed);
@@ -876,6 +878,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         ]),
         _editorSlider(Icons.mic, 'Voice volume', _voiceVolume, (v) => setState(() => _voiceVolume = v)),
         _editorSlider(Icons.graphic_eq_rounded, 'Denoise', _denoise, (v) => setState(() => _denoise = v)),
+        _editorSlider(Icons.equalizer_rounded, 'EQ tone', _eqTone, (v) => setState(() => _eqTone = v)),
         const Padding(padding: EdgeInsets.only(top: 4), child: Text('Music mix becomes available when a licensed backing track is loaded for this song.', style: TextStyle(color: muted, fontSize: 10))),
         const SizedBox(height: 12),
         SizedBox(width: double.infinity, child: ElevatedButton.icon(
