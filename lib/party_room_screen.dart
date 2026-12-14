@@ -2812,8 +2812,8 @@ class _SeatWidget extends StatelessWidget {
                   child: occupied
                       ? validAvatar
                           ? Image.network(avatarUrl!, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _avatarFallback(seat.name))
-                          : _avatarFallback(seat.name)
+                              errorBuilder: (_, __, ___) => _avatarFallback(seat!.name))
+                          : _avatarFallback(seat!.name)
                       : Icon(locked ? Icons.lock : Icons.workspace_premium,
                           color: Colors.white54, size: size * .25),
                 ),
@@ -2833,7 +2833,7 @@ class _SeatWidget extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           if (occupied)
-            Text(seat.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            Text(seat!.name, maxLines: 1, overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700))
           else
