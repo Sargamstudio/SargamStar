@@ -60,6 +60,9 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   void initState() {
     super.initState();
     _lyrics = LrcParser.parse(widget.lyricsLrc ?? '');
+    // Drive lyric highlighting from the backing track's real playback clock.
+    // A one-second wall clock drifts when audio buffers or the user seeks.
+    _musicPlayer.positionStream.listen(_syncLyricsToPosition);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showRecordingSetup();
     });
@@ -135,25 +138,32 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
 
   String get _grade => !_pitchAnalyzed ? '—' : _score >= 90 ? 'SSS' : _score >= 80 ? 'SS' : _score >= 70 ? 'S' : _score >= 55 ? 'A' : 'B';
   String get _time => '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
+  void _syncLyricsToPosition(Duration position) {
+    if (!mounted || _finished) return;
+    final nextSeconds = position.inSeconds;
+    final activeIndex = LrcParser.activeIndexAt(_lyrics, position);
+    if (nextSeconds != _seconds || activeIndex != _activeLyricIndex) {
+      setState(() {
+        _seconds = nextSeconds;
+        _activeLyricIndex = activeIndex;
+      });
+      if (activeIndex >= 0 && _lyricsScroll.hasClients) {
+        final target = (activeIndex * 48.0)
+            .clamp(0.0, _lyricsScroll.position.maxScrollExtent);
+        _lyricsScroll.animateTo(target,
+            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+    }
+  }
+
   void _startTimer() {
     _timer?.cancel();
+    // Keep a fallback clock for a voice-only rehearsal without a backing URL.
+    // When music exists, positionStream above is the single source of truth.
+    if (widget.musicUrl != null && widget.musicUrl!.trim().isNotEmpty) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _paused || _finished) return;
-      setState(() {
-        _seconds++;
-      });
-      final activeIndex = LrcParser.activeIndexAt(
-        _lyrics, Duration(seconds: _seconds),
-      );
-      if (activeIndex != _activeLyricIndex) {
-        _activeLyricIndex = activeIndex;
-        if (activeIndex >= 0 && _lyricsScroll.hasClients) {
-          final target = (activeIndex * 48.0)
-              .clamp(0.0, _lyricsScroll.position.maxScrollExtent);
-          _lyricsScroll.animateTo(target,
-              duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
-        }
-      }
+      _syncLyricsToPosition(Duration(seconds: _seconds + 1));
     });
   }
 
@@ -183,7 +193,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     try { if (_recording) await _audio.stop(); } catch (_) {}
     try { await _musicPlayer.seek(Duration.zero); await _musicPlayer.play(); } catch (_) {}
     if (!mounted) return;
-    setState(() { _seconds = 0; _score = 0; _paused = false; _finished = false; _recording = false; });
+    setState(() { _seconds = 0; _activeLyricIndex = -1; _score = 0; _paused = false; _finished = false; _recording = false; });
     if (_lyricsScroll.hasClients) _lyricsScroll.jumpTo(0);
     await _beginRecording();
   }
