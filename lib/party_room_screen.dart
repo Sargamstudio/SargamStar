@@ -1492,8 +1492,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     final items = <PopupMenuEntry<String>>[];
                     if (_canManageRoles && !isSelf) {
                       if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Co-owner' ? 'remove_co_owner' : 'set_co_owner', child: Text(role == 'Co-owner' ? 'Remove Co-Owner' : 'Set as Co-Owner')));
-                      if (_myRole == 'Owner' || _myRole == 'Co-owner') items.add(PopupMenuItem(value: role == 'Admin' ? 'remove_admin' : 'set_admin', child: Text(role == 'Admin' ? 'Remove Admin' : 'Set as Admin')));
-                      if (_myRole == 'Owner' || _myRole == 'Co-owner' || _myRole == 'Admin') items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer', child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer')));
+                      if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Admin' ? 'remove_admin' : 'set_admin', child: Text(role == 'Admin' ? 'Remove Admin' : 'Set as Admin')));
+                      if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer', child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer')));
                       items.add(const PopupMenuDivider());
                       items.add(const PopupMenuItem(value: 'invite_to_mic', child: Text('Invite to Mic Seat')));
                       items.add(const PopupMenuItem(value: 'mute', child: Text('Mute Mic')));
