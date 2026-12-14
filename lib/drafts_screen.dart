@@ -15,7 +15,6 @@ class _DraftsScreenState extends State<DraftsScreen> {
   List<LocalRecordingDraft> _drafts = const [];
   String? _playingId;
   bool _loading = true;
-  bool _busy = false;
 
   @override
   void initState() {
@@ -161,13 +160,13 @@ class _DraftsScreenState extends State<DraftsScreen> {
                         )),
                         IconButton(
                           tooltip: playing ? 'Pause' : 'Play',
-                          onPressed: _busy ? null : () => _togglePlayback(draft),
+                          onPressed: () => _togglePlayback(draft),
                           icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
                               color: const Color(0xFFFF79A7), size: 30),
                         ),
                         IconButton(
                           tooltip: 'Delete draft',
-                          onPressed: _busy ? null : () => _deleteDraft(draft),
+                          onPressed: () => _deleteDraft(draft),
                           icon: const Icon(Icons.delete_outline_rounded, color: muted),
                         ),
                       ]),
