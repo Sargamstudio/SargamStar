@@ -1,0 +1,151 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'services/lrc_parser.dart';
+import 'services/song_catalog_service.dart';
+
+/// Plays a room queue item at its server-scheduled UTC start time and follows
+/// its LRC lyrics using the actual audio playback position.
+class PartyRoomKaraokePlayer extends StatefulWidget {
+  const PartyRoomKaraokePlayer({
+    super.key,
+    required this.song,
+  });
+
+  final Map<String, dynamic> song;
+
+  @override
+  State<PartyRoomKaraokePlayer> createState() => _PartyRoomKaraokePlayerState();
+}
+
+class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
+  late final AudioPlayer _player;
+  StreamSubscription<Duration>? _positionSubscription;
+  Timer? _scheduledStart;
+  List<LrcLyricLine> _lyrics = const [];
+  int _activeLine = -1;
+  bool _loading = true;
+  String? _error;
+
+  String get _songId => widget.song['id']?.toString() ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _player = AudioPlayer();
+    _positionSubscription = _player.positionStream.listen(_syncLyrics);
+    _prepareAndPlay();
+  }
+
+  @override
+  void didUpdateWidget(covariant PartyRoomKaraokePlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.song['id'] != widget.song['id']) {
+      _scheduledStart?.cancel();
+      _player.stop();
+      _activeLine = -1;
+      _prepareAndPlay();
+    }
+  }
+
+  Future<void> _prepareAndPlay() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final audioPath = widget.song['audio_path'] as String?;
+      if (audioPath == null || audioPath.trim().isEmpty) {
+        throw StateError('This queue item has no karaoke audio file.');
+      }
+      final audioUrl = await SongCatalogService().createAudioUrl(audioPath);
+      if (!mounted) return;
+      _lyrics = LrcParser.parse(widget.song['lyrics_lrc'] as String? ?? '');
+      await _player.setUrl(audioUrl);
+      await _player.setVolume(0.8);
+
+      final scheduledText = widget.song['playback_started_at'] as String?;
+      final scheduledAt = scheduledText == null ? DateTime.now().toUtc() : DateTime.parse(scheduledText).toUtc();
+      final now = DateTime.now().toUtc();
+      final offsetMs = (widget.song['playback_offset_ms'] as num?)?.toInt() ?? 0;
+      final elapsedMs = now.difference(scheduledAt).inMilliseconds + offsetMs;
+
+      if (elapsedMs > 0) {
+        await _player.seek(Duration(milliseconds: elapsedMs));
+        if (!mounted) return;
+        setState(() => _loading = false);
+        await _player.play();
+      } else {
+        final delay = Duration(milliseconds: -elapsedMs);
+        setState(() => _loading = false);
+        _scheduledStart = Timer(delay, () async {
+          if (!mounted) return;
+          try { await _player.play(); } catch (error) {
+            if (mounted) setState(() => _error = error.toString());
+          }
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  void _syncLyrics(Duration position) {
+    if (!mounted || _lyrics.isEmpty) return;
+    final active = LrcParser.activeIndexAt(_lyrics, position);
+    if (active != _activeLine) setState(() => _activeLine = active);
+  }
+
+  @override
+  void dispose() {
+    _scheduledStart?.cancel();
+    _positionSubscription?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeText = _activeLine >= 0 && _activeLine < _lyrics.length
+        ? _lyrics[_activeLine].text
+        : (_lyrics.isEmpty ? 'Lyrics are not available for this track' : '♪');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 9, 13, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xEE171326),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0x66FF557F)),
+        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 12)],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF7CA0), size: 17),
+          const SizedBox(width: 7),
+          Expanded(child: Text(widget.song['title'] as String? ?? 'Karaoke',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
+          Text(widget.song['requester_name'] as String? ?? 'Singer',
+            style: const TextStyle(color: Colors.white60, fontSize: 9)),
+          const SizedBox(width: 6),
+          if (_loading) const SizedBox(width: 13, height: 13,
+            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF7CA0)))
+          else const Icon(Icons.volume_up_rounded, color: Color(0xFF66E5B3), size: 15),
+        ]),
+        const SizedBox(height: 7),
+        Text(_error ?? activeText, textAlign: TextAlign.center, maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Color(0xFFFFD6E3), fontSize: 14, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 3),
+        StreamBuilder<Duration>(
+          stream: _player.positionStream,
+          builder: (context, snapshot) {
+            final duration = _player.duration ?? Duration.zero;
+            final position = snapshot.data ?? Duration.zero;
+            final value = duration.inMilliseconds <= 0 ? 0.0 :
+              (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+            return LinearProgressIndicator(value: value, minHeight: 2,
+              backgroundColor: Colors.white12, color: const Color(0xFFFF668F));
+          },
+        ),
+      ]),
+    );
+  }
+}
