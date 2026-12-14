@@ -846,7 +846,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _roomLocked = controls['seats_locked'] == true;
         _roomIsLocked = controls['room_locked'] == true;
         _lockedSeatNumbers..clear()..addAll(initialSeatLocks);
-        _isMultiMode = (controls['room_mode'] as String? ?? 'multi') != 'solo';
+        _isMultiMode = ((controls['room_mode'] as String?) ?? 'multi').trim().toLowerCase() != 'solo';
         _roomLevel = (controls['room_level'] as num?)?.toInt() ?? 1;
         _roomExp = (controls['room_points'] as num?)?.toInt() ?? 0;
         _roomTotalStars = (controls['room_total_stars'] as num?)?.toInt() ?? 0;
@@ -859,7 +859,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           _roomDisplayName = row['room_name'] as String? ?? widget.room.name;
           _roomBackgroundTheme = row['room_background_theme'] as String? ?? 'neon_laser_stage';
           _roomBackgroundUrl = row['room_background_url'] as String?;
-          _isMultiMode = (row['room_mode'] as String? ?? 'multi') != 'solo';
+          _isMultiMode = ((row['room_mode'] as String?) ?? 'multi').trim().toLowerCase() != 'solo';
           _roomLocked = row['seats_locked'] == true;
           _roomIsLocked = row['room_locked'] == true;
           _roomLevel = (row['room_level'] as num?)?.toInt() ?? _roomLevel;
