@@ -36,7 +36,7 @@
     <h2>Connect your Sargam Star account</h2>
     <p class="notice">For account security, the user ID in this link is only a reference. Sign in with the same Sargam Star account before uploading.</p>
     <div class="field"><label for="identity">Email address or phone (+country code)</label><input id="identity" autocomplete="username" placeholder="you@example.com or +91XXXXXXXXXX"></div>
-    <button class="btn" id="sendOtp">Send secure sign-in link / OTP</button>
+    <button class="btn" id="sendOtp">Send secure sign-in link / OTP</button><div class="field" id="otpBox" style="margin-top:12px"><label for="otpCode">Phone OTP (only when signing in by phone)</label><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter OTP"><button class="btn secondary" id="verifyOtp" type="button" style="margin-top:8px">Verify OTP</button></div>
     <div class="status" id="authStatus"></div>
   </section>
   <section class="card hide" id="uploadCard">
