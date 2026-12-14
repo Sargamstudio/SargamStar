@@ -12,8 +12,9 @@ class AudioEffectsService {
     required double reverbMix,
     double voiceVolume = 1,
     double syncMs = 0,
+    double denoiseStrength = 0,
   }) async {
-    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0) {
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0 && denoiseStrength <= 0.001) {
       return inputPath;
     }
     if (!inputPath.toLowerCase().endsWith('.wav')) {
@@ -29,7 +30,7 @@ class AudioEffectsService {
     await output.parent.create(recursive: true);
     final preparedPath = await _preparePcm(inputPath, directory.path, voiceVolume, syncMs);
 
-    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001) return preparedPath;
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && denoiseStrength <= 0.001) return preparedPath;
 
     final engine = AudioFxEngine(config: const EngineConfig(sampleRate: 48000, bufferSize: 512, channels: 1));
     try {
@@ -38,10 +39,11 @@ class AudioEffectsService {
       switch (preset) {
         case 'Original':
         case 'None':
+          if (denoiseStrength > 0.001) effects.add(NoiseSuppress(strength: denoiseStrength.clamp(0, 1).toDouble()));
           break;
         case 'Custom':
           effects.addAll([
-            NoiseSuppress(strength: 0.45),
+            NoiseSuppress(strength: denoiseStrength > 0.001 ? denoiseStrength.clamp(0, 1).toDouble() : 0.45),
             Compressor(thresholdDb: -21, ratio: 2.4, makeupGainDb: 1.5),
             Reverb(roomSize: 0.35, damping: 0.65, mix: reverbMix),
             Limiter(ceilingDb: -1),
@@ -49,7 +51,7 @@ class AudioEffectsService {
           break;
         case 'Karaoke':
           effects.addAll([
-            NoiseSuppress(strength: 0.7),
+            NoiseSuppress(strength: denoiseStrength > 0.001 ? denoiseStrength.clamp(0, 1).toDouble() : 0.7),
             Compressor(thresholdDb: -20, ratio: 3.0, makeupGainDb: 2.0),
             Reverb(roomSize: 0.24, damping: 0.72, mix: reverbMix.clamp(0.12, 0.35).toDouble()),
             Limiter(ceilingDb: -1),
@@ -57,7 +59,7 @@ class AudioEffectsService {
           break;
         case 'Superstar':
           effects.addAll([
-            NoiseSuppress(strength: 0.62),
+            NoiseSuppress(strength: denoiseStrength > 0.001 ? denoiseStrength.clamp(0, 1).toDouble() : 0.62),
             Compressor(thresholdDb: -24, ratio: 3.2, makeupGainDb: 2.5),
             Reverb(roomSize: 0.62, damping: 0.5, mix: reverbMix.clamp(0.25, 0.7).toDouble()),
             DelayEffect(timeMs: 145, feedback: 0.12, mix: 0.08),
@@ -73,7 +75,7 @@ class AudioEffectsService {
           break;
         case 'Pop':
           effects.addAll([
-            NoiseSuppress(strength: 0.5),
+            NoiseSuppress(strength: denoiseStrength > 0.001 ? denoiseStrength.clamp(0, 1).toDouble() : 0.5),
             Compressor(thresholdDb: -20, ratio: 2.8, makeupGainDb: 2.2),
             Chorus(rateHz: 0.7, depth: 0.18, mix: 0.08),
             Reverb(roomSize: 0.3, damping: 0.7, mix: reverbMix.clamp(0.12, 0.38).toDouble()),
@@ -96,7 +98,7 @@ class AudioEffectsService {
           break;
         case 'Studio':
           effects.addAll([
-            NoiseSuppress(strength: 0.55),
+            NoiseSuppress(strength: denoiseStrength > 0.001 ? denoiseStrength.clamp(0, 1).toDouble() : 0.55),
             Compressor(thresholdDb: -22, ratio: 2.5, makeupGainDb: 1.5),
             Reverb(roomSize: 0.32, damping: 0.62, mix: reverbMix),
             Limiter(ceilingDb: -1),
