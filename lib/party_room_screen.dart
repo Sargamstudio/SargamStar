@@ -699,30 +699,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: false, hostUserId: widget.room.hostUserId);
       await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
-      // The entry event is written by the join RPC before the room event stream
-      // is attached below. Show the verified developer's entry locally now,
-      // rather than relying on a realtime event that may already have fired.
-      if (isOfficialStaff) {
-        // The profile lookup must not delay the room's first render.
-        _partyService.loadPublicProfile(userId).then((profile) {
-          if (!mounted) return;
-          final entryName = profile['display_name'] as String? ?? 'App Developer';
-          setState(() => _angelWingEntry = {
-            'display_name': entryName,
-            'avatar_url': profile['avatar_url'] as String? ?? '',
-            'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 SARGAMSTAR OFFICIAL FOUNDER & DEVELOPER',
-          });
-          _addSystemMessage(staffRole == 'co_founder'
-              ? '✨ OFFICIAL CO-FOUNDER $entryName entered the room!'
-              : '👑 SargamStar Official Founder & Developer $entryName entered the room!');
-          _angelWingTimer?.cancel();
-    _songFinishTimer?.cancel();
-    _scoreCardTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
-            if (mounted) setState(() => _angelWingEntry = null);
-          });
-        }).catchError((_) {});
-      }
       // Gift totals are secondary UI; load them in the background.
       _refreshRoomGiftRanking().catchError((_) => <Map<String, dynamic>>[]);
       _presenceTimer?.cancel();
@@ -841,6 +817,25 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _roomBackgroundTheme = initialRoomSettings['room_background_theme'] as String? ?? 'neon_laser_stage';
         _roomBackgroundUrl = initialRoomSettings['room_background_url'] as String?;
       });
+      // Show the official entry only after the clean, current-session chat has loaded.
+      if (isOfficialStaff) {
+        _partyService.loadPublicProfile(userId).then((profile) {
+          if (!mounted) return;
+          final entryName = profile['display_name'] as String? ?? 'App Developer';
+          setState(() => _angelWingEntry = {
+            'display_name': entryName,
+            'avatar_url': profile['avatar_url'] as String? ?? '',
+            'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 SARGAMSTAR OFFICIAL FOUNDER & DEVELOPER',
+          });
+          _addSystemMessage(staffRole == 'co_founder'
+              ? '✨ OFFICIAL CO-FOUNDER $entryName entered the room!'
+              : '👑 SargamStar Official Founder & Developer $entryName entered the room!');
+          _angelWingTimer?.cancel();
+          _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
+            if (mounted) setState(() => _angelWingEntry = null);
+          });
+        }).catchError((_) {});
+      }
       if (mounted) setState(() {
         _roomLocked = controls['seats_locked'] == true;
         _roomIsLocked = controls['room_locked'] == true;
