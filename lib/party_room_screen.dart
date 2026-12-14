@@ -1252,10 +1252,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _showSongSelectionSheet() async {
-    if (_selectedSeat < 0) {
-      _info('Take a mic seat first to pick a song.');
-      return;
-    }
+    // Song browsing/selection must open on the first mic-button tap.
+    // A mic seat is required only when starting to sing, not to browse or queue.
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1277,6 +1275,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _startSoloSong(SongCatalogItem song) async {
+    if (_selectedSeat < 0) {
+      _info('Song selected. Take an available mic seat to start singing.');
+      return;
+    }
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
