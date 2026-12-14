@@ -19,6 +19,8 @@ dependencies:
   livekit_client: ^2.15.0
   razorpay_flutter: ^1.4.7
   flutter_audio_fx: ^0.4.0
+  # LGPL audio-only FFmpeg build; no GPL video codecs and no web implementation.
+  ffmpeg_kit_flutter_new_audio: ^3.0.0
   # Registers the Android Dart/JNI bridge before application Dart code runs.
   jni: ^1.2.1
 
