@@ -310,6 +310,25 @@ class PartyService {
     });
   }
 
+  Future<void> banRoomMember(String roomId, String targetUserId) async {
+    await _client.rpc('ban_party_room_member', params: {
+      'p_room_id': roomId,
+      'p_target_user_id': targetUserId,
+    });
+  }
+
+  Future<void> sendDirectMessage(String recipientId, String body) async {
+    final clean = body.trim();
+    if (clean.isEmpty || clean.length > 2000) {
+      throw const FormatException('Message must be 1–2000 characters.');
+    }
+    await _client.from('direct_messages').insert({
+      'sender_id': _uid,
+      'recipient_id': recipientId,
+      'body': clean,
+    });
+  }
+
   Future<Map<String, dynamic>> sendVirtualGift(
       String roomId, String recipientId, String giftCode) async {
     final response = await _client.functions.invoke('send-virtual-gift', body: {
