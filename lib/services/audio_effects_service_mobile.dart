@@ -13,8 +13,9 @@ class AudioEffectsService {
     double voiceVolume = 1,
     double syncMs = 0,
     double denoiseStrength = 0,
+    double eqTone = 0.5,
   }) async {
-    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0 && denoiseStrength <= 0.001) {
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0 && denoiseStrength <= 0.001 && (eqTone - 0.5).abs() <= 0.01) {
       return inputPath;
     }
     if (!inputPath.toLowerCase().endsWith('.wav')) {
@@ -30,12 +31,21 @@ class AudioEffectsService {
     await output.parent.create(recursive: true);
     final preparedPath = await _preparePcm(inputPath, directory.path, voiceVolume, syncMs);
 
-    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && denoiseStrength <= 0.001) return preparedPath;
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && denoiseStrength <= 0.001 && (eqTone - 0.5).abs() <= 0.01) return preparedPath;
 
     final engine = AudioFxEngine(config: const EngineConfig(sampleRate: 48000, bufferSize: 512, channels: 1));
     try {
       await engine.init();
       final effects = <AudioEffect>[];
+      final eqDb = ((eqTone.clamp(0, 1) - 0.5) * 12).toDouble();
+      if (eqDb.abs() > 0.05) {
+        const frequencies = [31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
+        const toneCurve = [0.25, 0.35, 0.5, 0.65, 0.8, 1.0, 1.0, 0.9, 0.75, 0.6];
+        effects.add(Equalizer(bands: [
+          for (var i = 0; i < frequencies.length; i++)
+            EqBand(freq: frequencies[i], gainDb: eqDb * toneCurve[i]),
+        ]));
+      }
       switch (preset) {
         case 'Original':
         case 'None':
