@@ -263,6 +263,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _pickImageAfterSheetCloses(BuildContext sheetContext, {required bool cover}) async {
+    Navigator.of(sheetContext).pop();
+    // Wait for the bottom-sheet route to finish closing before launching the
+    // Android system photo picker activity.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (!mounted) return;
+    await _changeProfileImage(cover: cover);
+  }
+
   Future<void> _showPhotoViewer({required bool cover}) async {
     if (cover) {
       await _showCoverChangeSheet();
@@ -283,7 +292,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 18),
           SizedBox(width: double.infinity, child: FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: coral, foregroundColor: Colors.white),
-            onPressed: () { Navigator.pop(c); _changeProfileImage(cover: false); },
+            onPressed: () => _pickImageAfterSheetCloses(c, cover: false),
             icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose from Gallery'),
           )),
         ]),
@@ -330,7 +339,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           )))),
           const SizedBox(height: 16),
           SizedBox(width: double.infinity, child: OutlinedButton.icon(
-            onPressed: () { Navigator.pop(c); _changeProfileImage(cover: true); },
+            onPressed: () => _pickImageAfterSheetCloses(c, cover: true),
             icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose from Gallery'),
           )),
         ]),
