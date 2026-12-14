@@ -262,7 +262,8 @@ class _DraftsScreenState extends State<DraftsScreen> {
                       ],
                     ],
                   ],
-                )    );
+                ),
+    );
   }
 
   String _dateLabel(DateTime date) {
