@@ -67,7 +67,13 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  @override void dispose(){comboTimer?.cancel();pageController.dispose();super.dispose();}
  Future<void> _loadWallet() async{
   try{
-   final c=Supabase.instance.client;final uid=c.auth.currentUser!.id;
+   final c=Supabase.instance.client;
+   // Refresh the signed-in JWT so newly granted trusted app_metadata is visible
+   // to the gift UI immediately; do not rely on a stale cached session.
+   try { await c.auth.refreshSession(); } catch (_) {}
+   final user=c.auth.currentUser;
+   if(user==null) throw StateError('Please sign in again.');
+   final uid=user.id;
    final rows=await Future.wait<dynamic>([
     c.from('wallets').select('coin_balance,silver_coin_balance').eq('user_id',uid).maybeSingle(),
     c.from('user_gift_baggage').select('gift_code,item_count').eq('user_id',uid),
@@ -77,7 +83,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    setState((){
     gold=(w?['coin_balance'] as num?)?.toInt()??0;
     silver=(w?['silver_coin_balance'] as num?)?.toInt()??0;
-    founder=c.auth.currentUser?.appMetadata['isAppDeveloper'] == true;
+    founder=c.auth.currentUser?.appMetadata['isAppDeveloper'] == true || c.auth.currentUser?.appMetadata['isAppDeveloper']?.toString().toLowerCase() == 'true';
     baggage={for(final row in bag) row['gift_code'].toString():(row['item_count'] as num).toInt()};
     loading=false;
    });
