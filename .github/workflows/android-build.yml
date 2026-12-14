@@ -89,14 +89,29 @@ jobs:
           s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
 
           if "useLegacyPackaging" not in s:
-              marker = "    buildTypes {"
-              if marker not in s:
-                  raise SystemExit("Could not find buildTypes in generated Gradle file")
-              packaging = """    packaging {
-                  jniLibs {
-                      useLegacyPackaging = true
-                  }
-              }
+                        android_start = s.find("android {")
+                        if android_start < 0:
+                            raise SystemExit("Could not locate android block in generated Gradle file")
+                        depth = 0
+                        android_end = -1
+                        for index in range(android_start, len(s)):
+                            if s[index] == "{":
+                                depth += 1
+                            elif s[index] == "}":
+                                depth -= 1
+                                if depth == 0:
+                                    android_end = index
+                                    break
+                        if android_end < 0:
+                            raise SystemExit("Could not find end of android block")
+                        packaging = """
+                        packaging {
+                            jniLibs {
+                                useLegacyPackaging = true
+                            }
+                        }
+                        """
+                        s = s[:android_end] + packaging + s[android_end:]
 
           """
               s = s.replace(marker, packaging + marker, 1)
