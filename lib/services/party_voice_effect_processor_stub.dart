@@ -17,6 +17,8 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
 
   String get selectedEffect => _selectedEffect;
 
+  Future<void> prepare() async {}
+
   @override
   Future<void> init(AudioProcessorOptions options) async {}
 
