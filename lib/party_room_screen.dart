@@ -421,6 +421,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<String> _songQueue = <String>[];
   Map<String, dynamic>? _activePartySong;
   bool _micOn = false;
+  bool _micBusy = false;
   bool _roomLocked = false;
   bool _roomIsLocked = false;
   final Set<int> _lockedSeatNumbers = <int>{};
@@ -959,12 +960,20 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   void _info(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
 
   Future<void> _togglePartyMic() async {
+    if (_micBusy) return;
+    if (_myMuted) {
+      _info('You are muted by the room moderator.');
+      return;
+    }
     // Multi Mode requires a claimed mic seat. Solo Mode has no seats.
     if (_isMultiMode && _selectedSeat < 0) {
       _info('Take an available mic seat first to speak in Multi Mode.');
       return;
     }
+
     final enable = !_micOn;
+    setState(() => _micBusy = true);
+    _info(enable ? 'Connecting microphone to LiveKit…' : 'Turning microphone off…');
     try {
       if (enable) {
         await _voiceService.connect(widget.room.dbId);
@@ -986,7 +995,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       _info(enable ? 'Live microphone is on.' : 'Your microphone is muted.');
     } catch (e) {
-      if (mounted) _info('Microphone error: ' + e.toString());
+      if (mounted) _info('Microphone error: ${e.toString()}');
+    } finally {
+      if (mounted) setState(() => _micBusy = false);
     }
   }
 
