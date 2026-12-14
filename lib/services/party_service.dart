@@ -52,11 +52,9 @@ class PartyService {
       'p_room_id': roomId,
       'p_activate_room_guard': activateRoomGuard,
     });
-    // Do not wait for stale-presence cleanup before showing the room.
-    // The server-side join RPC has already created the membership atomically.
-    _client.functions.invoke('cleanup-party-presence', body: {'room_id': roomId})
-        .then((_) {}, onError: (_) {});
-
+    // The server-side join RPC creates membership atomically. Presence
+    // cleanup is handled by the database heartbeat RPC, so no service-role
+    // Edge Function is needed here.
     // The room card already contains the authoritative host ID, so avoid an
     // extra round-trip just to discover whether this user owns the room.
     // Seat 0 is the virtual Owner seat; guest seats are numbered 1–8.
