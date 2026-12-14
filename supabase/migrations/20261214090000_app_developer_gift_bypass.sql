@@ -108,13 +108,13 @@ begin
       when 'love_letter' then '💌' when 'perfume' then '🧴' when 'teddy_bear' then '🧸'
       when 'diamond_ring' then '💍' when 'angel_wings' then '👼' when 'sports_car' then '🏎️'
       when 'royal_castle' then '🏰' else '🎁' end,
-    'quantity',p_quantity,'luxury_animation',(v_stars>=200)));
+    'quantity',p_quantity,'luxury_animation',(v_founder or v_stars>=200)));
  end if;
  return jsonb_build_object('gift_id',v_id,'coin_cost',v_cost,'silver_coin_cost',v_silver_cost,
    'diamonds_earned',v_diamonds,'remaining_coins',case when v_founder then v_balance else v_balance-v_cost end,
    'remaining_silver_coins',case when v_founder then v_silver_balance else v_silver_balance-v_silver_cost end,
    'room_exp_added',case when p_room is null then 0 else v_exp end,'gift_star_value',v_stars,
    'room_total_stars',v_room_stars,'recipient_id',p_recipient,'is_official_founder',v_founder,
-   'luxury_animation',v_stars>=200);
+   'luxury_animation',(v_founder or v_stars>=200));
 end $function$
 
