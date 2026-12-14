@@ -2056,7 +2056,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Widget _buildHostSeat() {
     final seat = _ownerSeat;
     final occupied = seat != null;
-    final avatar = occupied ? _seatAvatarUrls[seat!.userId] : null;
+    final avatar = occupied ? _seatAvatarUrls[seat.userId] : null;
     return InkWell(
       onTap: _takeOwnerSeat,
       borderRadius: BorderRadius.circular(18),
@@ -2070,15 +2070,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             child: !occupied
               ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
               : (avatar == null || avatar.isEmpty
-                  ? Text(seat!.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
+                  ? Text(seat.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
                   : null),
           )),
         const SizedBox(height: 3),
-        Text(occupied ? seat!.name : 'Owner Seat', maxLines: 1, overflow: TextOverflow.ellipsis,
+        Text(occupied ? seat.name : 'Owner Seat', maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
         const SizedBox(height: 9),
-        Text(occupied ? 'No.0 · ${seat!.role}' : 'No.0 · Available to Admin',
+        Text(occupied ? 'No.0 · ${seat.role}' : 'No.0 · Available to Admin',
           style: const TextStyle(color: Colors.white60, fontSize: 10)),
       ]),
     );
@@ -2592,8 +2592,8 @@ class _SeatWidget extends StatelessWidget {
                   child: occupied
                       ? validAvatar
                           ? Image.network(avatarUrl!, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _avatarFallback(seat!.name))
-                          : _avatarFallback(seat!.name)
+                              errorBuilder: (_, __, ___) => _avatarFallback(seat.name))
+                          : _avatarFallback(seat.name)
                       : Icon(locked ? Icons.lock : Icons.workspace_premium,
                           color: Colors.white54, size: size * .25),
                 ),
@@ -2613,7 +2613,7 @@ class _SeatWidget extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           if (occupied)
-            Text(seat!.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            Text(seat.name, maxLines: 1, overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700))
           else
