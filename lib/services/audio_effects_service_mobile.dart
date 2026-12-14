@@ -1,6 +1,9 @@
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_audio_fx/flutter_audio_fx.dart';
+import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AudioEffectsService {
@@ -14,8 +17,9 @@ class AudioEffectsService {
     double syncMs = 0,
     double denoiseStrength = 0,
     double eqTone = 0.5,
+    int pitchShiftSemitones = 0,
   }) async {
-    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0 && denoiseStrength <= 0.001 && (eqTone - 0.5).abs() <= 0.01) {
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && voiceVolume == 1 && syncMs == 0 && denoiseStrength <= 0.001 && (eqTone - 0.5).abs() <= 0.01 && pitchShiftSemitones == 0) {
       return inputPath;
     }
     if (!inputPath.toLowerCase().endsWith('.wav')) {
@@ -31,7 +35,7 @@ class AudioEffectsService {
     await output.parent.create(recursive: true);
     final preparedPath = await _preparePcm(inputPath, directory.path, voiceVolume, syncMs);
 
-    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && denoiseStrength <= 0.001 && (eqTone - 0.5).abs() <= 0.01) return preparedPath;
+    if ((preset == 'None' || preset == 'Original') && reverbMix <= 0.001 && denoiseStrength <= 0.001 && (eqTone - 0.5).abs() <= 0.01 && pitchShiftSemitones == 0) return preparedPath;
 
     final engine = AudioFxEngine(config: const EngineConfig(sampleRate: 48000, bufferSize: 512, channels: 1));
     try {
@@ -59,6 +63,7 @@ class AudioEffectsService {
             Limiter(ceilingDb: -1),
           ]);
           break;
+        case 'KTV':
         case 'Karaoke':
           effects.addAll([
             NoiseSuppress(strength: denoiseStrength > 0.001 ? denoiseStrength.clamp(0, 1).toDouble() : 0.7),
@@ -156,7 +161,20 @@ class AudioEffectsService {
       if (!await output.exists() || await output.length() < 44) {
         throw StateError('The processed audio file was not created.');
       }
-      return outputPath;
+      if (pitchShiftSemitones == 0) return outputPath;
+      final ratio = math.pow(2, pitchShiftSemitones / 12).toDouble();
+      final shiftedPath = '${directory.path}/sargam_recordings/pitch_${DateTime.now().microsecondsSinceEpoch}.wav';
+      final pitchCommand = '-y -i "${outputPath.replaceAll('"', '\\"')}" -af "asetrate=48000*${ratio.toStringAsFixed(6)},aresample=48000,atempo=${(1 / ratio).toStringAsFixed(6)}" "${shiftedPath.replaceAll('"', '\\"')}"';
+      final pitchSession = await FFmpegKit.execute(pitchCommand);
+      final pitchCode = await pitchSession.getReturnCode();
+      if (!ReturnCode.isSuccess(pitchCode)) {
+        throw StateError('Pitch shift could not be applied: $pitchCode');
+      }
+      final shifted = File(shiftedPath);
+      if (!await shifted.exists() || await shifted.length() < 44) {
+        throw StateError('Pitch shifted audio file was not created.');
+      }
+      return shiftedPath;
     } finally {
       engine.dispose();
     }
