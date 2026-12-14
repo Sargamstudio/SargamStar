@@ -51,7 +51,18 @@
     } finally { $('sendOtp').disabled = false; }
   });
 
-  $('verifyOtp').addEventListener('click', async () => {\n    const phone = $('identity').value.trim();\n    const token = $('otpCode').value.trim();\n    if (!phone || phone.includes('@') || !token) return setStatus('authStatus', 'Enter the phone number and OTP.', 'error');\n    try {\n      const { error } = await client.auth.verifyOtp({ phone, token, type: 'sms' });\n      if (error) throw error;\n      await refreshIdentity();\n    } catch (error) { setStatus('authStatus', error.message || String(error), 'error'); }\n  });\n\n  $('audio').addEventListener('change', () => {
+  $('verifyOtp').addEventListener('click', async () => {
+    const phone = $('identity').value.trim();
+    const token = $('otpCode').value.trim();
+    if (!phone || phone.includes('@') || !token) return setStatus('authStatus', 'Enter the phone number and OTP.', 'error');
+    try {
+      const { error } = await client.auth.verifyOtp({ phone, token, type: 'sms' });
+      if (error) throw error;
+      await refreshIdentity();
+    } catch (error) { setStatus('authStatus', error.message || String(error), 'error'); }
+  });
+
+  $('audio').addEventListener('change', () => {
     const file = $('audio').files[0];
     const preview = $('preview');
     if (!file) { preview.classList.add('hide'); return; }
