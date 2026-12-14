@@ -1100,8 +1100,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F9),
       body: Stack(children: [
-        SingleChildScrollView(
-          child: Stack(
+        RefreshIndicator(
+          color: coral,
+          onRefresh: _load,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Stack(
             clipBehavior: Clip.none,
             children: [
               Column(children: [
@@ -1156,6 +1160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ]),
               Positioned(left: 0, right: 0, top: 0, child: _cover()),
             ],
+          ),
           ),
         ),
         _miniPlayer(),
