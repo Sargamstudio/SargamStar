@@ -744,6 +744,33 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     }
   }
 
+  Future<void> _saveCloudDraft() async {
+    if (_saving) return;
+    if (Supabase.instance.client.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to save a private cloud draft.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await RecordingCloudService().publish(
+        localPath: _activeRecordingPath,
+        title: widget.songName,
+        duration: widget.duration,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Private cloud recording saved. You can open it from My Drafts.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cloud draft save failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _publishRecording() async {
     if (_saving || _uploaded) return;
     final captionController = TextEditingController(text: 'Singing ${widget.songName} on SargamStar!');
@@ -849,6 +876,17 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
           _adjustmentPanel(),
           const SizedBox(height: 12),
           _mixingPanel(),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _saving || _processing || _mixing ? null : _saveCloudDraft,
+            icon: const Icon(Icons.cloud_upload_outlined),
+            label: const Text('Save private cloud draft'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Colors.white30),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+          ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(13),
