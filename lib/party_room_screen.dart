@@ -1003,6 +1003,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _info(enable ? 'Connecting microphone to LiveKit…' : 'Turning microphone off…');
     try {
       if (enable) {
+        // On Web, ask for getUserMedia while the tap still carries browser
+        // user activation; requesting after the LiveKit await can be ignored.
+        await _voiceService.prepareSoloMicrophone();
         await _voiceService.connect(widget.room.dbId);
         await _voiceService.setMicrophoneEnabled(true);
       } else {
@@ -1331,7 +1334,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-      if (!_isMultiMode) await _voiceService.prepareSoloMicrophone();
+      // Request microphone access before any network await on both Solo
+      // and Multi singing paths, especially on mobile browsers.
+      await _voiceService.prepareSoloMicrophone();
       await _voiceService.connect(widget.room.dbId);
       // Solo Web must use the browser-native microphone permission path.
       // Keep the existing Multi Mode permission path unchanged.
