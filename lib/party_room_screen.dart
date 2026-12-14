@@ -826,7 +826,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _applyMemberRows(_includeCurrentUserPresence(initialMembers));
         _applySeatRows(initialSeats);
         _messages.clear();
-        _messages.addAll(initial.map((r) => _ChatLine(
+        _messages.addAll(initial.where((r) {
+          final body = (r['body'] as String? ?? '').toLowerCase();
+          return !body.contains('updated the room background wallpaper');
+        }).map((r) => _ChatLine(
           r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', r['author_name'] == 'System',
           userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
         )));
@@ -898,7 +901,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         if (!mounted) return;
         setState(() {
           _messages.clear();
-          _messages.addAll(rows.map((r) => _ChatLine(
+          _messages.addAll(rows.where((r) {
+            final body = (r['body'] as String? ?? '').toLowerCase();
+            return !body.contains('updated the room background wallpaper');
+          }).map((r) => _ChatLine(
             r['author_name'] as String? ?? 'Singer', r['body'] as String? ?? '', r['author_name'] == 'System',
             userId: r['author_name'] == 'System' ? null : r['user_id'] as String?,
           )));
@@ -1730,18 +1736,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           giftIcon: _luxuryGiftData!['giftIcon'] as String,
           quantity: _luxuryGiftData!['quantity'] as int,
         ))),
-      Positioned(right: 10, bottom: 126, child: _RoomTreasureChest(
-        currentExp: (_treasureState['current_exp'] as num?)?.toInt() ?? 0,
-        targetExp: (_treasureState['target_exp'] as num?)?.toInt() ?? 5000,
-        readyAt: DateTime.tryParse(_treasureState['ready_at']?.toString() ?? ''),
-        onClaim: () async {
-          try {
-            final reward = await _partyService.claimTreasureChest(widget.room.dbId);
-            if (!mounted) return;
-            _info('Treasure claimed: ${reward['gift_code']} ×${reward['item_count']} added to Baggage!');
-          } catch (e) { if (mounted) _info(e.toString().replaceFirst('Exception: ', '')); }
-        },
-      )),
+
       if (_sideGiftData != null)
         Positioned(top: 205, left: 0, right: 0, child: IgnorePointer(child: SideComboGiftBanner(
           message: _sideGiftData!['message'] as String,
@@ -1909,10 +1904,21 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             Icon(Icons.bolt, color: Colors.white, size: 12), SizedBox(width: 4),
             Text('Publish', style: TextStyle(color: Color(0xFFFFF0BD), fontSize: 10, fontStyle: FontStyle.italic, fontWeight: FontWeight.w900)),
           ]))),
-      const SizedBox(height: 24),
-      InkWell(onTap: _showLevelTasks, child: const Icon(Icons.emoji_events, color: Color(0xFFE8C46B), size: 29)),
-      Container(width: 47, height: 5, margin: const EdgeInsets.only(left: 3, top: 3),
-        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8))),
+      const SizedBox(height: 12),
+      _RoomTreasureChest(
+        currentExp: (_treasureState['current_exp'] as num?)?.toInt() ?? 0,
+        targetExp: (_treasureState['target_exp'] as num?)?.toInt() ?? 5000,
+        readyAt: DateTime.tryParse(_treasureState['ready_at']?.toString() ?? ''),
+        onClaim: () async {
+          try {
+            final reward = await _partyService.claimTreasureChest(widget.room.dbId);
+            if (!mounted) return;
+            _info('Treasure claimed: ${reward['gift_code']} ×${reward['item_count']} added to Baggage!');
+          } catch (e) {
+            if (mounted) _info(e.toString().replaceFirst('Exception: ', ''));
+          }
+        },
+      ),
     ])),
     Positioned(top: 9, right: 14, child: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(width: 36, height: 36, padding: const EdgeInsets.all(3),
