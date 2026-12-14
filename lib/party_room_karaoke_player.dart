@@ -20,6 +20,7 @@ class PartyRoomKaraokePlayer extends StatefulWidget {
 
 class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   late final AudioPlayer _player;
+  final ScrollController _lyricScroll = ScrollController();
   StreamSubscription<Duration>? _positionSubscription;
   Timer? _scheduledStart;
   List<LrcLyricLine> _lyrics = const [];
@@ -91,13 +92,25 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   void _syncLyrics(Duration position) {
     if (!mounted || _lyrics.isEmpty) return;
     final active = LrcParser.activeIndexAt(_lyrics, position);
-    if (active != _activeLine) setState(() => _activeLine = active);
+    if (active != _activeLine) {
+      setState(() => _activeLine = active);
+      if (active >= 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!_lyricScroll.hasClients) return;
+          final target = (active * 24.0 - 24.0)
+              .clamp(0.0, _lyricScroll.position.maxScrollExtent);
+          _lyricScroll.animateTo(target,
+            duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
     _scheduledStart?.cancel();
     _positionSubscription?.cancel();
+    _lyricScroll.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -130,9 +143,30 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
           else const Icon(Icons.volume_up_rounded, color: Color(0xFF66E5B3), size: 15),
         ]),
         const SizedBox(height: 7),
-        Text(_error ?? activeText, textAlign: TextAlign.center, maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Color(0xFFFFD6E3), fontSize: 14, fontWeight: FontWeight.w800)),
+        if (_error != null)
+          Text(_error!, textAlign: TextAlign.center, maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFFFF9BAF), fontSize: 10))
+        else if (_lyrics.isEmpty)
+          Text(activeText, textAlign: TextAlign.center, maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFFFFD6E3), fontSize: 12, fontWeight: FontWeight.w800))
+        else
+          SizedBox(height: 58, child: ListView.builder(
+            controller: _lyricScroll,
+            physics: const NeverScrollableScrollPhysics(),
+            itemExtent: 24,
+            itemCount: _lyrics.length,
+            itemBuilder: (context, index) => Center(child: Text(
+              _lyrics[index].text,
+              maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+              style: TextStyle(
+                color: index == _activeLine ? const Color(0xFFFFD6E3) : Colors.white38,
+                fontSize: index == _activeLine ? 14 : 10,
+                fontWeight: index == _activeLine ? FontWeight.w900 : FontWeight.w500,
+              ),
+            )),
+          )),
         const SizedBox(height: 3),
         StreamBuilder<Duration>(
           stream: _player.positionStream,
