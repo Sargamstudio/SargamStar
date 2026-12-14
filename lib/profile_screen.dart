@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
@@ -1193,6 +1194,27 @@ class SettingsScreen extends StatelessWidget {
 
   static const Color _coral = Color(0xFFFF5A79);
 
+  Future<void> _openKaraokeUploadPortal(BuildContext context) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in to Sargam Star first.')),
+      );
+      return;
+    }
+    final displayName = UserSession.instance.userName.trim();
+    final uri = Uri.https('sargamstudio.github.io', '/SargamStar/upload/', {
+      'uid': user.id,
+      'name': displayName.isEmpty ? 'Sargam Singer' : displayName,
+    });
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the upload portal. Please try again.')),
+      );
+    }
+  }
+
   Future<void> _linkFacebook(BuildContext context) async {
     try {
       await Supabase.instance.client.auth.linkIdentity(OAuthProvider.facebook);
@@ -1362,6 +1384,12 @@ class SettingsScreen extends StatelessWidget {
             ),
           ]),
         ),
+        _group('CREATOR TOOLS', [
+          _item(context, Icons.library_music_rounded,
+            'Upload Karaoke Music & Lyrics',
+            'Open the secure Sargam Star upload portal in your browser',
+            () => _openKaraokeUploadPortal(context)),
+        ]),
         _group('ACCOUNT', [
           AnimatedBuilder(
             animation: UserSession.instance,
