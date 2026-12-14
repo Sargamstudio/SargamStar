@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 class LuxuryGiftEffectOverlay extends StatefulWidget {
   const LuxuryGiftEffectOverlay({
     super.key, required this.sender, required this.receiver,
-    required this.giftName, required this.giftIcon, required this.quantity,
+    required this.giftName, required this.giftIcon, required this.giftCode, required this.quantity,
     this.senderAvatarUrl, this.receiverAvatarUrl, this.price = 10,
   });
-  final String sender, receiver, giftName, giftIcon;
+  final String sender, receiver, giftName, giftIcon, giftCode;
   final int quantity, price;
   final String? senderAvatarUrl, receiverAvatarUrl;
 
@@ -26,6 +26,66 @@ class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
   ]).animate(_controller);
   @override
   void dispose() { _controller.dispose(); super.dispose(); }
+
+  Color _giftAccent() {
+    switch (widget.giftCode) {
+      case 'lollipop': return const Color(0xFFFF5AB5);
+      case 'red_rose': return const Color(0xFFFF315D);
+      case 'heart_beat': return const Color(0xFFFF4C82);
+      case 'starlight': return const Color(0xFF75D9FF);
+      case 'golden_mic': return const Color(0xFFFFC247);
+      case 'love_letter': return const Color(0xFFFF7BA8);
+      case 'perfume': return const Color(0xFFB99AFF);
+      case 'teddy_bear': return const Color(0xFFFFB36B);
+      case 'diamond_ring': return const Color(0xFF8CEBFF);
+      case 'angel_wings': return const Color(0xFFE9E5FF);
+      case 'sports_car': return const Color(0xFFFF633D);
+      case 'royal_crown': return const Color(0xFFFFD84D);
+      case 'love_yacht': return const Color(0xFF5BE3E8);
+      case 'royal_castle': return const Color(0xFFC5A0FF);
+      case 'private_jet': return const Color(0xFFB8D9FF);
+      case 'dragon_throne': return const Color(0xFFFF743D);
+      case 'galaxy_planet': return const Color(0xFF9B8CFF);
+      case 'sargam_universe': return const Color(0xFFFFE68A);
+      default: return const Color(0xFFFFD66B);
+    }
+  }
+
+  Widget _giftSymbol(double t, double size) {
+    final icon = Text(widget.giftIcon, style: TextStyle(
+      fontSize: size,
+      shadows: [Shadow(color: _giftAccent(), blurRadius: 24)],
+    ));
+    switch (widget.giftCode) {
+      case 'lollipop':
+      case 'diamond_ring':
+      case 'galaxy_planet':
+        return Transform.rotate(angle: t * math.pi * 2, child: icon);
+      case 'red_rose':
+      case 'heart_beat':
+      case 'sargam_universe':
+        return Transform.scale(scale: 1 + .16 * math.sin(t * math.pi * 4), child: icon);
+      case 'starlight':
+      case 'golden_mic':
+      case 'teddy_bear':
+        return Transform.translate(offset: Offset(0, math.sin(t * math.pi * 2) * 10), child: icon);
+      case 'love_letter':
+      case 'perfume':
+      case 'dragon_throne':
+        return Transform.rotate(angle: math.sin(t * math.pi * 2) * .18, child: icon);
+      case 'angel_wings':
+      case 'royal_castle':
+        return Transform.scale(scale: .78 + .28 * Curves.easeOut.transform(t), child: icon);
+      case 'sports_car':
+      case 'love_yacht':
+      case 'private_jet':
+        return Transform.translate(offset: Offset(math.sin(t * math.pi * 2) * 24, -math.sin(t * math.pi) * 8), child: icon);
+      case 'royal_crown':
+        return Transform.translate(offset: Offset(0, -math.sin(t * math.pi) * 12), child: icon);
+      default:
+        return Transform.scale(scale: 1 + .08 * math.sin(t * math.pi * 2), child: icon);
+    }
+  }
 
   Widget _avatar(String? url, String name) => CircleAvatar(
     radius: 22, backgroundColor: const Color(0xFF76513A),
@@ -54,13 +114,13 @@ class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
                   angle: _controller.value * math.pi * 2 * (i.isEven ? 1 : -1) + i,
                   child: Container(width: (widget.price <= 50 ? 55.0 : widget.price <= 200 ? 85.0 : widget.price <= 500 ? 120.0 : widget.price <= 1000 ? 150.0 : 185.0) + i * 10.0, height: (widget.price <= 50 ? 55.0 : widget.price <= 200 ? 85.0 : widget.price <= 500 ? 120.0 : widget.price <= 1000 ? 150.0 : 185.0) + i * 10,
                     decoration: BoxDecoration(shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xAAFFD66B), width: 1.5),
+                      border: Border.all(color: _giftAccent().withOpacity(.75), width: 1.5),
                       boxShadow: const [BoxShadow(color: Color(0x77FFD36B), blurRadius: 18)])))),
                 Container(width: widget.price <= 50 ? 55 : widget.price <= 200 ? 85 : widget.price <= 500 ? 120 : widget.price <= 1000 ? 150 : 185, height: widget.price <= 50 ? 55 : widget.price <= 200 ? 85 : widget.price <= 500 ? 120 : widget.price <= 1000 ? 150 : 185, alignment: Alignment.center,
                   decoration: BoxDecoration(shape: BoxShape.circle,
                     gradient: const RadialGradient(colors: [Color(0xFFFFE9A6), Color(0xFFB86A35), Color(0xFF4A173C)]),
                     boxShadow: const [BoxShadow(color: Color(0xCCFFB347), blurRadius: 35, spreadRadius: 8)]),
-                  child: Text(widget.giftIcon, style: TextStyle(fontSize: widget.price <= 50 ? 30 : widget.price <= 200 ? 48 : widget.price <= 500 ? 66 : widget.price <= 1000 ? 84 : 104))),
+                  child: _giftSymbol(_controller.value, widget.price <= 50 ? 30 : widget.price <= 200 ? 48 : widget.price <= 500 ? 66 : widget.price <= 1000 ? 84 : 104)),
               ])),
               const SizedBox(height: 18),
               Container(
