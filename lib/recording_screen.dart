@@ -24,6 +24,7 @@ class KaraokeRecordingScreen extends StatefulWidget {
     bool? isDuet,
     this.musicUrl,
     this.lyricsLrc,
+    this.freeStyle = false,
   }) : songTitle = songTitle ?? songName ?? 'Untitled song',
        mode = mode ?? ((isDuet ?? false) ? 'Start Duet (Collab)' : 'Solo');
 
@@ -32,6 +33,7 @@ class KaraokeRecordingScreen extends StatefulWidget {
   final String mode;
   final String? musicUrl;
   final String? lyricsLrc;
+  final bool freeStyle;
   String get songName => songTitle;
   bool get isDuet => mode != 'Solo';
 
@@ -163,6 +165,11 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     if (widget.musicUrl != null && widget.musicUrl!.trim().isNotEmpty) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _paused || _finished) return;
+      if (widget.freeStyle && _seconds >= 539) {
+        _seconds = 540;
+        unawaited(_finish());
+        return;
+      }
       _syncLyricsToPosition(Duration(seconds: _seconds + 1));
     });
   }
