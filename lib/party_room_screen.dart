@@ -1304,6 +1304,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+      if (!_isMultiMode) await _voiceService.prepareSoloMicrophone();
       await _voiceService.connect(widget.room.dbId);
       // Solo Web must use the browser-native microphone permission path.
       // Keep the existing Multi Mode permission path unchanged.
@@ -2532,6 +2533,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _info(enable ? 'Solo mic: connecting…' : 'Solo mic: turning off…');
     try {
       if (enable) {
+        await _voiceService.prepareSoloMicrophone();
         await _voiceService.connect(widget.room.dbId);
         await _voiceService.setSoloMicrophoneEnabled(true);
       } else {
