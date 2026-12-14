@@ -66,31 +66,29 @@ jobs:
           gradle = Path("android/app/build.gradle.kts")
           s = gradle.read_text().replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
           if "useLegacyPackaging" not in s:
-                        android_start = s.find("android {")
-                        if android_start < 0:
-                            raise SystemExit("Could not locate android block in generated Gradle file")
-                        depth = 0
-                        android_end = -1
-                        for index in range(android_start, len(s)):
-                            if s[index] == "{":
-                                depth += 1
-                            elif s[index] == "}":
-                                depth -= 1
-                                if depth == 0:
-                                    android_end = index
-                                    break
-                        if android_end < 0:
-                            raise SystemExit("Could not find end of android block")
-                        packaging = """
-                        packaging {
-                            jniLibs {
-                                useLegacyPackaging = true
-                            }
-                        }
-                        """
-                        s = s[:android_end] + packaging + s[android_end:]
-
-          """ + marker, 1)
+              android_start = s.find("android {")
+              if android_start < 0:
+                  raise SystemExit("Could not locate android block in generated Gradle file")
+              depth = 0
+              android_end = -1
+              for index in range(android_start, len(s)):
+                  if s[index] == "{":
+                      depth += 1
+                  elif s[index] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          android_end = index
+                          break
+              if android_end < 0:
+                  raise SystemExit("Could not find end of android block")
+              packaging = (
+                  "\n    packaging {\n"
+                  "        jniLibs {\n"
+                  "            useLegacyPackaging = true\n"
+                  "        }\n"
+                  "    }\n"
+              )
+              s = s[:android_end] + packaging + s[android_end:]
           gradle.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
@@ -99,10 +97,9 @@ jobs:
           permission = '<uses-permission android:name="android.permission.RECORD_AUDIO" />'
           if permission not in m:
               i = m.find(">", m.find("<manifest"))
-              m = m[:i+1] + "\\n    " + permission + m[i+1:]
+              m = m[:i+1] + "\n    " + permission + m[i+1:]
           manifest.write_text(m)
           PY
-
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
 
