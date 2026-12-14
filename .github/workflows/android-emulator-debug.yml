@@ -41,12 +41,12 @@ jobs:
               raise SystemExit("Flutter did not generate android/settings.gradle.kts")
           s = p.read_text()
           start = s.find("pluginManagement")
-          end = s.find("\\n}", start)
+          end = s.find("\n}", start)
           if start < 0 or end < 0:
               raise SystemExit("Could not locate pluginManagement block")
           block = s[start:end]
           if "mavenCentral()" not in block:
-              block = block.replace("repositories {", "repositories {\\n        mavenCentral()", 1)
+              block = block.replace("repositories {", "repositories {\n        mavenCentral()", 1)
               s = s[:start] + block + s[end:]
               p.write_text(s)
           print("Verified Maven Central in pluginManagement repositories.")
