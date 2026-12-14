@@ -232,9 +232,54 @@ class PartyService {
 
   Future<Map<String, dynamic>> loadPublicProfile(String userId) async {
     final row = await _client.from('profiles')
-        .select('id,display_name,username,avatar_url,sid,gender,age')
+        .select('id,display_name,username,avatar_url,sid,gender,age,bio,user_stars,has_active_room_level_frame,room_frame_url,vip_level')
         .eq('id', userId).maybeSingle();
     return row == null ? <String, dynamic>{'id': userId} : Map<String, dynamic>.from(row);
+  }
+
+  Future<Map<String, dynamic>> loadMiniProfile(String userId) async {
+    final profile = await loadPublicProfile(userId);
+    final progress = await _client.from('singer_progress')
+        .select('level').eq('user_id', userId).maybeSingle();
+    final followers = await _client.from('singer_follows')
+        .select('follower_id', const FetchOptions(count: CountOption.exact, head: true))
+        .eq('following_id', userId);
+    final following = await _client.from('singer_follows')
+        .select('following_id', const FetchOptions(count: CountOption.exact, head: true))
+        .eq('follower_id', userId);
+    final familyMember = await _client.from('family_members')
+        .select('family_id').eq('user_id', userId).maybeSingle();
+    Map<String, dynamic>? family;
+    if (familyMember != null) {
+      final familyRow = await _client.from('families')
+          .select('name,tag,crest_url').eq('id', familyMember['family_id']).maybeSingle();
+      if (familyRow != null) family = Map<String, dynamic>.from(familyRow);
+    }
+    final me = _client.auth.currentUser?.id;
+    var isFollowing = false;
+    if (me != null && me != userId) {
+      final relation = await _client.from('singer_follows')
+          .select('follower_id').eq('follower_id', me).eq('following_id', userId).maybeSingle();
+      isFollowing = relation != null;
+    }
+    return <String, dynamic>{
+      ...profile,
+      'account_level': (progress?['level'] as num?)?.toInt() ?? 1,
+      'followers_count': followers.count ?? 0,
+      'following_count': following.count ?? 0,
+      'family': family,
+      'is_following': isFollowing,
+    };
+  }
+
+  Future<void> reportRoomUser(String userId, String reason, {String? details}) async {
+    await _client.from('content_reports').insert({
+      'reporter_id': _uid,
+      'reported_user_id': userId,
+      'reason': reason,
+      'details': details,
+      'status': 'pending',
+    });
   }
 
   Future<void> followUser(String userId) async {
