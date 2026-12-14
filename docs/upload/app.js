@@ -103,7 +103,7 @@
     const cover = $('cover').files[0];
     const lyrics = $('lyrics').value.trim();
     if (!audio) return setStatus('uploadStatus', 'Choose a karaoke audio file.', 'error');
-    if (!/^\s*\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/m.test(lyrics)) return setStatus('uploadStatus', 'Add valid timestamped LRC lyrics before uploading.', 'error');
+    if (lyrics && !/^\s*\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/m.test(lyrics)) return setStatus('uploadStatus', 'LRC lyrics must contain timestamps such as [00:12.30].', 'error');
     if (!$('rightsConfirm').checked) return setStatus('uploadStatus', 'Confirm the rights declaration first.', 'error');
     if (audio.size > 100 * 1024 * 1024) return setStatus('uploadStatus', 'Audio file exceeds the 100 MB limit.', 'error');
     submit.disabled = true;
