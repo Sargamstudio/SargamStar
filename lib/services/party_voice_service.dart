@@ -3,10 +3,14 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'browser_microphone_permission.dart';
+import 'party_voice_effect_processor.dart';
 
 class PartyVoiceService {
   Room? _room;
+  final PartyVoiceEffectProcessor _voiceEffects = PartyVoiceEffectProcessor();
   bool get isConnected => _room != null;
+
+  void setVoiceEffect(String effect) => _voiceEffects.setEffect(effect);
 
   static Future<void>? _liveKitInitialization;
 
@@ -78,7 +82,8 @@ class PartyVoiceService {
             : 'Microphone permission is required to speak in Party Room.');
       }
     }
-    await participant.setMicrophoneEnabled(enabled);
+    await participant.setMicrophoneEnabled(enabled,
+      audioCaptureOptions: AudioCaptureOptions(processor: _voiceEffects));
   }
 
   Future<void> setMicrophoneEnabled(bool enabled) async {
@@ -103,5 +108,6 @@ class PartyVoiceService {
     final room = _room;
     _room = null;
     if (room != null) await room.disconnect();
+    await _voiceEffects.destroy();
   }
 }
