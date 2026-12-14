@@ -1,43 +1,75 @@
 import 'package:livekit_client/livekit_client.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PartyVoiceService {
   Room? _room;
   bool get isConnected => _room != null;
 
+  static Future<void>? _liveKitInitialization;
+
+  Future<void> _ensureLiveKitInitialized() {
+    return _liveKitInitialization ??= LiveKitClient.initialize();
+  }
+
   Future<void> connect(String partyRoomId) async {
     if (isConnected) return;
     final client = Supabase.instance.client;
-    if (client.auth.currentUser == null) throw StateError('Please sign in before using party voice.');
+    if (client.auth.currentUser == null) {
+      throw StateError('Please sign in before using party voice.');
+    }
+
+    await _ensureLiveKitInitialized();
+
     final response = await client.functions.invoke(
       'livekit-room-token',
       body: {'room_id': partyRoomId},
     );
     final data = response.data;
-    if (data is! Map) throw StateError('Voice server returned an invalid response.');
+    if (response.status != 200) {
+      final message = data is Map
+          ? (data['error']?.toString() ?? 'Voice token request failed (HTTP ${response.status}).')
+          : 'Voice token request failed (HTTP ${response.status}).';
+      throw StateError(message);
+    }
+    if (data is! Map) {
+      throw StateError('Voice server returned an invalid response.');
+    }
+
     final serverUrl = data['server_url'] as String?;
     final token = data['participant_token'] as String?;
     if (serverUrl == null || token == null || serverUrl.isEmpty || token.isEmpty) {
       throw StateError(data['error']?.toString() ?? 'Voice server is not configured yet.');
     }
-    final room = Room(roomOptions: RoomOptions(
+
+    final room = Room(roomOptions: const RoomOptions(
       adaptiveStream: true,
       dynacast: true,
     ));
     try {
       await room.connect(serverUrl, token);
       _room = room;
-    } catch (_) {
+    } catch (error) {
       await room.disconnect();
-      rethrow;
+      throw StateError('Live voice connection failed: $error');
     }
   }
 
   Future<void> setMicrophoneEnabled(bool enabled) async {
     final room = _room;
-    if (room == null || !isConnected) throw StateError('Join the voice room first.');
+    if (room == null) throw StateError('Join the voice room first.');
     final participant = room.localParticipant;
     if (participant == null) throw StateError('Voice participant is not ready yet.');
+
+    if (enabled) {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        throw StateError(permission.isPermanentlyDenied
+            ? 'Microphone permission is blocked. Open Android Settings > Apps > SargamStar > Permissions > Microphone and allow it.'
+            : 'Microphone permission is required to speak in Party Room.');
+      }
+    }
+
     await participant.setMicrophoneEnabled(enabled);
   }
 
