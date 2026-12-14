@@ -71,7 +71,6 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    final rows=await Future.wait<dynamic>([
     c.from('wallets').select('coin_balance,silver_coin_balance').eq('user_id',uid).maybeSingle(),
     c.from('user_gift_baggage').select('gift_code,item_count').eq('user_id',uid),
-    c.from('user_gift_baggage').select('gift_code,item_count').eq('user_id',uid),
    ]);
    final w=rows[0] as Map<String,dynamic>?;final bag=rows[1] as List;
    if(!mounted)return;
