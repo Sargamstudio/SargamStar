@@ -19,7 +19,9 @@ class PartyService {
         .eq('status', 'open').order('created_at', ascending: false);
     if (rooms.isEmpty) return <Map<String, dynamic>>[];
     final ids = rooms.map((r) => r['id'] as String).toList();
-    final members = await _client.from('party_room_members').select('room_id').inFilter('room_id', ids);
+    final cutoff = DateTime.now().toUtc().subtract(const Duration(seconds: 90)).toIso8601String();
+    final members = await _client.from('party_room_members').select('room_id')
+        .inFilter('room_id', ids).gte('last_seen_at', cutoff);
     final counts = <String, int>{};
     for (final member in members) {
       final id = member['room_id'] as String;
@@ -71,6 +73,11 @@ class PartyService {
         .eq('room_id', roomId).eq('user_id', _uid);
     await _client.from('party_room_seats').update({'last_seen_at': now})
         .eq('room_id', roomId).eq('user_id', _uid);
+    try {
+      await _client.rpc('cleanup_party_room_presence', params: {'p_room_id': roomId});
+    } catch (_) {
+      // A temporary cleanup failure must not interrupt the member heartbeat.
+    }
   }
 
   Future<Set<String>> loadFollowingIds() async {
@@ -82,7 +89,13 @@ class PartyService {
   Stream<List<Map<String, dynamic>>> watchRoomMembers(String roomId) {
     return _client.from('party_room_members').stream(primaryKey: ['room_id', 'user_id'])
         .eq('room_id', roomId)
-        .map((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+        .map((rows) {
+          final cutoff = DateTime.now().toUtc().subtract(const Duration(seconds: 90));
+          return rows.where((row) {
+            final seen = DateTime.tryParse(row['last_seen_at']?.toString() ?? '');
+            return seen != null && !seen.isBefore(cutoff);
+          }).map((row) => Map<String, dynamic>.from(row)).toList();
+        });
   }
 
   Future<List<Map<String, dynamic>>> loadSeats(String roomId) async {
