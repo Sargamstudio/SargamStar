@@ -227,8 +227,5 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  }
  List<String> get _selectedRecipientIds => widget.availableRecipients.isEmpty ? widget.recipientIds : widget.availableRecipients.where((r)=>selectedRecipientIds.contains(r['user_id'].toString())).map((r)=>r['user_id'].toString()).toList();
 List<String> get _selectedRecipientNames => widget.availableRecipients.isEmpty ? widget.recipientNames : widget.availableRecipients.where((r)=>selectedRecipientIds.contains(r['user_id'].toString())).map((r)=>r['display_name'].toString()).toList();
- Widget _balance(String title,int value)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:8),
-  decoration:BoxDecoration(color:const Color(0xFF242139),borderRadius:BorderRadius.circular(10)),
-  child:Row(children:[Text(title,style:const TextStyle(color:Colors.white70,fontSize:10)),const Spacer(),
-   Text(value.toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:12))]));
+
 }
