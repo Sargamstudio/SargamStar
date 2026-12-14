@@ -785,21 +785,64 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
         const SizedBox(height: 4),
         Text(_effectsService.isSupported ? 'Choose a sound style, apply it, then preview your recording.' : 'Offline effects are supported in the Android app; web preview keeps the original audio.', style: const TextStyle(color: muted, fontSize: 10)),
         const SizedBox(height: 13),
-        Wrap(spacing: 8, runSpacing: 9, children: effects.map((name) {
-          final selected = _effect == name;
-          return ChoiceChip(
-            label: Text(name),
-            selected: selected,
-            onSelected: _processing ? null : (value) => setState(() => _effect = name),
-            selectedColor: const Color(0xFFFF5C91),
-            backgroundColor: const Color(0xFF292938),
-            labelStyle: TextStyle(color: selected ? Colors.white : muted, fontSize: 11, fontWeight: FontWeight.w700),
-            side: BorderSide(color: selected ? const Color(0xFFFF5C91) : Colors.white10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          );
-        }).toList()),
+        SizedBox(
+          height: 94,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: effects.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final name = effects[index];
+              final selected = _effect == name;
+              return InkWell(
+                onTap: _processing ? null : () => setState(() => _effect = name),
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 62,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: selected ? const Color(0xFFFF5C91).withValues(alpha: .22) : const Color(0xFF292938),
+                          border: Border.all(
+                            color: selected ? const Color(0xFFFF5C91) : Colors.white12,
+                            width: selected ? 2 : 1,
+                          ),
+                        ),
+                        child: Icon(_effectIcon(name), color: selected ? const Color(0xFFFF82B0) : Colors.white70, size: 23),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: selected ? Colors.white : muted, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
       ]),
     );
+  }
+
+  IconData _effectIcon(String name) {
+    switch (name) {
+      case 'Original': return Icons.mic_none_rounded;
+      case 'Karaoke': return Icons.graphic_eq_rounded;
+      case 'Studio': return Icons.studio_rounded;
+      case 'Concert': return Icons.groups_rounded;
+      case 'Echo': return Icons.waves_rounded;
+      case 'Warm': return Icons.wb_sunny_rounded;
+      case 'Party': return Icons.celebration_rounded;
+      case 'Hall': return Icons.account_balance_rounded;
+      case 'Supernatural': return Icons.auto_awesome_rounded;
+      case 'Distant': return Icons.spatial_audio_off_rounded;
+      case 'Vinyl': return Icons.album_rounded;
+      default: return Icons.graphic_eq_rounded;
+    }
   }
 
   Widget _adjustmentPanel() {
