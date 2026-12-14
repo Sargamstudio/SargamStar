@@ -29,7 +29,8 @@ const _golden=Color(0xFFFFD36B),_pink=Color(0xFFFF5C91);
 Future<void> showStarMakerGiftBox(BuildContext context,{
  required String recipientId,required String recipientName,
  List<String>? recipientIds,List<String>? recipientNames,
- String? roomId,String? contextType,String? contextId,String roomMode='solo'
+ String? roomId,String? contextType,String? contextId,String roomMode='solo',
+ List<Map<String,dynamic>> availableRecipients=const [],
 }) async {
  final ids=recipientIds?.where((e)=>e.isNotEmpty).toSet().toList()??[recipientId];
  if(ids.isEmpty)return;
@@ -39,16 +40,17 @@ Future<void> showStarMakerGiftBox(BuildContext context,{
  await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF1A1025),
   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
   builder:(_)=>_StarMakerGiftSheet(parentContext:context,recipientIds:ids,
-   recipientNames:recipientNames??[recipientName],roomId:roomId,contextType:contextType,contextId:contextId,roomMode:roomMode));
+   recipientNames:recipientNames??[recipientName],roomId:roomId,contextType:contextType,contextId:contextId,roomMode:roomMode,availableRecipients:availableRecipients));
 }
 
 class _StarMakerGiftSheet extends StatefulWidget {
  const _StarMakerGiftSheet({required this.parentContext,required this.recipientIds,required this.recipientNames,
-  this.roomId,this.contextType,this.contextId,required this.roomMode});
+  this.roomId,this.contextType,this.contextId,required this.roomMode,required this.availableRecipients});
  final BuildContext parentContext;
  final List<String> recipientIds,recipientNames;
  final String? roomId,contextType,contextId;
  final String roomMode;
+ final List<Map<String,dynamic>> availableRecipients;
  @override State<_StarMakerGiftSheet> createState()=>_StarMakerGiftSheetState();
 }
 class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
@@ -56,11 +58,12 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  bool loading=true,sending=false,founder=false;
  Map<String,int> baggage={};
  String? selectedCode;
+ final Set<String> selectedRecipientIds = <String>{};
  DateTime? lastSent;
  String? lastGiftCode;
  Timer? comboTimer;
  final PageController pageController=PageController();
- @override void initState(){super.initState();_loadWallet();}
+ @override void initState(){super.initState(); selectedRecipientIds.addAll(widget.recipientIds); _loadWallet();}
  @override void dispose(){comboTimer?.cancel();pageController.dispose();super.dispose();}
  Future<void> _loadWallet() async{
   try{
@@ -89,7 +92,9 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  Future<void> _send(_SargamGift g) async{
   if(sending)return;
   final fromBag=tab==4;
-  final total=g.price*quantity*widget.recipientIds.length;
+  final recipients=_selectedRecipientIds;
+  if(recipients.isEmpty){_notice('Select at least one recipient.');return;}
+  final total=g.price*quantity*recipients.length;
   if(fromBag&&(baggage[g.code]??0)<quantity*widget.recipientIds.length){
    _notice('Not enough items in Baggage.');return;
   }
@@ -99,7 +104,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
   setState(()=>sending=true);
   try{
    final response=await Supabase.instance.client.functions.invoke('send-virtual-gift',body:{
-    'room_id':widget.roomId,'recipient_ids':widget.recipientIds,'recipient_id':widget.recipientIds.first,
+    'room_id':widget.roomId,'recipient_ids':recipients,'recipient_id':recipients.first,
     'gift_code':g.code,'quantity':quantity,'context_type':widget.contextType,'context_id':widget.contextId,
     'source':fromBag?'baggage':'wallet',
    });
@@ -121,7 +126,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    }
    if(!mounted)return;
    setState(()=>selectedCode=g.code);
-   final names=widget.recipientNames.join(', ');
+   final names=_selectedRecipientNames.join(', ');
    ScaffoldMessenger.of(widget.parentContext).showSnackBar(SnackBar(
     content:Text('${g.name} ×$quantity sent to $names'),
     duration:const Duration(seconds:2)));
@@ -141,11 +146,24 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
     Row(children:[
      const Icon(Icons.card_giftcard,color:_pink),const SizedBox(width:8),
      const Expanded(child:Text('Gift Box',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900))),
-     Flexible(child:Text(widget.recipientNames.length==1?widget.recipientNames.first:'${widget.recipientNames.length} recipients',
+     Flexible(child:Text(_selectedRecipientNames.length==1?_selectedRecipientNames.first:'${_selectedRecipientNames.length} recipients',
       maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10))),
     ]),
-    if(widget.roomMode=='multi')Padding(padding:const EdgeInsets.only(top:4),child:Text('Selected: ${widget.recipientNames.join(', ')}',
-     maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white54,fontSize:10))),
+    if(widget.roomMode=='multi' && widget.availableRecipients.isNotEmpty)
+     SizedBox(height:36,child:ListView(scrollDirection:Axis.horizontal,children:[
+      Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(label:const Text('All',style:TextStyle(fontSize:9)),
+       selected:selectedRecipientIds.length==widget.availableRecipients.length,
+       onSelected:(v)=>setState(() {selectedRecipientIds.clear();if(v)selectedRecipientIds.addAll(widget.availableRecipients.map((r)=>r['user_id'].toString()));}),
+       selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),labelStyle:const TextStyle(color:Colors.white))),
+      for(final r in widget.availableRecipients)
+       Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
+        avatar:CircleAvatar(radius:9,backgroundImage:(r['avatar_url'] as String?)?.isNotEmpty==true?NetworkImage(r['avatar_url'] as String):null,
+         child:(r['avatar_url'] as String?)?.isNotEmpty==true?null:const Icon(Icons.person,size:12)),
+        label:Text(r['display_name'].toString(),style:const TextStyle(fontSize:9)),
+        selected:selectedRecipientIds.contains(r['user_id'].toString()),
+        onSelected:(v)=>setState(() {if(v)selectedRecipientIds.add(r['user_id'].toString());else selectedRecipientIds.remove(r['user_id'].toString());}),
+        selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),labelStyle:const TextStyle(color:Colors.white))),
+     ])),
     const SizedBox(height:10),
     Row(children:[Expanded(child:_balance('🟡 Gold',gold)),const SizedBox(width:7),Expanded(child:_balance('⚪ Silver',silver)),
      TextButton(onPressed:()=>_notice('Recharge will open from Wallet.'),child:const Text('Recharge ›',style:TextStyle(color:_golden,fontSize:11)))]),
@@ -208,6 +226,8 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
      alignment:Alignment.center,child:Text('×$combo',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)))),
    ]))));
  }
+ List<String> get _selectedRecipientIds => widget.availableRecipients.isEmpty ? widget.recipientIds : widget.availableRecipients.where((r)=>selectedRecipientIds.contains(r['user_id'].toString())).map((r)=>r['user_id'].toString()).toList();
+List<String> get _selectedRecipientNames => widget.availableRecipients.isEmpty ? widget.recipientNames : widget.availableRecipients.where((r)=>selectedRecipientIds.contains(r['user_id'].toString())).map((r)=>r['display_name'].toString()).toList();
  Widget _balance(String title,int value)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:8),
   decoration:BoxDecoration(color:const Color(0xFF242139),borderRadius:BorderRadius.circular(10)),
   child:Row(children:[Text(title,style:const TextStyle(color:Colors.white70,fontSize:10)),const Spacer(),
