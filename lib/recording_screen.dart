@@ -129,14 +129,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
 
   String get _grade => !_pitchAnalyzed ? '—' : _score >= 90 ? 'SSS' : _score >= 80 ? 'SS' : _score >= 70 ? 'S' : _score >= 55 ? 'A' : 'B';
   String get _time => '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
-  Color get _gradeColor => _grade == 'SSS'
-      ? const Color(0xFFFFD45C)
-      : _grade == 'SS'
-          ? const Color(0xFFFF8B67)
-          : _grade == 'S'
-              ? const Color(0xFF72D8B5)
-              : const Color(0xFF73B7FF);
-
   void _startTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -576,7 +568,7 @@ class _SetupTip extends StatelessWidget {
   );
 }
 
-enum _Part { a, b, together }
+enum _Part { a, b }
 
 class _LyricLine {
   const _LyricLine(this.text, this.part);
