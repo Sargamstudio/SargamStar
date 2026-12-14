@@ -693,35 +693,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     } catch (_) {}
   }
 
-  Future<bool> _confirmRoomGuardPayment() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) return false;
-    final wallet = await _partyService.loadWallet();
-    final balance = (wallet['coin_balance'] as num?)?.toInt() ?? 0;
-    if (!mounted) return false;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _partyPanel,
-        title: const Text('Activate Room Guard', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-        content: Text(
-          'Room entry requires 200 Coins. Your balance: $balance Coins.\n\nRoom Owner, Co-owner and Admin also need to pay.',
-          style: const TextStyle(color: Colors.white70, height: 1.4),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel')),
-          FilledButton(
-            onPressed: balance >= 200 ? () => Navigator.pop(dialogContext, true) : null,
-            child: const Text('Activate Room Guard (200 Coins)'),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true;
-  }
-
   Future<void> _connectRoom() async {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
