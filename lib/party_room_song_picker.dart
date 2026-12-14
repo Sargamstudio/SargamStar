@@ -120,12 +120,15 @@ class _PartyRoomSongPickerState extends State<PartyRoomSongPicker> {
               )),
               const SizedBox(height: 8),
               Expanded(
-                child: StreamBuilder<List<SongCatalogItem>>(
-                  stream: SongCatalogService().watchSongs(),
+                child: FutureBuilder<List<SongCatalogItem>>(
+                  future: SongCatalogService().loadSongs(),
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
-                      return Center(child: Text('Songbook could not load: ${snapshot.error}',
-                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)));
+                      return Center(child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Text('Songs could not load from the catalog. Please check the connection and try again.\\n\\nDetails: ${snapshot.error}',
+                          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                      ));
                     }
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator(color: Color(0xFFFF557F)));
