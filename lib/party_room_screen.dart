@@ -1251,29 +1251,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     } catch (e) { _info('Message not sent: ' + e.toString()); }
   }
 
-  static const List<Map<String, String>> _hotSongs = [
-    {'title':'Tum Hi Ho','singer':'Arijit Singh','size':'5.2 MB','category':'Romantic'},
-    {'title':'Kesariya','singer':'Arijit Singh','size':'4.8 MB','category':'Bollywood'},
-    {'title':'Channa Mereya','singer':'Arijit Singh','size':'5.0 MB','category':'Romantic'},
-    {'title':'Apna Bana Le','singer':'Arijit Singh','size':'4.7 MB','category':'Romantic'},
-    {'title':'Agar Tum Saath Ho','singer':'Alka Yagnik, Arijit','size':'5.4 MB','category':'Romantic'},
-    {'title':'Heeriye','singer':'Arijit Singh, Jasleen','size':'4.6 MB','category':'Bollywood'},
-    {'title':'Shayad','singer':'Arijit Singh','size':'4.9 MB','category':'Romantic'},
-    {'title':'Raataan Lambiyan','singer':'Jubin Nautiyal, Asees','size':'4.8 MB','category':'Romantic'},
-    {'title':'Tera Ban Jaunga','singer':'Akhil Sachdeva','size':'4.5 MB','category':'Romantic'},
-    {'title':'Tujh Mein Rab Dikhta Hai','singer':'Roop Kumar Rathod','size':'5.1 MB','category':'Romantic'},
-    {'title':'Kal Ho Naa Ho','singer':'Sonu Nigam','size':'5.0 MB','category':'Bollywood'},
-    {'title':'Tere Vaaste','singer':'Varun Jain, Sachin-Jigar','size':'4.4 MB','category':'Bollywood'},
-    {'title':'O Maahi','singer':'Arijit Singh','size':'4.9 MB','category':'Romantic'},
-    {'title':'Lut Gaye','singer':'Jubin Nautiyal','size':'4.6 MB','category':'Bollywood'},
-    {'title':'Pehla Pyaar','singer':'Armaan Malik','size':'4.7 MB','category':'Romantic'},
-    {'title':'Zara Sa','singer':'KK','size':'4.8 MB','category':'Romantic'},
-    {'title':'Tera Hone Laga Hoon','singer':'Atif Aslam, Alisha','size':'4.9 MB','category':'Bollywood'},
-    {'title':'Dil Diyan Gallan','singer':'Atif Aslam','size':'4.8 MB','category':'Romantic'},
-    {'title':'Galliyan','singer':'Ankit Tiwari','size':'5.0 MB','category':'Bollywood'},
-    {'title':'Pani Da Rang','singer':'Ayushmann Khurrana','size':'4.5 MB','category':'Bollywood'},
-  ];
-
   Future<void> _showSongSelectionSheet() async {
     if (_selectedSeat < 0) {
       _info('Take a mic seat first to pick a song.');
@@ -1298,12 +1275,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       ),
     );
   }
-
-  Widget _songActionPill(String label, VoidCallback onTap, {required bool filled}) => Material(
-    color: filled ? const Color(0xFFFF557F) : Colors.white10, borderRadius: BorderRadius.circular(15),
-    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(15),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))));
 
   Future<void> _startSoloSong(SongCatalogItem song) async {
     try {
