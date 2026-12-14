@@ -1443,7 +1443,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final level = (profile['account_level'] as num?)?.toInt() ?? 1;
       final stars = (profile['user_stars'] as num?)?.toInt() ?? 0;
       final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
-      final following = profile['is_following'] == true;
+      var isFollowing = profile['is_following'] == true;
       final isSelf = userId == Supabase.instance.client.auth.currentUser?.id;
       await showDialog<void>(context: context, builder: (dialog) => StatefulBuilder(
         builder: (dialog, refresh) => Dialog(
@@ -1520,12 +1520,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 child: _profilePill('${family['tag'] ?? family['name'] ?? ''}', Colors.purpleAccent, icon: Icons.groups)),
               const SizedBox(height: 14),
               if (!isSelf) Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-                _profileAction('Follow', following ? Icons.person_remove : Icons.person_add, () async {
+                _profileAction(isFollowing ? 'Following' : 'Follow', isFollowing ? Icons.person_remove : Icons.person_add, () async {
                   try {
-                    if (following) { await _partyService.unfollowUser(userId); refresh(() {}); }
-                    else { await _partyService.followUser(userId); refresh(() {}); }
-                    profile['is_following'] = !following;
-                    profile['followers_count'] = ((profile['followers_count'] as num?)?.toInt() ?? 0) + (following ? -1 : 1);
+                    if (isFollowing) { await _partyService.unfollowUser(userId); }
+                    else { await _partyService.followUser(userId); }
+                    isFollowing = !isFollowing;
+                    profile['is_following'] = isFollowing;
+                    profile['followers_count'] = ((profile['followers_count'] as num?)?.toInt() ?? 0) + (isFollowing ? 1 : -1);
                     refresh(() {});
                   } catch (e) { _info('Follow failed: $e'); }
                 }),
@@ -1865,6 +1866,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     if (!mounted) return;
     if (seated.isEmpty) { _info('No users are seated on the mic.'); return; }
     final selected = <String>{};
+    if (recipientUserId != null && !seated.any((r) => r['user_id'] == recipientUserId)) {
+      final profile = await _partyService.loadPublicProfile(recipientUserId);
+      seated.add({
+        'user_id': recipientUserId,
+        'display_name': (profile['display_name'] as String?)?.trim().isNotEmpty == true
+            ? profile['display_name'] : (profile['username'] ?? 'Singer'),
+        'avatar_url': profile['avatar_url'] ?? '',
+        'seat_number': null,
+      });
+    }
     if (recipientUserId != null && seated.any((r) => r['user_id'] == recipientUserId)) {
       selected.add(recipientUserId);
     }
