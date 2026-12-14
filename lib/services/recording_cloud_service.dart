@@ -80,7 +80,16 @@ class RecordingCloudService {
     if (user == null) throw StateError('Please sign in to view cloud recordings.');
     final rows = await _client.from('recordings').select()
         .eq('user_id', user.id).order('created_at', ascending: false).limit(100);
-    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+    final posts = await _client.from('moment_posts').select('recording_id')
+        .eq('user_id', user.id).not('recording_id', 'is', null);
+    final publishedIds = posts
+        .map((row) => row['recording_id'] as String?)
+        .whereType<String>()
+        .toSet();
+    return rows
+        .where((row) => !publishedIds.contains(row['id'] as String))
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
   }
 
   Future<String> createPlaybackUrl(String objectPath) {
