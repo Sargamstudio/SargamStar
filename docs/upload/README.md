@@ -1,8 +1,8 @@
 # Sargam Star Songbook Upload & Import
 
-## Live upload portal
+## Upload portal URL
 
-The portal is deployed with the repository's GitHub Pages `docs/` site at:
+After the latest GitHub Pages deployment completes, the portal is available at:
 
 `https://sargamstudio.github.io/SargamStar/upload/`
 
