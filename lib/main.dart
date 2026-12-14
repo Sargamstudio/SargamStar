@@ -9,6 +9,7 @@ import 'moment_screen.dart';
 import 'message_screen.dart';
 import 'profile_screen.dart';
 import 'services/song_catalog_service.dart';
+import 'indian_songbook_screen.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -776,7 +777,9 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
           ),
           const Spacer(),
           TextButton(
-            onPressed: () => _showSimpleMessage('All songs'),
+            onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const IndianSongbookScreen()),
+          ),
             child: const Text(
               'See all',
               style: TextStyle(
