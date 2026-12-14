@@ -25,4 +25,14 @@ void main() {
     expect(song.licenseName, 'CC BY 4.0');
     expect(song.licenseUrl, 'https://creativecommons.org/licenses/by/4.0/');
   });
+
+  test('Hindi is prioritized ahead of the other requested languages', () {
+    expect(SongCatalogService.languagePriority('Hindi'), 0);
+    expect(SongCatalogService.languagePriority('Bhojpuri'), 1);
+    expect(SongCatalogService.languagePriority('English'), 2);
+    expect(SongCatalogService.languagePriority('Tamil'), 3);
+    expect(SongCatalogService.languagePriority('Marathi'), 4);
+    expect(SongCatalogService.languagePriority('Bengali'), 5);
+    expect(SongCatalogService.languagePriority('Other'), 6);
+  });
 }
