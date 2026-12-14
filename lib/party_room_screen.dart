@@ -2063,7 +2063,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     onVoiceVolumeChanged: _voiceService.setVoiceVolume,
                   )),
               if (!_isMultiMode)
-                Positioned(right: 14, bottom: 138, child: _buildSingButton()),
+                Positioned(right: 14, bottom: 190, child: _buildSingButton()),
               if (!_isMultiMode && _micOn && _activeSongTitle != null)
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
