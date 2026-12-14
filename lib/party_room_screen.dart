@@ -2495,7 +2495,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               child: Icon(Icons.send, color: Colors.white70, size: 15)))),
         ]))),
       const SizedBox(width: 7),
-      _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic),
+      if (_isMultiMode)
+        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic)
+      else
+        _soloMicButton(),
       if (_activeSongTitle != null) const SizedBox(width: 5),
       if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
@@ -2504,6 +2507,47 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       const SizedBox(width: 6), _dockButton(Icons.menu, _showRoomTools, badge: 1),
       const SizedBox(width: 6), _dockButton(Icons.card_giftcard, _showGiftSheet, gift: true),
     ])),
+  );
+
+  Future<void> _toggleSoloMic() async {
+    if (_micBusy) return;
+    if (_myMuted) {
+      _info('You are muted by the room moderator.');
+      return;
+    }
+    final enable = !_micOn;
+    setState(() => _micBusy = true);
+    _info(enable ? 'Solo mic: connecting…' : 'Solo mic: turning off…');
+    try {
+      if (enable) {
+        await _voiceService.connect(widget.room.dbId);
+        await _voiceService.setMicrophoneEnabled(true);
+      } else {
+        await _voiceService.setMicrophoneEnabled(false);
+      }
+      if (!mounted) return;
+      setState(() => _micOn = enable);
+      _info(enable ? 'Solo microphone is ON.' : 'Solo microphone is OFF.');
+    } catch (e) {
+      if (mounted) _info('Solo microphone error: $e');
+    } finally {
+      if (mounted) setState(() => _micBusy = false);
+    }
+  }
+
+  Widget _soloMicButton() => SizedBox(
+    width: 42, height: 42,
+    child: Material(
+      color: const Color(0xFF20202D),
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: 'Solo microphone',
+        onPressed: _micBusy ? null : _toggleSoloMic,
+        icon: _micBusy
+          ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+          : Icon(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, color: Colors.white, size: 19),
+      ),
+    ),
   );
 
   Widget _dockButton(IconData icon, VoidCallback onTap, {
