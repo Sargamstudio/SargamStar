@@ -2595,7 +2595,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       if (_isMultiMode)
         _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _togglePartyMic)
       else
-        _dockButton(_myMuted || !_micOn ? Icons.mic_off_rounded : Icons.mic_rounded, _toggleSoloMic),
+        _soloMicButton(),
       if (_activeSongTitle != null) const SizedBox(width: 5),
       if (_activeSongTitle != null) _dockButton(Icons.stop_circle_rounded, _finishCurrentSong, gift: true),
       const SizedBox(width: 6), _dockButton(Icons.emoji_emotions_outlined, _showReactionPicker),
