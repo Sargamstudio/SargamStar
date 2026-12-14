@@ -253,29 +253,59 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     setState(() { _finished = true; _paused = true; _recording = false; _pitchAnalyzed = pitchScore != null; _score = pitchScore ?? 0; });
     if (!mounted) return;
     var finalPath = path!;
-    try {
-      finalPath = await AudioEffectsService().process(
-        inputPath: path,
-        preset: _liveEffect,
-        reverbMix: switch (_liveEffect) {
-          'Original' => 0,
-          'Studio' => .28,
-          'KTV' => .24,
-          'Concert' => .52,
-          'Hall' => .42,
-          'Warm' => .20,
-          _ => .25,
-        },
-        voiceVolume: _voiceVolume,
-        pitchShiftSemitones: _pitchShift,
-      );
-    } catch (error) {
+    final effectsService = AudioEffectsService();
+    if (effectsService.isSupported) {
+      try {
+        finalPath = await effectsService.process(
+          inputPath: path,
+          preset: _liveEffect,
+          reverbMix: switch (_liveEffect) {
+            'Original' => 0,
+            'Studio' => .28,
+            'KTV' => .24,
+            'Concert' => .52,
+            'Hall' => .42,
+            'Warm' => .20,
+            _ => .25,
+          },
+          voiceVolume: _voiceVolume,
+          pitchShiftSemitones: _pitchShift,
+        );
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Selected voice preset could not be rendered: $error')),
+          );
+        }
+        return;
+      }
+    } else if (_liveEffect != 'Original' || _voiceVolume != 1 || _pitchShift != 0) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Selected voice preset could not be rendered: $error')),
+          const SnackBar(content: Text('Offline voice effects are not available in this browser. The original recording will be kept.')),
         );
       }
-      return;
+    }
+
+    final instrumental = widget.musicUrl;
+    if (instrumental != null && instrumental.trim().isNotEmpty) {
+      final mixer = AudioMixerService();
+      if (mixer.isSupported) {
+        try {
+          finalPath = await mixer.mix(
+            vocalPath: finalPath,
+            instrumentalUrl: instrumental,
+            voiceVolume: 1,
+            musicVolume: _music,
+          );
+        } catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Backing track could not be mixed; vocal preview will be used: $error')),
+            );
+          }
+        }
+      }
     }
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
