@@ -5,10 +5,10 @@ class LuxuryGiftEffectOverlay extends StatefulWidget {
   const LuxuryGiftEffectOverlay({
     super.key, required this.sender, required this.receiver,
     required this.giftName, required this.giftIcon, required this.quantity,
-    this.senderAvatarUrl, this.receiverAvatarUrl,
+    this.senderAvatarUrl, this.receiverAvatarUrl, this.price = 10,
   });
   final String sender, receiver, giftName, giftIcon;
-  final int quantity;
+  final int quantity, price;
   final String? senderAvatarUrl, receiverAvatarUrl;
 
   @override
@@ -18,7 +18,7 @@ class LuxuryGiftEffectOverlay extends StatefulWidget {
 class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
-    vsync: this, duration: const Duration(milliseconds: 4000),
+    vsync: this, duration: Duration(milliseconds: widget.price <= 50 ? 1500 : widget.price <= 200 ? 2200 : widget.price <= 500 ? 3000 : widget.price <= 1000 ? 3800 : 5200),
   )..forward();
   late final Animation<double> _scale = TweenSequence<double>([
     TweenSequenceItem(tween: Tween(begin: .3, end: 1.2).chain(CurveTween(curve: Curves.easeOutBack)), weight: 65),
@@ -39,28 +39,28 @@ class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,
     child: Container(
-      color: const Color(0xE9080614),
+      color: Colors.transparent,
       child: Stack(fit: StackFit.expand, children: [
         DecoratedBox(decoration: const BoxDecoration(
           gradient: RadialGradient(center: Alignment.center, radius: 1.0,
-            colors: [Color(0xCCFFB347), Color(0xAA9B315E), Color(0xF20A0718)]))),
+            colors: [Color(0x44FFB347), Color(0x229B315E), Color(0x000A0718)]))),
         AnimatedBuilder(animation: _controller, builder: (context, _) =>
           CustomPaint(painter: _GiftParticlePainter(_controller.value))),
         Center(child: AnimatedBuilder(animation: _controller, builder: (context, _) =>
           Transform.scale(scale: _scale.value, child: Column(
             mainAxisSize: MainAxisSize.min, children: [
-              SizedBox(width: 190, height: 190, child: Stack(alignment: Alignment.center, children: [
+              SizedBox(width: widget.price <= 50 ? 76 : widget.price <= 200 ? 112 : widget.price <= 500 ? 145 : widget.price <= 1000 ? 180 : 220, height: widget.price <= 50 ? 76 : widget.price <= 200 ? 112 : widget.price <= 500 ? 145 : widget.price <= 1000 ? 180 : 220, child: Stack(alignment: Alignment.center, children: [
                 ...List.generate(3, (i) => Transform.rotate(
                   angle: _controller.value * math.pi * 2 * (i.isEven ? 1 : -1) + i,
-                  child: Container(width: 150.0 + i * 17.0, height: 150.0 + i * 17,
+                  child: Container(width: (widget.price <= 50 ? 55.0 : widget.price <= 200 ? 85.0 : widget.price <= 500 ? 120.0 : widget.price <= 1000 ? 150.0 : 185.0) + i * 10.0, height: (widget.price <= 50 ? 55.0 : widget.price <= 200 ? 85.0 : widget.price <= 500 ? 120.0 : widget.price <= 1000 ? 150.0 : 185.0) + i * 10,
                     decoration: BoxDecoration(shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xAAFFD66B), width: 1.5),
                       boxShadow: const [BoxShadow(color: Color(0x77FFD36B), blurRadius: 18)])))),
-                Container(width: 150, height: 150, alignment: Alignment.center,
+                Container(width: widget.price <= 50 ? 55 : widget.price <= 200 ? 85 : widget.price <= 500 ? 120 : widget.price <= 1000 ? 150 : 185, height: widget.price <= 50 ? 55 : widget.price <= 200 ? 85 : widget.price <= 500 ? 120 : widget.price <= 1000 ? 150 : 185, alignment: Alignment.center,
                   decoration: BoxDecoration(shape: BoxShape.circle,
                     gradient: const RadialGradient(colors: [Color(0xFFFFE9A6), Color(0xFFB86A35), Color(0xFF4A173C)]),
                     boxShadow: const [BoxShadow(color: Color(0xCCFFB347), blurRadius: 35, spreadRadius: 8)]),
-                  child: Text(widget.giftIcon, style: const TextStyle(fontSize: 86))),
+                  child: Text(widget.giftIcon, style: TextStyle(fontSize: widget.price <= 50 ? 30 : widget.price <= 200 ? 48 : widget.price <= 500 ? 66 : widget.price <= 1000 ? 84 : 104))),
               ])),
               const SizedBox(height: 18),
               Container(
@@ -85,7 +85,7 @@ class _LuxuryGiftEffectOverlayState extends State<LuxuryGiftEffectOverlay>
                 ]),
               ),
               const SizedBox(height: 15),
-              const Text('LUXURY GIFT', style: TextStyle(color: Color(0xFFFFD76A), letterSpacing: 3, fontSize: 12, fontWeight: FontWeight.w900)),
+              Text(widget.price <= 50 ? 'GIFT' : widget.price <= 200 ? 'SPECIAL GIFT' : widget.price <= 500 ? 'PREMIUM GIFT' : widget.price <= 1000 ? 'LUXURY GIFT' : 'GRAND CELEBRATION', style: const TextStyle(color: Color(0xFFFFD76A), letterSpacing: 2, fontSize: 11, fontWeight: FontWeight.w900)),
             ],
           )))),
       ]),
