@@ -832,7 +832,7 @@ class _VoiceEditorScreenState extends State<VoiceEditorScreen> {
     switch (name) {
       case 'None': return Icons.mic_none_rounded;
       case 'Custom': return Icons.tune_rounded;
-      case 'Studio': return Icons.studio_rounded;
+      case 'Studio': return Icons.music_note_rounded;
       case 'Karaoke': return Icons.graphic_eq_rounded;
       case 'Superstar': return Icons.auto_awesome_rounded;
       case 'Gig': return Icons.mic_external_on_rounded;
