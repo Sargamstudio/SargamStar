@@ -422,6 +422,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Map<String, dynamic>? _activePartySong;
   bool _micOn = false;
   bool _micBusy = false;
+  String _selectedVoiceEffect = 'original';
   bool _roomLocked = false;
   bool _roomIsLocked = false;
   final Set<int> _lockedSeatNumbers = <int>{};
@@ -1334,6 +1335,34 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
   }
 
+  Future<void> _finishQueuedPartySong(Map<String, dynamic> song) async {
+    final songId = song['id']?.toString();
+    if (songId == null || songId.isEmpty) return;
+    try {
+      await _partyService.finishQueuedSong(widget.room.dbId, songId);
+      if (mounted) _info('Song finished.');
+    } catch (e) {
+      if (mounted) _info('Could not finish song: $e');
+    }
+  }
+
+  Future<void> _cutQueuedPartySong(Map<String, dynamic> song) async {
+    final songId = song['id']?.toString();
+    if (songId == null || songId.isEmpty) return;
+    try {
+      await _partyService.cutQueuedSong(widget.room.dbId, songId);
+      if (mounted) _info('Song cut from the room queue.');
+    } catch (e) {
+      if (mounted) _info('Could not cut song: $e');
+    }
+  }
+
+  void _selectPartyVoiceEffect(String effect) {
+    setState(() => _selectedVoiceEffect = effect);
+    _voiceService.setVoiceEffect(effect);
+    _info('Voice effect: ${effect[0].toUpperCase()}${effect.substring(1)}');
+  }
+
   Future<void> _finishCurrentSong() async {
     if (_activeSongTitle == null) return;
     _songFinishTimer?.cancel();
@@ -2048,6 +2077,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   child: PartyRoomKaraokePlayer(
                     key: ValueKey(_activePartySong!['id']),
                     song: _activePartySong!,
+                    canManageSong: _activePartySong!['requested_by'] == Supabase.instance.client.auth.currentUser?.id ||
+                        widget.room.hostUserId == Supabase.instance.client.auth.currentUser?.id,
+                    onFinish: () => _finishQueuedPartySong(_activePartySong!),
+                    onCut: () => _cutQueuedPartySong(_activePartySong!),
                   )),
               if (!_isMultiMode)
                 Positioned(right: 14, bottom: 138, child: _buildSingButton()),
@@ -2497,7 +2530,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Widget _buildActions() => Container(
     padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
     decoration: const BoxDecoration(color: Color(0x5510182B), border: Border(top: BorderSide(color: Colors.white10))),
-    child: SafeArea(top: false, child: Row(children: [
+    child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
       Expanded(child: Container(height: 34,
         decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(17)),
         padding: const EdgeInsets.only(left: 12, right: 5),
@@ -2529,8 +2563,54 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       const SizedBox(width: 6), _dockButton(Icons.videogame_asset, _showMiniGames, active: true),
       const SizedBox(width: 6), _dockButton(Icons.menu, _showRoomTools, badge: 1),
       const SizedBox(width: 6), _dockButton(Icons.card_giftcard, _showGiftSheet, gift: true),
+      ]),
+      const SizedBox(height: 5),
+      _buildVoiceEffectsRow(),
     ])),
   );
+
+  Widget _buildVoiceEffectsRow() {
+    const effects = <(String, String, IconData)>[
+      ('original', 'Original', Icons.mic_none_rounded),
+      ('echo', 'Echo', Icons.waves_rounded),
+      ('reverb', 'Reverb', Icons.surround_sound_rounded),
+      ('radio', 'Radio', Icons.radio_rounded),
+      ('robot', 'Robot', Icons.smart_toy_rounded),
+    ];
+    return SizedBox(
+      height: 32,
+      child: Row(children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 4, right: 7),
+          child: Text('VOICE FX', style: TextStyle(color: Colors.white54, fontSize: 8, fontWeight: FontWeight.w900)),
+        ),
+        Expanded(child: ListView(
+          reverse: true,
+          scrollDirection: Axis.horizontal,
+          children: effects.map((effect) {
+            final selected = _selectedVoiceEffect == effect.$1;
+            return GestureDetector(
+              onTap: () => _selectPartyVoiceEffect(effect.$1),
+              child: Container(
+                margin: const EdgeInsets.only(left: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: selected ? const Color(0xFFFF4D83) : const Color(0xFF292638),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: selected ? const Color(0xFFFFA2BE) : Colors.white12),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(effect.$3, color: Colors.white, size: 12),
+                  const SizedBox(width: 4),
+                  Text(effect.$2, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            );
+          }).toList(),
+        )),
+      ]),
+    );
+  }
 
   Future<void> _toggleSoloMic() async {
     if (_micBusy) return;
