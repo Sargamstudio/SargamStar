@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#171326">
+  <title>Sargam Star · Upload Karaoke</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#100e1b;--panel:#1b1830;--pink:#ff557f;--muted:#a8a3bb;--line:#39334f}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#392044 0,transparent 38%),var(--bg);color:#fff;font-family:Inter,system-ui,sans-serif}
+    .wrap{width:min(760px,100%);margin:auto;padding:26px 16px 60px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+    .logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,#ff557f,#ff9a58);display:grid;place-items:center;font-size:24px}
+    h1{font-size:22px;margin:0;font-weight:800}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+    .card{background:rgba(27,24,48,.96);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:15px;box-shadow:0 16px 50px #0003}
+    h2{font-size:15px;margin:0 0 14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    label{display:block;font-size:11px;color:#d6d1e3;font-weight:700;margin:0 0 7px}
+    input,select,textarea{width:100%;border:1px solid var(--line);border-radius:11px;background:#100e1b;color:#fff;padding:12px;font:inherit;font-size:13px;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--pink)}textarea{min-height:135px;resize:vertical;line-height:1.5}
+    .field{margin-bottom:13px}.hint{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5}
+    .btn{border:0;border-radius:12px;background:linear-gradient(110deg,#ff557f,#ff8d65);color:white;padding:13px 17px;font-weight:800;font-size:12px;cursor:pointer}
+    .btn:disabled{opacity:.45;cursor:not-allowed}.btn.secondary{background:#302b46;border:1px solid #51496a}
+    .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+    .progress{height:8px;background:#0e0c17;border-radius:20px;overflow:hidden;margin-top:12px}.bar{height:100%;width:0;background:linear-gradient(90deg,#ff557f,#ffb36b);transition:width .15s}
+    .status{font-size:11px;color:#d8d2e5;margin-top:9px;min-height:16px}.error{color:#ff9bad}.ok{color:#75e6b4}
+    audio{width:100%;margin-top:10px}.hide{display:none!important}.notice{font-size:10px;color:#bbb5ce;line-height:1.6}
+    .check{display:flex;gap:9px;align-items:flex-start;font-size:11px;color:#d7d2e3;line-height:1.5}.check input{width:auto;margin-top:2px}
+    @media(max-width:560px){.grid{grid-template-columns:1fr}.card{padding:16px}.wrap{padding:18px 12px 40px}h1{font-size:19px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="brand"><div class="logo">🎤</div><div><h1>Sargam Star</h1><div class="sub">Karaoke Music & Lyrics Upload Portal</div></div></header>
+  <section class="card" id="identityCard">
+    <h2>Connect your Sargam Star account</h2>
+    <p class="notice">For account security, the user ID in this link is only a reference. Sign in with the same Sargam Star account before uploading.</p>
+    <div class="field"><label for="identity">Email address or phone (+country code)</label><input id="identity" autocomplete="username" placeholder="you@example.com or +91XXXXXXXXXX"></div>
+    <button class="btn" id="sendOtp">Send secure sign-in link / OTP</button>
+    <div class="status" id="authStatus"></div>
+  </section>
+  <section class="card hide" id="uploadCard">
+    <h2>Upload a karaoke track</h2>
+    <div class="notice" id="accountLine"></div><br>
+    <form id="songForm">
+      <div class="grid">
+        <div class="field"><label for="title">Song title</label><input id="title" maxlength="120" required></div>
+        <div class="field"><label for="artist">Singer / Original artist</label><input id="artist" maxlength="120" required></div>
+        <div class="field"><label for="language">Indian language</label><select id="language" required><option>Hindi</option><option>Punjabi</option><option>Bhojpuri</option><option>Marathi</option><option>Tamil</option><option>Telugu</option><option>Bengali</option><option>Other Indian</option></select></div>
+        <div class="field"><label for="category">Category</label><select id="category" required><option>Bollywood</option><option>Retro</option><option>Devotional</option><option>Punjabi</option><option>Bhojpuri</option><option>Marathi</option><option>Tamil</option><option>Telugu</option><option>Bengali</option><option>Hindi</option><option>Regional</option></select></div>
+      </div>
+      <div class="field"><label for="audio">Karaoke instrumental (MP3 / M4A / WAV / AAC / OGG / FLAC)</label><input id="audio" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/aac,audio/ogg,audio/flac,.mp3,.m4a,.wav,.aac,.ogg,.flac" required><audio id="preview" controls class="hide"></audio><div class="hint">Maximum file size: 100 MB. Upload instrumental/backing music, not a commercial master recording unless you have permission.</div></div>
+      <div class="field"><label for="lrcFile">Synchronized .LRC lyrics file</label><input id="lrcFile" type="file" accept=".lrc,text/plain"></div>
+      <div class="field"><label for="lyrics">Or paste LRC lyrics</label><textarea id="lyrics" placeholder="[00:12.30]First lyric line&#10;[00:16.00]Next lyric line"></textarea><div class="hint">Use timestamps such as [mm:ss.xx]. Lyrics must be supplied by you or licensed for karaoke display.</div></div>
+      <div class="field"><label for="cover">Cover image (JPG / PNG / WebP)</label><input id="cover" type="file" accept="image/jpeg,image/png,image/webp" required></div>
+      <div class="grid">
+        <div class="field"><label for="licenseName">License / rights basis</label><input id="licenseName" maxlength="120" placeholder="e.g. Original work owned by uploader" required></div>
+        <div class="field"><label for="licenseUrl">License / permission reference URL</label><input id="licenseUrl" type="url" placeholder="https://..." required></div>
+      </div>
+      <label class="check"><input id="rightsConfirm" type="checkbox" required><span>I confirm that I own or have permission to upload, stream, adapt as karaoke, display lyrics, and allow user recordings based on this track.</span></label>
+      <div class="field" style="margin-top:14px"><label for="copyrightNotice">Copyright notice</label><textarea id="copyrightNotice" style="min-height:70px">Uploader confirms they have the required rights for karaoke distribution and lyric display. Sargam Star may remove content upon a valid rights complaint.</textarea></div>
+      <div class="progress"><div class="bar" id="progressBar"></div></div><div class="status" id="uploadStatus"></div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="submit" type="submit">Upload & Publish to Songbook</button><button class="btn secondary" id="signOut" type="button">Sign out</button></div>
+    </form>
+  </section>
+  <p class="notice">Uploaded tracks are stored in Sargam Star's Supabase project. Uploaders are responsible for ensuring they have the rights needed for audio distribution, karaoke adaptation, lyrics, and cover artwork.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
+<script src="./app.js"></script>
+</body></html>
