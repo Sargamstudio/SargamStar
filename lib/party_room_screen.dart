@@ -2087,6 +2087,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                         widget.room.hostUserId == Supabase.instance.client.auth.currentUser?.id,
                     onFinish: () => _finishQueuedPartySong(_activePartySong!),
                     onCut: () => _cutQueuedPartySong(_activePartySong!),
+                    initialVoiceEffect: switch (_selectedVoiceEffect.toLowerCase()) {
+                      'studio' => 'Studio',
+                      'ktv' => 'KTV',
+                      'concert' => 'Concert',
+                      'hall' => 'Hall',
+                      'warm' => 'Warm',
+                      _ => 'Original',
+                    },
+                    onVoiceEffectChanged: _selectPartyVoiceEffect,
+                    onVoiceVolumeChanged: _voiceService.setVoiceVolume,
                   )),
               if (!_isMultiMode)
                 Positioned(right: 14, bottom: 138, child: _buildSingButton()),
@@ -2633,53 +2643,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       const SizedBox(width: 6), _dockButton(Icons.menu, _showRoomTools, badge: 1),
       const SizedBox(width: 6), _dockButton(Icons.card_giftcard, _showGiftSheet, gift: true),
       ]),
-      const SizedBox(height: 5),
-      _buildVoiceEffectsRow(),
     ])),
   );
-
-  Widget _buildVoiceEffectsRow() {
-    const effects = <(String, String, IconData)>[
-      ('original', 'Original', Icons.mic_none_rounded),
-      ('echo', 'Echo', Icons.waves_rounded),
-      ('reverb', 'Reverb', Icons.surround_sound_rounded),
-      ('radio', 'Radio', Icons.radio_rounded),
-      ('robot', 'Robot', Icons.smart_toy_rounded),
-    ];
-    return SizedBox(
-      height: 32,
-      child: Row(children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 4, right: 7),
-          child: Text('VOICE FX', style: TextStyle(color: Colors.white54, fontSize: 8, fontWeight: FontWeight.w900)),
-        ),
-        Expanded(child: ListView(
-          reverse: true,
-          scrollDirection: Axis.horizontal,
-          children: effects.map((effect) {
-            final selected = _selectedVoiceEffect == effect.$1;
-            return GestureDetector(
-              onTap: () => _selectPartyVoiceEffect(effect.$1),
-              child: Container(
-                margin: const EdgeInsets.only(left: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: selected ? const Color(0xFFFF4D83) : const Color(0xFF292638),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: selected ? const Color(0xFFFFA2BE) : Colors.white12),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(effect.$3, color: Colors.white, size: 12),
-                  const SizedBox(width: 4),
-                  Text(effect.$2, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                ]),
-              ),
-            );
-          }).toList(),
-        )),
-      ]),
-    );
-  }
 
   Future<void> _toggleSoloMic() async {
     if (_micBusy) return;
