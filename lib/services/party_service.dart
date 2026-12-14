@@ -237,9 +237,10 @@ class PartyService {
   }
 
   Future<List<Map<String, dynamic>>> loadRoomMembers(String roomId) async {
+    final cutoff = DateTime.now().toUtc().subtract(const Duration(seconds: 90)).toIso8601String();
     final rows = await _client.from('party_room_members')
-        .select('user_id,member_role,is_muted,joined_at')
-        .eq('room_id', roomId).order('joined_at');
+        .select('user_id,member_role,is_muted,joined_at,last_seen_at')
+        .eq('room_id', roomId).gte('last_seen_at', cutoff).order('joined_at');
     return rows.map((r) => Map<String, dynamic>.from(r)).toList();
   }
 
