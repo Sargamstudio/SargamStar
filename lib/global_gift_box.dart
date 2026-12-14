@@ -86,7 +86,8 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  }
  List<_SargamGift> get _visibleGifts{
   if(tab==4)return _catalog.where((g)=>(baggage[g.code]??0)>0).toList();
-  return _catalog.where((g)=>g.category==_giftTabs[tab]||(tab==0&&g.silver)).toList();
+  if(tab==0)return _catalog;
+  return _catalog.where((g)=>g.category==_giftTabs[tab]).toList();
  }
  Future<void> _send(_SargamGift g) async{
   if(sending)return;
@@ -141,7 +142,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
   return SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.42,
    child:Padding(padding:const EdgeInsets.fromLTRB(13,10,13,10),child:Column(children:[
     Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(5))),
-    const SizedBox(height:10),
+    const SizedBox(height:5),
     Row(children:[
      const Icon(Icons.card_giftcard,color:_pink),const SizedBox(width:8),
      const Expanded(child:Text('Gift Box',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900))),
@@ -163,10 +164,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
         onSelected:(v)=>setState(() {if(v)selectedRecipientIds.add(r['user_id'].toString());else selectedRecipientIds.remove(r['user_id'].toString());}),
         selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),labelStyle:const TextStyle(color:Colors.white))),
      ])),
-    const SizedBox(height:10),
-    Row(children:[Expanded(child:_balance('🟡 Gold',gold)),const SizedBox(width:7),Expanded(child:_balance('⚪ Silver',silver)),
-     TextButton(onPressed:()=>_notice('Recharge will open from Wallet.'),child:const Text('Recharge ›',style:TextStyle(color:_golden,fontSize:11)))]),
-    const SizedBox(height:8),
+    const SizedBox(height:4),
     SizedBox(height:34,child:ListView(scrollDirection:Axis.horizontal,children:[
      for(var i=0;i<_giftTabs.length;i++)Padding(padding:const EdgeInsets.only(right:7),
       child:ChoiceChip(label:Text(_giftTabs[i]),selected:tab==i,onSelected:(_) { setState(() { tab=i; page=0; selectedCode=null; }); if(pageController.hasClients) pageController.jumpToPage(0); },
@@ -192,7 +190,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
           child:Container(decoration:BoxDecoration(color:const Color(0xFF242139),borderRadius:BorderRadius.circular(13),
            border:Border.all(color:active?_pink:Colors.white12,width:active?2:1)),
            padding:const EdgeInsets.all(5),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Text(g.emoji,style:const TextStyle(fontSize:29)),const SizedBox(height:3),
+            Text(g.emoji,style:const TextStyle(fontSize:22)),const SizedBox(height:3),
             Text(g.name,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
              style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
             const SizedBox(height:3),
@@ -206,17 +204,19 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
       decoration:BoxDecoration(shape:BoxShape.circle,color:page==i?_pink:Colors.white24)),
     ]),
     Row(children:[
-     const Text('Qty',style:TextStyle(color:Colors.white70,fontSize:11)),
+     Flexible(child:Text('🟡$gold  ⚪$silver',style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w800))),
      const SizedBox(width:5),
-     for(final n in [1,10,66,99,520])Padding(padding:const EdgeInsets.only(right:3),
-      child:ChoiceChip(label:Text('×$n',style:const TextStyle(fontSize:9)),selected:quantity==n,
+     const Text('Qty',style:TextStyle(color:Colors.white70,fontSize:9)),
+     const SizedBox(width:3),
+     for(final n in [1,10,66,99,520])Padding(padding:const EdgeInsets.only(right:2),
+      child:ChoiceChip(label:Text('$n',style:const TextStyle(fontSize:8)),selected:quantity==n,
        onSelected:(_)=>setState(()=>quantity=n),selectedColor:const Color(0xFF8B3D91),
        backgroundColor:const Color(0xFF292035),labelStyle:TextStyle(color:quantity==n?Colors.white:Colors.white60),
-       visualDensity:VisualDensity.compact)),
+       visualDensity:VisualDensity.compact,materialTapTargetSize:MaterialTapTargetSize.shrinkWrap)),
      const Spacer(),
-     FilledButton(onPressed:selectedCode==null||sending?null:()=>_send(_catalog.firstWhere((g)=>g.code==selectedCode)),
-      style:FilledButton.styleFrom(backgroundColor:_pink,foregroundColor:Colors.white),
-      child:sending?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('SEND')),
+     FilledButton(onPressed:selectedCode==null||sending||_selectedRecipientIds.isEmpty?null:()=>_send(_catalog.firstWhere((g)=>g.code==selectedCode)),
+      style:FilledButton.styleFrom(backgroundColor:_pink,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:13,vertical:8),minimumSize:Size.zero),
+      child:sending?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('SEND',style:TextStyle(fontSize:10))),
     ]),
     if(combo>0)Align(alignment:Alignment.centerRight,child:Container(margin:const EdgeInsets.only(top:4),
      width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,
