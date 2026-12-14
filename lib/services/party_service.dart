@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'song_catalog_service.dart';
 
 class PartyService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -182,6 +183,28 @@ class PartyService {
         .eq('room_id', roomId).order('created_at')
         .map((rows) => rows.where((r) => r['status'] == 'queued')
             .map((r) => Map<String, dynamic>.from(r)).toList());
+  }
+
+  Future<void> requestCatalogSong(
+    String roomId,
+    String requesterName,
+    SongCatalogItem song,
+  ) async {
+    final cleanName = requesterName.trim().isEmpty ? 'Singer' : requesterName.trim();
+    await _client.from('party_room_songs').insert({
+      'room_id': roomId,
+      'requested_by': _uid,
+      'requester_name': cleanName,
+      'title': song.title,
+      'song_id': song.id,
+      'artist_name': song.artistName,
+      'language': song.language,
+      'audio_path': song.audioPath,
+      'lyrics_lrc': song.lyricsLrc,
+      'cover_path': song.coverPath,
+      'duration_seconds': song.durationSeconds,
+      'status': 'queued',
+    });
   }
 
   Future<void> requestSong(String roomId, String requesterName, String title) async {
