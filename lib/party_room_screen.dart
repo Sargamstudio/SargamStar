@@ -1305,7 +1305,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
       await _voiceService.connect(widget.room.dbId);
-      await _voiceService.setMicrophoneEnabled(true);
+      // Solo Web must use the browser-native microphone permission path.
+      // Keep the existing Multi Mode permission path unchanged.
+      if (_isMultiMode) {
+        await _voiceService.setMicrophoneEnabled(true);
+      } else {
+        await _voiceService.setSoloMicrophoneEnabled(true);
+      }
       await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
       if (!mounted) return;
       setState(() {
@@ -1316,7 +1322,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _songFinishTimer = Timer(const Duration(minutes: 3), _finishCurrentSong);
       _info('Live microphone connected. Karaoke track and lyrics are now attached to the room queue.');
     } catch (e) {
-      try { await _voiceService.setMicrophoneEnabled(false); } catch (_) {}
+      try {
+        if (_isMultiMode) {
+          await _voiceService.setMicrophoneEnabled(false);
+        } else {
+          await _voiceService.setSoloMicrophoneEnabled(false);
+        }
+      } catch (_) {}
       if (mounted) _info('Could not start singing: ${e.toString()}');
     }
   }
