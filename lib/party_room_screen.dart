@@ -454,6 +454,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     if (uid.isNotEmpty && uid == widget.room.hostUserId) return 'Owner';
     return _memberRoles[uid] ?? 'Member';
   }
+  bool get _canSwitchMode => _myRole == 'Owner' || _myRole == 'Co-owner';
   String _roleLabel(String role) => switch (role) {
     'host' => 'Owner', 'co_owner' => 'Co-owner', 'admin' => 'Admin',
     'lead_singer' => 'Lead Singer', 'singer' => 'Member', _ => role,
@@ -1825,9 +1826,72 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
+  Future<void> _switchMode(bool multi) async {
+    if (!_canSwitchMode) { _info('Only Owner or Co-owner can switch room mode.'); return; }
+    if (_isMultiMode == multi) return;
+    try {
+      await _partyService.changeRoomMode(widget.room.dbId, multi ? 'multi' : 'solo');
+      if (!mounted) return;
+      setState(() => _isMultiMode = multi);
+      _addSystemMessage('Room switched to ${multi ? 'Multi' : 'Solo'} Mode.');
+      _info('Switched to ${multi ? 'Multi' : 'Solo'} Mode');
+    } catch (e) {
+      if (mounted) _info('Room mode change failed: $e');
+    }
+  }
+
+  void _showModeSelector() {
+    if (!_canSwitchMode) { _info('Only Owner or Co-owner can switch room mode.'); return; }
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: _partyPanel,
+      title: const Text('Choose Room Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        _modeCard(dialogContext, multi: true, icon: Icons.grid_view_rounded,
+          title: 'Multi Mode', subtitle: 'Up to 8 users on mic, group chat & singing'),
+        const SizedBox(height: 10),
+        _modeCard(dialogContext, multi: false, icon: Icons.mic_external_on_rounded,
+          title: 'Solo Mode', subtitle: 'Single-singer karaoke stage with song queue'),
+      ]),
+    ));
+  }
+
+  Widget _modeCard(BuildContext dialogContext, {required bool multi, required IconData icon,
+    required String title, required String subtitle}) {
+    final selected = _isMultiMode == multi;
+    return InkWell(
+      onTap: () { Navigator.pop(dialogContext); _switchMode(multi); },
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: selected ? _partyPink.withOpacity(.15) : Colors.white.withOpacity(.04),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: selected ? _partyPink : Colors.white12),
+        ),
+        child: Row(children: [
+          Icon(icon, color: selected ? _partyPink : Colors.white70, size: 30),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+          ])),
+          if (selected) const Icon(Icons.check_circle, color: _partyPink),
+        ]),
+      ),
+    );
+  }
+
   Future<void> _showRoomTools() async {
     await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
       builder: (sheet) => SafeArea(child: Wrap(children: [
+        if (_canSwitchMode) ListTile(
+          leading: const Icon(Icons.swap_horizontal_circle_outlined, color: _partyPink),
+          title: const Text('Room Mode', style: TextStyle(color: Colors.white)),
+          subtitle: Text(_isMultiMode ? 'Currently Multi Mode' : 'Currently Solo Mode',
+            style: const TextStyle(color: Colors.white54)),
+          onTap: () { Navigator.pop(sheet); _showModeSelector(); },
+        ),
         ListTile(leading: const Icon(Icons.emoji_events, color: _partyPink), title: const Text('Gift Ranking', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheet); _showRoomGiftRanking(); }),
         ListTile(leading: const Icon(Icons.campaign, color: _partyPink), title: const Text('Announcement', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheet); _showPublishAnnouncement(); }),
         ListTile(leading: const Icon(Icons.settings, color: _partyPink), title: const Text('Room Settings', style: TextStyle(color: Colors.white)), onTap: () { Navigator.pop(sheet); _showRoomSettings(); }),
