@@ -2552,17 +2552,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Widget _soloMicButton() => SizedBox(
     width: 48,
     height: 48,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _micBusy
-          ? null
-          : () {
-              _toggleSoloMic();
-            },
-      child: Material(
-        color: const Color(0xFF20202D),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
+    child: Material(
+      color: const Color(0xFF20202D),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _micBusy ? null : _toggleSoloMic,
         child: Center(
           child: _micBusy
               ? const SizedBox(
