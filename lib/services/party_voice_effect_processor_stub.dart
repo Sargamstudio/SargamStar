@@ -1,3 +1,4 @@
+import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStreamTrack;
 import 'package:livekit_client/livekit_client.dart';
 
 /// Native fallback. Browser voice processing is implemented in the web build.
@@ -8,7 +9,7 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
   String get name => 'sargam-party-voice-effects';
 
   @override
-  dynamic get processedTrack => null;
+  MediaStreamTrack? get processedTrack => null;
 
   void setEffect(String effect) { _selectedEffect = effect; }
 
