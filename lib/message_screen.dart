@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'widgets/sargam_ad_banner.dart';
 import 'services/direct_message_service.dart';
 import 'services/notification_service.dart';
 import 'community_screens.dart';
@@ -55,6 +56,7 @@ class _MessageScreenState extends State<MessageScreen> {
       _Shortcut(icon: Icons.family_restroom_rounded, title: 'Family Hub', color: const Color(0xFF8B70D6), onTap: () => _open(const FamilyHubScreen())),
       _Shortcut(icon: Icons.emoji_events_rounded, title: 'Official Events', color: const Color(0xFFE7A93C), onTap: () => _open(const OfficialEventsScreen())),
     ])),
+    const SargamAdBanner(adUnitId: 'ca-app-pub-9915425221287241/7417534868'),
     const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 8), child: Row(children: [
       Text('Direct Messages', style: TextStyle(color: _msgInk, fontSize: 16, fontWeight: FontWeight.w900)),
       Spacer(),
