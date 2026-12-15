@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'auto_lyrics_sync_service.dart';
 import 'song_catalog_service.dart';
 
 class PartyService {
@@ -190,6 +191,10 @@ class PartyService {
     bool startPlayback = false,
   }) async {
     final cleanName = requesterName.trim().isEmpty ? 'Singer' : requesterName.trim();
+    final rawLyrics = (song.lyrics ?? song.lyricsLrc ?? '').trim();
+    final syncedLrc = (song.autoSyncedLrc ?? '').trim().isNotEmpty
+        ? song.autoSyncedLrc!.trim()
+        : AutoLyricsSyncService().generateLrc(rawLyrics, Duration(seconds: song.durationSeconds));
     await _client.from('party_room_songs').insert({
       'room_id': roomId,
       'requested_by': _uid,
@@ -199,7 +204,9 @@ class PartyService {
       'artist_name': song.artistName,
       'language': song.language,
       'audio_path': song.audioPath,
-      'lyrics_lrc': song.lyricsLrc,
+      'lyrics': rawLyrics.isEmpty ? null : rawLyrics,
+      'lyrics_lrc': syncedLrc.isEmpty ? (song.lyricsLrc ?? rawLyrics) : syncedLrc,
+      'auto_synced_lrc': syncedLrc.isEmpty ? null : syncedLrc,
       'cover_path': song.coverPath,
       'duration_seconds': song.durationSeconds,
       if (startPlayback) 'playback_started_at': DateTime.now().toUtc().add(const Duration(seconds: 5)).toIso8601String(),
