@@ -6,6 +6,7 @@ import 'services/audio_file_access.dart';
 import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
+import 'services/auto_lyrics_sync_service.dart';
 import 'services/audio_mixer_service.dart';
 import 'live_voice_effect_sheet.dart';
 import 'simple_save_publish_screen.dart';
@@ -55,7 +56,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   String? _recordingError;
   bool _paused = false, _hook = true, _finished = false, _recording = false, _pitchAnalyzed = false;
 
-  late final List<LrcLyricLine> _lyrics;
+  late List<LrcLyricLine> _lyrics;
   int _activeLyricIndex = -1;
 
   @override
@@ -64,7 +65,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     _lyrics = LrcParser.parse(widget.lyricsLrc ?? '');
     // Drive lyric highlighting from the backing track's real playback clock.
     // A one-second wall clock drifts when audio buffers or the user seeks.
-    _musicPlayer.positionStream.listen(_syncLyricsToPosition);
+    _musicPlayer.createPositionStream(minPeriod: const Duration(milliseconds: 50), maxPeriod: const Duration(milliseconds: 100)).listen(_syncLyricsToPosition);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showRecordingSetup();
     });
@@ -118,6 +119,15 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     if (url == null || url.trim().isEmpty) return;
     try {
       await _musicPlayer.setUrl(url);
+      final rawLyrics = (widget.lyricsLrc ?? '').trim();
+      if (rawLyrics.isNotEmpty && LrcParser.parse(rawLyrics).isEmpty) {
+        final generated = AutoLyricsSyncService().generateLrc(
+          rawLyrics,
+          _musicPlayer.duration ?? const Duration(minutes: 3),
+        );
+        _lyrics = LrcParser.parse(generated);
+        if (mounted) setState(() => _activeLyricIndex = -1);
+      }
       await _musicPlayer.setVolume(_music);
       await _musicPlayer.play();
     } catch (error) {
