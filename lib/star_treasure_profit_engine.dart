@@ -26,4 +26,5 @@ class StarTreasureService {
   Future<int> loadBalance() async {final uid=client.auth.currentUser?.id;if(uid==null)throw Exception('पहले लॉगिन करें।');final row=await client.from('wallets').select('coin_balance').eq('user_id',uid).maybeSingle();return (row?['coin_balance'] as num?)?.toInt()??0;}
   Future<int> placeBet(String planet,int coins,String? roomId) async {final rows=await client.rpc('star_treasure_place_bet',params:{'p_planet':planet,'p_coins':coins,'p_room_id':roomId}) as List;if(rows.isEmpty)throw Exception('बेट स्वीकार नहीं हुआ।');return (rows.first['coin_balance'] as num).toInt();}
   Future<Map<String,dynamic>> settle(String roundId) async {final value=await client.rpc('star_treasure_settle_round',params:{'p_round_id':roundId});return Map<String,dynamic>.from(value as Map);}
+  Future<int> clearBets(String roundId) async => (await client.rpc('star_treasure_clear_bets',params:{'p_round_id':roundId}) as num).toInt();
 }
