@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -78,7 +79,17 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
       // rejected by ExoPlayer and leaves just_audio without duration metadata.
       // On web, file_picker provides bytes but no local filesystem path.
       final Duration? loadedDuration;
-      if (file.path != null && file.path!.isNotEmpty) {
+      if (kIsWeb && file.path != null && file.path!.isNotEmpty) {
+        // file_picker may return a browser blob URL. Treat it as a URL,
+        // not a filesystem path; decode any percent-encoded scheme first.
+        final rawPath = file.path!;
+        final blobUrl = rawPath.startsWith('blob%3A')
+            ? Uri.decodeComponent(rawPath)
+            : rawPath;
+        loadedDuration = await _player.setAudioSource(
+          AudioSource.uri(Uri.parse(blobUrl)),
+        );
+      } else if (!kIsWeb && file.path != null && file.path!.isNotEmpty) {
         loadedDuration = await _player.setFilePath(file.path!);
       } else {
         loadedDuration = await _player.setAudioSource(AudioSource.uri(
