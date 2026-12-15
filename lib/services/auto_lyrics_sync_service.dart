@@ -21,7 +21,7 @@ class AutoLyricsSyncService {
     if (source.isEmpty) return '';
     if (hasTimestamps(source)) return source;
 
-    final durationMs = math.max(1000, trackDuration.inMilliseconds);
+    final durationMs = math.max(1000, trackDuration.inMilliseconds).toInt();
     final rawLines = source.split('\n');
     final lineTexts = <String>[];
     final gapAfter = <int, int>{};
@@ -37,11 +37,11 @@ class AutoLyricsSyncService {
 
     final introMs = (durationMs * .10).round().clamp(8000, 18000).toInt();
     final outroMs = (durationMs * .05).round();
-    final available = math.max(1000, durationMs - introMs - outroMs);
+    final available = math.max(1000, durationMs - introMs - outroMs).toInt();
     final weights = lineTexts.map(_lineWeight).toList(growable: false);
     final totalWeight = weights.fold<double>(0, (a, b) => a + b);
     final totalGaps = gapAfter.values.fold<int>(0, (a, b) => a + b);
-    final singingMs = math.max(500, available - totalGaps);
+    final singingMs = math.max(500, available - totalGaps).toInt();
 
     var cursor = introMs;
     final output = StringBuffer();
@@ -60,12 +60,12 @@ class AutoLyricsSyncService {
     final chars = line.replaceAll(RegExp(r'\s+'), '').runes.length;
     final punctuationPauses = RegExp(r'[,;:!?।…]').allMatches(line).length;
     // Word/syllable proxy: characters + word starts, with natural punctuation.
-    final syllableProxy = math.max(words.toDouble(), chars / 3.2);
-    return math.max(1, syllableProxy + punctuationPauses * .55);
+    final syllableProxy = math.max(words.toDouble(), chars / 3.2).toDouble();
+    return math.max(1, syllableProxy + punctuationPauses * .55).toDouble();
   }
 
   String _formatTimestamp(int milliseconds) {
-    final safe = math.max(0, milliseconds);
+    final safe = math.max(0, milliseconds).toInt();
     final minutes = safe ~/ 60000;
     final seconds = (safe % 60000) ~/ 1000;
     final centiseconds = (safe % 1000) ~/ 10;
