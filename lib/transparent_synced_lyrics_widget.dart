@@ -24,6 +24,7 @@ class TransparentSyncedLyricsWidget extends StatefulWidget {
 
 class _TransparentSyncedLyricsWidgetState extends State<TransparentSyncedLyricsWidget> {
   final ScrollController _scroll = ScrollController();
+  late final Stream<Duration> _positionStream;
   late List<LrcLyricLine> _lines;
   Duration _offset = Duration.zero;
   int _active = -1;
@@ -32,6 +33,7 @@ class _TransparentSyncedLyricsWidgetState extends State<TransparentSyncedLyricsW
   void initState() {
     super.initState();
     _lines = LrcParser.parse(widget.lyrics);
+    _positionStream = widget.player.createPositionStream(minPeriod: const Duration(milliseconds: 50), maxPeriod: const Duration(milliseconds: 100));
   }
 
   @override
@@ -61,7 +63,7 @@ class _TransparentSyncedLyricsWidgetState extends State<TransparentSyncedLyricsW
     }
     return Column(children: [
       Expanded(child: StreamBuilder<Duration>(
-        stream: widget.player.createPositionStream(minPeriod: const Duration(milliseconds: 50), maxPeriod: const Duration(milliseconds: 100)),
+        stream: _positionStream,
         initialData: widget.player.position,
         builder: (context, snapshot) {
           final position = (snapshot.data ?? Duration.zero) + widget.syncOffset + _offset;
