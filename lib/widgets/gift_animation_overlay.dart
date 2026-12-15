@@ -95,7 +95,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
                   border: Border.all(color: const Color(0xFFFFF0B4), width: 1.5),
                   boxShadow: const [BoxShadow(color: Color(0xAAFFB347), blurRadius: 24)],
                 ),
-                child: Text('✨ ${e.sender} gifted ${e.giftName} to ${e.receiver}! ✨',
+                child: Text('✨ ${e.giftName} gifted to ${e.receiver}! ✨',
                   textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF32152B), fontWeight: FontWeight.w900, fontSize: 15)),
               )),
               Center(child: AnimatedBuilder(animation: _controller, builder: (_, __) =>
@@ -104,6 +104,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
                     Text(e.giftIcon, style: const TextStyle(fontSize: 116, shadows: [Shadow(color: Color(0xFFFFD66B), blurRadius: 35)])),
                     Text('×${e.quantity}', style: const TextStyle(color: Color(0xFFFFE9A6), fontSize: 24, fontWeight: FontWeight.w900)),
                   ])))),
+            ],
             ],
           ],
         )),
