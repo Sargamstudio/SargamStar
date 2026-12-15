@@ -10,6 +10,8 @@ import 'party_room_karaoke_player.dart';
 import 'services/party_voice_service.dart';
 import 'onboarding_auth_screen.dart';
 import 'widgets/luxury_gift_effect.dart';
+import 'widgets/gift_animation_overlay.dart';
+import 'widgets/gift_animation_queue_manager.dart';
 import 'global_gift_box.dart';
 
 const Color _partyBg = Color(0xFF101018);
@@ -406,9 +408,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   List<Map<String, dynamic>> _pendingMicRequests = <Map<String, dynamic>>[];
   String? _floatingReaction;
   String? _floatingGiftBanner;
-  Map<String, dynamic>? _luxuryGiftData;
+  final GiftAnimationQueueManager _giftAnimationQueue = GiftAnimationQueueManager();
   Map<String, dynamic>? _sideGiftData;
-  Timer? _luxuryGiftTimer;
   Map<String, dynamic>? _angelWingEntry;
   String? _activeGame;
   Timer? _reactionTimer;
@@ -771,21 +772,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
           final giftPrice = (payload['gift_star_value'] as num?)?.toInt() ?? (giftPrices[giftCode] ?? 10) * quantity;
           final message = '$sender sent $giftIcon ×$quantity to $receiver';
+          final eventId = event['id']?.toString() ?? DateTime.now().microsecondsSinceEpoch.toString();
+          _giftAnimationQueue.enqueue(GiftEvent.fromPayload(
+            payload, id: eventId, fallbackPrice: giftPrice));
           setState(() {
             _floatingGiftBanner = message;
             _sideGiftData = {'message': message, 'combo': quantity};
-            _luxuryGiftData = {'sender': sender, 'receiver': receiver,
-              'giftName': giftName, 'giftIcon': giftIcon, 'giftCode': giftCode,
-              'eventId': event['id']?.toString() ?? DateTime.now().microsecondsSinceEpoch.toString(),
-              'quantity': quantity, 'price': giftPrice};
           });
           _giftTimer?.cancel();
-          _luxuryGiftTimer?.cancel();
           _giftTimer = Timer(const Duration(seconds: 4), () {
             if (mounted) setState(() { _floatingGiftBanner = null; _sideGiftData = null; });
-          });
-          _luxuryGiftTimer = Timer(Duration(milliseconds: giftPrice <= 50 ? 1600 : giftPrice <= 200 ? 2300 : giftPrice <= 500 ? 3100 : giftPrice <= 1000 ? 3900 : 5300), () {
-            if (mounted) setState(() => _luxuryGiftData = null);
           });
           _refreshRoomGiftRanking();
         } else if (type == 'angel_wing_entry') {
@@ -980,6 +976,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _micRequestsSubscription?.cancel();
     _reactionTimer?.cancel();
     _giftTimer?.cancel();
+    _giftAnimationQueue.dispose();
     _angelWingTimer?.cancel();
     _presenceTimer?.cancel();
     _partyService.leaveRoom(widget.room.dbId);
@@ -2123,17 +2120,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             child: _buildAngelWingEntry(),
           ),
         ),
-      if (_luxuryGiftData != null)
-        Positioned.fill(child: IgnorePointer(child: LuxuryGiftEffectOverlay(
-          key: ValueKey<String>(_luxuryGiftData!['eventId'] as String),
-          sender: _luxuryGiftData!['sender'] as String,
-          receiver: _luxuryGiftData!['receiver'] as String,
-          giftName: _luxuryGiftData!['giftName'] as String,
-          giftIcon: _luxuryGiftData!['giftIcon'] as String,
-          giftCode: _luxuryGiftData!['giftCode'] as String,
-          quantity: _luxuryGiftData!['quantity'] as int,
-          price: _luxuryGiftData!['price'] as int,
-        ))),
+      if (_giftAnimationQueue.active case final activeGift?)
+        Positioned.fill(child: GiftAnimationOverlay(
+          key: ValueKey<String>(activeGift.id),
+          event: activeGift,
+          onFinished: () => _giftAnimationQueue.complete(activeGift.id),
+        )),
 
       if (_sideGiftData != null)
         Positioned(top: 205, left: 0, right: 0, child: IgnorePointer(child: SideComboGiftBanner(
