@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
 import 'services/song_catalog_service.dart';
 import 'party_room_song_picker.dart';
+import 'party_room_game_sheet.dart';
 import 'party_room_karaoke_player.dart';
 import 'services/party_voice_service.dart';
 import 'onboarding_auth_screen.dart';
@@ -1948,13 +1949,21 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _showMiniGames() async {
-    const games = ['Lucky Spin', 'Song Quiz', 'Emoji Challenge'];
-    await showModalBottomSheet<void>(context: context, backgroundColor: _partyPanel,
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _partyPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(padding: EdgeInsets.all(16), child: Text('Room Mini Games', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
-        ...games.map((game) => ListTile(leading: const Icon(Icons.videogame_asset, color: _partyPink),
-          title: Text(game, style: const TextStyle(color: Colors.white)),
-          onTap: () { Navigator.pop(sheet); setState(() => _activeGame = game); _info('$game started.'); })),
+        const Padding(padding: EdgeInsets.all(16), child: Text('Room Games', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
+        ListTile(
+          leading: const Text('🪐', style: TextStyle(fontSize: 27)),
+          title: const Text('STAR TREASURE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+          subtitle: const Text('Play inside this room', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          onTap: () {
+            Navigator.pop(sheet);
+            showPartyRoomGameSheet(context, roomId: widget.room.dbId);
+          },
+        ),
       ])),
     );
   }
