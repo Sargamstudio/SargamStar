@@ -74,11 +74,25 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
     }
     try {
       await _player.stop();
-      await _player.setAudioSource(AudioSource.uri(
-        Uri.dataFromBytes(bytes, mimeType: file.extension?.toLowerCase() == 'mp3' ? 'audio/mpeg' : 'audio/mp4'),
-      ));
-      final duration = _player.duration;
-      if (duration == null || duration.inSeconds < 1) throw StateError('Audio duration could not be read.');
+      // On Android/iOS, play the picked file directly. A data: URI can be
+      // rejected by ExoPlayer and leaves just_audio without duration metadata.
+      // On web, file_picker provides bytes but no local filesystem path.
+      final Duration? duration;
+      if (file.path != null && file.path!.isNotEmpty) {
+        duration = await _player.setFilePath(file.path!);
+      } else {
+        duration = await _player.setAudioSource(AudioSource.uri(
+          Uri.dataFromBytes(
+            bytes,
+            mimeType: file.extension?.toLowerCase() == 'mp3'
+                ? 'audio/mpeg'
+                : 'audio/mp4',
+          ),
+        ));
+      }
+      if (duration == null || duration.inSeconds < 1) {
+        throw StateError('Audio duration could not be read. Please choose a valid MP3 or M4A file.');
+      }
       if (!mounted) return;
       setState(() {
         _audioBytes = bytes;
