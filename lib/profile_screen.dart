@@ -1461,8 +1461,8 @@ class SettingsScreen extends StatelessWidget {
         ),
         _group('CREATOR TOOLS', [
           _item(context, Icons.library_music_rounded,
-            'Upload Karaoke Music & Lyrics',
-            'Open the secure Sargam Star upload portal in your browser',
+            'Upload Song',
+            'Upload an MP3 / M4A karaoke track from your phone',
             () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UploadSongScreen()))),
         ]),
         _group('ACCOUNT', [
