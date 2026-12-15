@@ -41,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? coverUrl;
   String? activeFamilyTag;
   int coverPresetIndex = 0;
-  int level = 1, exp = 0, coins = 0, diamonds = 0;
+  int level = 1, exp = 0, coins = 0, diamonds = 0, vipLevel = 0;
   int followers = 0, following = 0, userStars = 0;
   bool checkedIn = false;
   int tab = 0;
@@ -168,6 +168,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       coins = stats?['coins'] ?? UserSession.instance.userCoins;
       diamonds = stats?['diamonds'] ?? UserSession.instance.userDiamonds;
       level = progress?['level'] ?? UserSession.instance.userLevel;
+      vipLevel = (profile?['vip_level'] as num?)?.toInt() ?? 0;
       exp = progress?['exp'] ?? 0;
       checkedIn = progress?['checkin'] == 1;
       songs = recordings ?? [];
@@ -526,7 +527,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]),
         const SizedBox(height: 13),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
+          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: vipLevel > 0 ? const Color(0xFFFF2E4D) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
           const SizedBox(width: 7),
           InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(6), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.edit_note, color: Colors.white, size: 18))),
         ]),
@@ -536,12 +537,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 5), const Icon(Icons.copy, color: Colors.white70, size: 13),
         ])),
         const SizedBox(height: 9),
-        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          _pill('🎙 ' + level.toString(), const Color(0xFFFF5722), Colors.white, _levelSheet),
-          _pill('👍 VIP 4', const Color(0xFF3E2723), gold, _vipSheet),
-          _pill('💎 17', const Color(0xFF00BCD4), Colors.white, _wealthSheet),
-          _pill('🔥 FB ✨', const Color(0xFF673AB7), Colors.white, () => _sheet('Event tag', 'Event and clan labels are decorative until connected to events.')),
-        ])),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          _StarMakerLevelBadge(level: level, onTap: _levelSheet),
+          if (vipLevel > 0) ...[
+            const SizedBox(width: 6),
+            _StarMakerVipBadge(vipLevel: vipLevel, onTap: _vipSheet),
+          ],
+          if (activeFamilyTag != null && activeFamilyTag!.trim().isNotEmpty) ...[
+            const SizedBox(width: 6),
+            _FamilyTagBadge(tag: activeFamilyTag!),
+          ],
+        ]),
         const SizedBox(height: 5),
         InkWell(onTap: _levelSheet, borderRadius: BorderRadius.circular(8), child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
@@ -1952,4 +1958,26 @@ class _MyDiamondsScreenState extends State<MyDiamondsScreen> {
       ]),
     );
   }
+}
+
+class _StarMakerLevelBadge extends StatelessWidget {
+  const _StarMakerLevelBadge({required this.level, required this.onTap});
+  final int level; final VoidCallback onTap;
+  @override Widget build(BuildContext context) {
+    final tier = (level.clamp(1, 69) - 1) ~/ 10;
+    const gradients = [[Color(0xFF087D9B),Color(0xFF31D3E8)],[Color(0xFF087C52),Color(0xFF48D69A)],[Color(0xFF173B9B),Color(0xFF5CA8FF)],[Color(0xFF612B9D),Color(0xFFC17BFF)],[Color(0xFF9D321C),Color(0xFFFF8B39)],[Color(0xFF8A6415),Color(0xFFFFD86A)],[Color(0xFF8D174D),Color(0xFFE84C91)]];
+    final colors = gradients[tier.clamp(0,6)];
+    return InkWell(onTap:onTap,borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(18),border:Border.all(color:Colors.white70),boxShadow:[BoxShadow(color:colors.last.withOpacity(.35),blurRadius:7)]),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.auto_awesome,size:13,color:Colors.white),const SizedBox(width:4),Text('LV '+level.clamp(1,69).toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))])));
+  }
+}
+class _StarMakerVipBadge extends StatelessWidget {
+  const _StarMakerVipBadge({required this.vipLevel,required this.onTap}); final int vipLevel; final VoidCallback onTap;
+  @override Widget build(BuildContext context) {
+    final colors = switch(vipLevel.clamp(1,4)){1=>const [Color(0xFFB51D2E),Color(0xFFFF7657)],2=>const [Color(0xFF607D9D),Color(0xFFD8E8F5)],3=>const [Color(0xFF9B6A12),Color(0xFFFFE08A)],_=>const [Color(0xFF720D24),Color(0xFFFFC85A)]};
+    return InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFFFE4A3)),boxShadow:[BoxShadow(color:colors.first.withOpacity(.4),blurRadius:8)]),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(vipLevel>=4?Icons.workspace_premium:Icons.stars_rounded,size:13,color:Colors.white),const SizedBox(width:4),Text('VIP '+vipLevel.toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))])));
+  }
+}
+class _FamilyTagBadge extends StatelessWidget {
+  const _FamilyTagBadge({required this.tag}); final String tag;
+  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF512DA8),Color(0xFF9575CD)]),borderRadius:BorderRadius.circular(15),border:Border.all(color:Colors.white70)),child:Text('✦ '+tag,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)));
 }
