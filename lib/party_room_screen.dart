@@ -408,7 +408,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _floatingReaction;
   String? _floatingGiftBanner;
   final GiftAnimationQueueManager _giftAnimationQueue = GiftAnimationQueueManager();
-  Map<String, dynamic>? _sideGiftData;
   Map<String, dynamic>? _angelWingEntry;
   String? _activeGame;
   Timer? _reactionTimer;
@@ -768,6 +767,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           final sender = payload['sender'] as String? ?? 'A singer';
           final receiver = payload['receiver'] as String? ?? 'a room member';
           final giftCode = payload['gift_code'] as String? ?? '';
+          const giftIcons = {
+            'lollipop': '🍭', 'red_rose': '🌹', 'heart_beat': '🎤',
+            'starlight': '🦪', 'golden_mic': '🎈', 'love_letter': '💌',
+            'perfume': '🧴', 'teddy_bear': '🧸', 'diamond_ring': '💍',
+            'royal_crown': '👑', 'love_yacht': '🛥️', 'sports_car': '🏎️',
+            'private_jet': '✈️', 'angel_wings': '👼', 'royal_castle': '🏰',
+            'dragon_throne': '🐉', 'galaxy_planet': '🪐', 'sargam_universe': '🌌',
+          };
+          final giftIcon = (payload['gift_icon'] ?? payload['emoji'] ?? giftIcons[giftCode] ?? '🎁').toString();
           const giftPrices = {'lollipop':10,'red_rose':20,'heart_beat':50,'starlight':100,'golden_mic':1,'love_letter':5,'perfume':19,'teddy_bear':50,'diamond_ring':99,'royal_crown':999,'love_yacht':999,'sports_car':999,'private_jet':2999,'angel_wings':299,'royal_castle':2999,'dragon_throne':4999,'galaxy_planet':7999,'sargam_universe':10000};
           final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
           final giftPrice = (payload['gift_star_value'] as num?)?.toInt() ?? (giftPrices[giftCode] ?? 10) * quantity;
@@ -777,11 +785,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             payload, id: eventId, fallbackPrice: giftPrice));
           setState(() {
             _floatingGiftBanner = message;
-            _sideGiftData = {'message': message, 'combo': quantity};
           });
           _giftTimer?.cancel();
           _giftTimer = Timer(const Duration(seconds: 4), () {
-            if (mounted) setState(() { _floatingGiftBanner = null; _sideGiftData = null; });
+            if (mounted) setState(() { _floatingGiftBanner = null; });
           });
           _refreshRoomGiftRanking();
         } else if (type == 'angel_wing_entry') {
@@ -2128,11 +2135,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           onFinished: () => _giftAnimationQueue.complete(activeGift.id),
         )),
 
-      if (_sideGiftData != null)
-        Positioned(top: 205, left: 0, right: 0, child: IgnorePointer(child: SideComboGiftBanner(
-          message: _sideGiftData!['message'] as String,
-          combo: _sideGiftData!['combo'] as int,
-        ))),
       if (_showFinalScoreCard)
         Positioned.fill(child: _FinalSongScoreOverlay(
           singerName: _finalSingerName, songTitle: _finalSongTitle, score: _finalScore, grade: _finalGrade,
