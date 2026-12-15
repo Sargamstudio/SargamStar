@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'services/song_catalog_service.dart';
+import 'widgets/song_cover_art.dart';
 
 /// Live Party Room picker backed by the same Supabase catalog as Solo Studio.
 class PartyRoomSongPicker extends StatefulWidget {
@@ -156,10 +157,13 @@ class _PartyRoomSongPickerState extends State<PartyRoomSongPicker> {
                           decoration: BoxDecoration(color: Colors.white.withOpacity(.055),
                             borderRadius: BorderRadius.circular(13)),
                           child: Row(children: [
-                            Container(width: 42, height: 42,
-                              decoration: BoxDecoration(color: const Color(0xFF583B76),
-                                borderRadius: BorderRadius.circular(10)),
-                              child: const Icon(Icons.music_note_rounded, color: Colors.white)),
+                            SongCoverArt(
+                              coverPath: song.coverPath,
+                              size: 42,
+                              radius: 10,
+                              fallbackColor: const Color(0xFF583B76),
+                              iconColor: Colors.white,
+                            ),
                             const SizedBox(width: 9),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis,
