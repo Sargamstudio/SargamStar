@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import 'services/auto_lyrics_sync_service.dart';
 import 'services/lrc_parser.dart';
 
 /// Transparent lyrics driven only by just_audio's playback position stream.
