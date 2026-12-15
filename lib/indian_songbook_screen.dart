@@ -75,7 +75,15 @@ class _IndianSongbookScreenState extends State<IndianSongbookScreen> {
       if (lrc.isEmpty || LrcParser.parse(lrc).isEmpty) {
         lrc = AutoLyricsSyncService().generateLrc(rawLyrics, Duration(seconds: song.durationSeconds));
         if (lrc.isNotEmpty) {
-          try { await AutoLyricsSyncService().syncAndSave(songId: song.id, rawLyrics: rawLyrics, trackDuration: Duration(seconds: song.durationSeconds)); } catch (_) {}
+          try {
+            await AutoLyricsSyncService().syncAndSave(
+              songId: song.id,
+              rawLyrics: rawLyrics,
+              trackDuration: Duration(seconds: song.durationSeconds),
+            );
+          } catch (_) {
+            // The generated lyrics still play even if the cache write is denied.
+          }
         }
       }
       if (!mounted) return;
