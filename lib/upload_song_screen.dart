@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -98,7 +99,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         if (mounted) setState(() => _playing = false);
       } else {
         if (_player.processingState == ProcessingState.completed) await _player.seek(Duration.zero);
-        await _player.play();
+        unawaited(_player.play());
         if (mounted) setState(() => _playing = true);
       }
     } catch (e) { _notice('Preview error: $e'); }
