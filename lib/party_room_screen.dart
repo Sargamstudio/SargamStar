@@ -2644,50 +2644,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
   }
 
-  Widget _soloMicButton({Key? key}) => SizedBox(
-    key: key,
-    width: 48,
-    height: 48,
-    child: Material(
-      color: const Color(0xFF20202D),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      // Handle the physical pointer directly instead of relying on the
-      // InkWell gesture arena. This is a small, isolated Solo-only control.
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerUp: (_) {
-          if (_micBusy) return;
-          // In Solo Mode, the dock mic opens the song picker before a song
-          // is active. Once a song is active, the same control toggles mic.
-          if (_activeSongTitle == null) {
-            _showSongSelectionSheet();
-          } else {
-            _toggleSoloMic();
-          }
-        },
-        child: Center(
-          child: _micBusy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Icon(
-                  _myMuted || !_micOn
-                      ? Icons.mic_off_rounded
-                      : Icons.mic_rounded,
-                  color: Colors.white,
-                  size: 25,
-                ),
-        ),
-      ),
-    ),
-  );
-
   Widget _dockButton(IconData icon, VoidCallback onTap, {
     int badge = 0, bool active = false, bool gift = false, double size = 32, Key? key,
   }) => SizedBox(key: key, width: size, height: size, child: Stack(clipBehavior: Clip.none, children: [
