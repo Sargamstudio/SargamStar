@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'widgets/sargam_ad_banner.dart';
 import 'app_state.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
@@ -41,6 +44,9 @@ Future<void> main() async {
   // LiveKit initializes WebRTC lazily on first Room use with default settings;
   // this avoids touching the JNI-backed voice stack while opening Signup/Login.
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb) {
+    await MobileAds.instance.initialize();
+  }
   await SargamAppState.instance.initialize();
 
   // Supabase client initialization is also completed before the widget tree.
@@ -484,6 +490,9 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
         slivers: [
           SliverToBoxAdapter(child: _buildHeader()),
           SliverToBoxAdapter(child: _buildPromoBanner()),
+          const SliverToBoxAdapter(
+            child: SargamAdBanner(adUnitId: 'ca-app-pub-9915425221287241/3157716492'),
+          ),
           SliverToBoxAdapter(child: _buildCategories()),
           SliverToBoxAdapter(child: _buildSectionHeader()),
           if (_songsLoading)
