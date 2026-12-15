@@ -559,25 +559,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text('$exp / 2000 EXP', style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w700)),
           ]),
         )),
-        const SizedBox(height: 6),
-        InkWell(onTap: _verifiedSheet, borderRadius: BorderRadius.circular(20), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFFF6B4A), borderRadius: BorderRadius.circular(20)), child: const Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.verified_user, color: Colors.white, size: 15), SizedBox(width: 6),
-          Flexible(child: Text('Verified Singer ; Party Guru of Room 1264095', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
-        ]))),
         const SizedBox(height: 8),
-        Wrap(spacing: 5, runSpacing: 5, children: [
-          ...tags.map((t) => InkWell(
-            onLongPress: () => setState(() => tags.remove(t)),
-            child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(16)), child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 10))),
-          )),
-          InkWell(onTap: _addTag, child: Container(width: 25, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle), child: const Icon(Icons.add, color: Colors.white, size: 16))),
-        ]),
-        const SizedBox(height: 8),
-        InkWell(onTap: _friendshipSheet, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const CircleAvatar(radius: 8, backgroundColor: Color(0xFFFFB7C9), child: Icon(Icons.person, size: 10, color: Colors.white)),
-          Transform.translate(offset: const Offset(-4, 0), child: const CircleAvatar(radius: 8, backgroundColor: Color(0xFF8ABCEB), child: Icon(Icons.person, size: 10, color: Colors.white))),
-          const Text('Friendship', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-        ]))),
       ])),
     ]),
   ));
