@@ -225,7 +225,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
             controller: _lyrics,
             minLines: 4,
             maxLines: 8,
-            decoration: _decoration('Lyrics (Optional)').copyWith(hintText: 'Paste LRC timestamps or plain lyrics here'),
+            decoration: _decoration('Lyrics (Optional)').copyWith(hintText: 'Paste plain lyrics or timestamped LRC. Plain lyrics are auto-timed after upload.'),
           ),
           const SizedBox(height: 14),
           Container(
