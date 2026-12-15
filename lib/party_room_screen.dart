@@ -1391,6 +1391,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
   }
 
+  Future<void> _finishActivePartyKaraokeSong() async {
+    final song = _activePartySong;
+    if (song != null) await _finishQueuedPartySong(song);
+    // If this device started singing, Finish also turns off its LiveKit mic.
+    if (_activeSongTitle != null) await _finishCurrentSong();
+  }
+
   Future<void> _cutQueuedPartySong(Map<String, dynamic> song) async {
     final songId = song['id']?.toString();
     if (songId == null || songId.isEmpty) return;
@@ -2063,7 +2070,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     song: _activePartySong!,
                     canManageSong: _activePartySong!['requested_by'] == Supabase.instance.client.auth.currentUser?.id ||
                         widget.room.hostUserId == Supabase.instance.client.auth.currentUser?.id,
-                    onFinish: () => _finishQueuedPartySong(_activePartySong!),
+                    onFinish: _finishActivePartyKaraokeSong,
                     onCut: () => _cutQueuedPartySong(_activePartySong!),
                     initialVoiceEffect: switch (_selectedVoiceEffect.toLowerCase()) {
                       'studio' => 'Studio',
