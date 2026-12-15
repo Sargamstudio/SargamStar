@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'services/auto_lyrics_sync_service.dart';
+import 'services/lrc_parser.dart';
 import 'services/song_catalog_service.dart';
 import 'recording_screen.dart';
 
@@ -66,7 +68,16 @@ class _IndianSongbookScreenState extends State<IndianSongbookScreen> {
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      final url = await SongCatalogService().createAudioUrl(song.audioPath);
+      final catalog = SongCatalogService();
+      final url = await catalog.createAudioUrl(song.audioPath);
+      final rawLyrics = (song.lyrics ?? song.lyricsLrc ?? '').trim();
+      var lrc = (song.autoSyncedLrc ?? song.lyricsLrc ?? '').trim();
+      if (lrc.isEmpty || LrcParser.parse(lrc).isEmpty) {
+        lrc = AutoLyricsSyncService().generateLrc(rawLyrics, Duration(seconds: song.durationSeconds));
+        if (lrc.isNotEmpty) {
+          try { await AutoLyricsSyncService().syncAndSave(songId: song.id, rawLyrics: rawLyrics, trackDuration: Duration(seconds: song.durationSeconds)); } catch (_) {}
+        }
+      }
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => KaraokeRecordingScreen(
@@ -74,7 +85,7 @@ class _IndianSongbookScreenState extends State<IndianSongbookScreen> {
           artistName: song.artistName,
           mode: 'Solo',
           musicUrl: url,
-          lyricsLrc: song.lyricsLrc,
+          lyricsLrc: lrc,
         ),
       ));
     } catch (error) {
