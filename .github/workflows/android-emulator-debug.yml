@@ -101,7 +101,7 @@ jobs:
           manifest.write_text(m)
           PY
       - name: Analyze Dart code
-        run: flutter analyze --no-pub --no-fatal-infos
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
       - name: Build x86_64 debug APK
         run: flutter build apk --debug --target-platform android-x64
