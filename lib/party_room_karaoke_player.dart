@@ -112,7 +112,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       if (active >= 0) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!_lyricScroll.hasClients) return;
-          final target = (active * 24.0 - 24.0)
+          final target = (active * 32.0 - 64.0)
               .clamp(0.0, _lyricScroll.position.maxScrollExtent);
           _lyricScroll.animateTo(target,
             duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
@@ -159,95 +159,100 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     if (mounted) widget.onFinish?.call();
   }
 
+  String _remainingTime(Duration position) {
+    final duration = _player.duration ?? Duration.zero;
+    final remaining = (duration - position).isNegative ? Duration.zero : duration - position;
+    final minutes = remaining.inMinutes.toString().padLeft(2, '0');
+    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final activeText = _activeLine >= 0 && _activeLine < _lyrics.length
-        ? _lyrics[_activeLine].text
-        : (_lyrics.isEmpty ? 'Lyrics are not available for this track' : '♪');
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Color(0xCC171326), Color(0x66171326), Color(0x22171326)],
-        ),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          if (widget.canManageSong)
-            TextButton.icon(
-              onPressed: _loading ? null : _finishSong,
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                minimumSize: const Size(0, 34),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    return SizedBox(
+      height: 270,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (widget.canManageSong)
+                TextButton(
+                  onPressed: _loading ? null : _finishSong,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Finish', style: TextStyle(
+                    color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                )
+              else
+                const SizedBox(width: 54),
+              StreamBuilder<Duration>(
+                stream: _player.positionStream,
+                builder: (context, snapshot) => Text(
+                  _remainingTime(snapshot.data ?? Duration.zero),
+                  style: const TextStyle(color: Colors.white, fontSize: 15,
+                    fontWeight: FontWeight.w700),
+                ),
               ),
-              icon: const Icon(Icons.stop_circle_outlined, size: 17),
-              label: const Text('Finish', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-            ),
-          const Spacer(),
-          Flexible(child: Text(widget.song['title'] as String? ?? 'Karaoke',
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
-          const SizedBox(width: 9),
-          if (_loading)
-            const SizedBox(width: 12, height: 12,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF7CA0)))
-          else
-            Material(
-              color: const Color(0xFFFF5B91),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _error != null
+              ? Center(child: Text(_error!, textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 11)))
+              : _lyrics.isEmpty
+                ? const SizedBox.shrink()
+                : ListView.builder(
+                    controller: _lyricScroll,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemExtent: 32,
+                    itemCount: _lyrics.length,
+                    itemBuilder: (context, index) => Center(
+                      child: Text(
+                        _lyrics[index].text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: index == _activeLine
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: .48),
+                          fontSize: index == _activeLine ? 19 : 14,
+                          fontWeight: index == _activeLine ? FontWeight.w900 : FontWeight.w500,
+                          shadows: index == _activeLine
+                            ? const [Shadow(color: Colors.black54, blurRadius: 5)]
+                            : null,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Material(
+              color: const Color(0xFFFF2E7E),
               shape: const CircleBorder(),
-              elevation: 7,
-              shadowColor: const Color(0xAAFF4D83),
+              elevation: 6,
+              shadowColor: const Color(0x99FF2E7E),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: _error != null ? null : _openAudioSettings,
-                child: const SizedBox(width: 44, height: 44,
-                  child: Icon(Icons.tune_rounded, color: Colors.white, size: 23)),
+                onTap: _loading || _error != null ? null : _openAudioSettings,
+                child: const SizedBox(
+                  width: 46,
+                  height: 46,
+                  child: Icon(Icons.tune_rounded, color: Colors.white, size: 23),
+                ),
               ),
             ),
-        ]),
-        const SizedBox(height: 10),
-        if (_error != null)
-          Text(_error!, textAlign: TextAlign.center, maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFFFF9BAF), fontSize: 10))
-        else if (_lyrics.isEmpty)
-          Text(activeText, textAlign: TextAlign.center, maxLines: 2,
-            style: const TextStyle(color: Color(0xFFFFD6E3), fontSize: 15, fontWeight: FontWeight.w800))
-        else
-          SizedBox(height: 82, child: ListView.builder(
-            controller: _lyricScroll,
-            physics: const NeverScrollableScrollPhysics(),
-            itemExtent: 27,
-            itemCount: _lyrics.length,
-            itemBuilder: (context, index) => Center(child: Text(
-              _lyrics[index].text,
-              maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-              style: TextStyle(
-                color: index == _activeLine ? const Color(0xFFFFE0EA) : Colors.white54,
-                fontSize: index == _activeLine ? 17 : 12,
-                fontWeight: index == _activeLine ? FontWeight.w900 : FontWeight.w500,
-                shadows: index == _activeLine ? const [Shadow(color: Color(0xAAFF4D83), blurRadius: 12)] : null,
-              ),
-            )),
-          )),
-        const SizedBox(height: 4),
-        StreamBuilder<Duration>(
-          stream: _player.positionStream,
-          builder: (context, snapshot) {
-            final duration = _player.duration ?? Duration.zero;
-            final position = snapshot.data ?? Duration.zero;
-            final value = duration.inMilliseconds <= 0 ? 0.0 :
-              (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
-            return ClipRRect(borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: value, minHeight: 2,
-                backgroundColor: Colors.white12, color: const Color(0xFFFF668F)));
-          },
-        ),
-      ]),
+          ),
+        ],
+      ),
     );
   }
 }
