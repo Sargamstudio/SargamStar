@@ -180,6 +180,22 @@ class _LiveVoiceEffectSheetState extends State<LiveVoiceEffectSheet> {
                       widget.onPitchShiftChanged(_pitch);
                     }, icon: const Icon(Icons.add_circle_outline), color: Colors.white),
                   ]),
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    const Expanded(child: Text('Lyrics Sync', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))),
+                    TextButton(onPressed: () {
+                      setState(() => _lyricsOffset -= const Duration(milliseconds: 500));
+                      widget.onLyricsSyncOffsetChanged?.call(_lyricsOffset);
+                    }, child: const Text('−0.5s', style: TextStyle(color: _pink))),
+                    TextButton(onPressed: () {
+                      setState(() => _lyricsOffset = Duration.zero);
+                      widget.onLyricsSyncOffsetChanged?.call(_lyricsOffset);
+                    }, child: const Text('Reset', style: TextStyle(color: Colors.white))),
+                    TextButton(onPressed: () {
+                      setState(() => _lyricsOffset += const Duration(milliseconds: 500));
+                      widget.onLyricsSyncOffsetChanged?.call(_lyricsOffset);
+                    }, child: const Text('+0.5s', style: TextStyle(color: _pink))),
+                  ]),
                 ]),
               ]),
             ),
