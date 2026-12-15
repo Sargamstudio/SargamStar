@@ -75,7 +75,49 @@
     if (file) $('lyrics').value = await file.text();
   });
 
-  function generateAutoLrc(raw, durationSeconds) {\n    const text = String(raw || '').replace(/\\r\\n?/g, '\\n').trim();\n    if (!text) return '';\n    if (/\\[\\d{1,2}:\\d{2}(?:[.:]\\d{1,3})?\\]/.test(text)) return text;\n    const lines = text.split('\\n');\n    const clean = []; const gaps = [];\n    for (const line of lines) { if (!line.trim()) { if (clean.length) gaps[clean.length - 1] = 600; } else clean.push(line.trim()); }\n    if (!clean.length) return '';\n    const total = Math.max(1000, Number(durationSeconds || 1) * 1000);\n    const intro = Math.min(18000, Math.max(8000, Math.round(total * .10)));\n    const outro = Math.round(total * .05);\n    const gapTotal = Object.values(gaps).reduce((a,b)=>a+b,0);\n    const weights = clean.map(line => { const words=(line.match(/[\\p{L}\\p{N}]+/gu)||[]).length; const chars=line.replace(/\\s/g,'').length; const pauses=(line.match(/[,;:!?।…]/g)||[]).length; return Math.max(1, Math.max(words, chars/3.2)+pauses*.55); });\n    const weightTotal = weights.reduce((a,b)=>a+b,0);\n    const sing = Math.max(500, total-intro-outro-gapTotal); let cursor=intro;\n    const stamp = ms => { const m=Math.floor(ms/60000), s=Math.floor(ms%60000/1000), cs=Math.floor(ms%1000/10); return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0'); };\n    return clean.map((line,i)=>{ const row='['+stamp(cursor)+'] '+line; cursor+=Math.round(sing*weights[i]/weightTotal)+(gaps[i]||0); return row; }).join('\\n');\n  }\n\n  function uploadWithProgress(path, file, onProgress) {
+  function generateAutoLrc(raw, durationSeconds) {
+    const text = String(raw || '').replace(/\r\n?/g, '\n').trim();
+    if (!text) return '';
+    if (/\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/.test(text)) return text;
+    const clean = [];
+    const gaps = [];
+    for (const line of text.split('\n')) {
+      if (!line.trim()) {
+        if (clean.length) gaps[clean.length - 1] = 600;
+      } else {
+        clean.push(line.trim());
+      }
+    }
+    if (!clean.length) return '';
+    const total = Math.max(1000, Number(durationSeconds || 1) * 1000);
+    const intro = Math.min(18000, Math.max(8000, Math.round(total * 0.10)));
+    const outro = Math.round(total * 0.05);
+    const gapTotal = Object.values(gaps).reduce((a, b) => a + b, 0);
+    const weights = clean.map((line) => {
+      const words = (line.match(/[\p{L}\p{N}]+/gu) || []).length;
+      const chars = Array.from(line.replace(/\s/g, '')).length;
+      const pauses = (line.match(/[,;:!?।…]/g) || []).length;
+      return Math.max(1, Math.max(words, chars / 3.2) + pauses * 0.55);
+    });
+    const weightTotal = weights.reduce((a, b) => a + b, 0);
+    const singing = Math.max(500, total - intro - outro - gapTotal);
+    let cursor = intro;
+    const stamp = (ms) => {
+      const minutes = Math.floor(ms / 60000);
+      const seconds = Math.floor((ms % 60000) / 1000);
+      const centiseconds = Math.floor((ms % 1000) / 10);
+      return String(minutes).padStart(2, '0') + ':' +
+        String(seconds).padStart(2, '0') + '.' +
+        String(centiseconds).padStart(2, '0');
+    };
+    return clean.map((line, index) => {
+      const result = '[' + stamp(cursor) + '] ' + line;
+      cursor += Math.round(singing * weights[index] / weightTotal) + (gaps[index] || 0);
+      return result;
+    }).join('\n');
+  }
+
+  function uploadWithProgress(path, file, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', SUPABASE_URL + '/storage/v1/object/' + BUCKET + '/' + encodedPath(path));
