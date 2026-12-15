@@ -14,6 +14,7 @@ import 'onboarding_auth_screen.dart';
 import 'widgets/gift_animation_overlay.dart';
 import 'widgets/gift_animation_queue_manager.dart';
 import 'global_gift_box.dart';
+import 'vip_entry_effect.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -412,6 +413,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _floatingGiftBanner;
   final GiftAnimationQueueManager _giftAnimationQueue = GiftAnimationQueueManager();
   Map<String, dynamic>? _angelWingEntry;
+  Map<String, dynamic>? _vipRoomEntry;
+  Timer? _vipRoomEntryTimer;
   String? _activeGame;
   Timer? _reactionTimer;
   Timer? _giftTimer;
@@ -712,6 +715,26 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: false, hostUserId: widget.room.hostUserId);
       await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
+      // VIP entry is driven by the active Supabase profile, never client metadata.
+      unawaited(() async {
+        try {
+          final profile = await Supabase.instance.client.from('profiles')
+              .select('display_name,avatar_url,vip_level,vip_expires_at')
+              .eq('id', userId).maybeSingle();
+          final vip = (profile?['vip_level'] as num?)?.toInt() ?? 0;
+          final expiry = DateTime.tryParse(profile?['vip_expires_at']?.toString() ?? '');
+          if (vip < 1 || expiry == null || !DateTime.now().isBefore(expiry) || !mounted) return;
+          setState(() => _vipRoomEntry = {
+            'name': (profile?['display_name'] as String?)?.trim().isNotEmpty == true ? profile!['display_name'] : 'Singer',
+            'avatar': profile?['avatar_url'] as String? ?? '',
+            'level': vip.clamp(1,4),
+          });
+          _vipRoomEntryTimer?.cancel();
+          _vipRoomEntryTimer = Timer(Duration(milliseconds: vip >= 4 ? 4500 : vip == 3 ? 3500 : vip == 2 ? 3000 : 2500), () {
+            if (mounted) setState(() => _vipRoomEntry = null);
+          });
+        } catch (_) {}
+      }());
       // Take a server-backed event-ID baseline after joining. Comparing event
       // timestamps to the phone clock can silently discard real gifts when
       // the device clock differs from the database clock.
@@ -797,6 +820,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         } else if (type == 'angel_wing_entry') {
           setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
           _angelWingTimer?.cancel();
+    _vipRoomEntryTimer?.cancel();
           _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
             if (mounted) setState(() => _angelWingEntry = null);
           });
@@ -2151,6 +2175,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             ])),
         _buildActions(),
       ])),
+      if (_vipRoomEntry != null)
+        Positioned.fill(child: VipRoomEntryOverlay(
+          key: ValueKey('vip-entry-${_vipRoomEntry!['level']}-${_vipRoomEntry!['name']}'),
+          name: _vipRoomEntry!['name'] as String,
+          avatarUrl: _vipRoomEntry!['avatar'] as String,
+          vipLevel: _vipRoomEntry!['level'] as int,
+          onFinished: () { if (mounted) setState(() => _vipRoomEntry = null); },
+        )),
       if (_angelWingEntry != null)
         Positioned.fill(
           // This is a decorative 3-second entrance animation. It must never
