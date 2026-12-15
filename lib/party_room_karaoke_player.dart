@@ -38,6 +38,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   late final AudioPlayer _player;
   Timer? _scheduledStart;
   bool _loading = true;
+  String _displayLyrics = '';
   late String _voiceEffect = widget.initialVoiceEffect;
   double _voiceVolume = 1.0;
   double _musicVolume = .8;
@@ -86,6 +87,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       if (parsedLyrics.isEmpty && rawLyrics.isNotEmpty) {
         lrcText = AutoLyricsSyncService().generateLrc(rawLyrics, _player.duration ?? Duration(seconds: (widget.song['duration_seconds'] as num?)?.toInt() ?? 180));
       }
+      _displayLyrics = lrcText;
       await _player.setVolume(_musicVolume);
 
       final scheduledText = widget.song['playback_started_at'] as String?;
@@ -199,7 +201,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
                   style: const TextStyle(color: Colors.white70, fontSize: 11)))
               : TransparentSyncedLyricsWidget(
                   player: _player,
-                  lyrics: (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString(),
+                  lyrics: _displayLyrics,
                   showSyncControls: false,
                   syncOffset: _lyricsSyncOffset,
                 ),
