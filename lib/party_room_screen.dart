@@ -1367,7 +1367,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       _songFinishTimer?.cancel();
       _songFinishTimer = Timer(const Duration(minutes: 3), _finishCurrentSong);
-      _info('Live microphone connected. Karaoke track and lyrics are now attached to the room queue.');
+      // Successful song start is intentionally silent; only errors are surfaced.
     } catch (e) {
       try {
         if (_isMultiMode) {
