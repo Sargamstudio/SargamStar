@@ -14,6 +14,7 @@ class GiftAnimationOverlay extends StatefulWidget {
 
 class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  bool _showSenderIntro = true;
   Duration get _duration => widget.event.coinPrice < 50
     ? const Duration(milliseconds: 1500)
     : widget.event.coinPrice < 500
@@ -24,8 +25,12 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: _duration)
-      ..addStatusListener((status) { if (status == AnimationStatus.completed) widget.onFinished(); })
-      ..forward();
+      ..addStatusListener((status) { if (status == AnimationStatus.completed) widget.onFinished(); });
+    Future<void>.delayed(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      setState(() => _showSenderIntro = false);
+      _controller.forward();
+    });
   }
   @override
   void dispose() { _controller.dispose(); super.dispose(); }
@@ -41,6 +46,10 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
         child: LayoutBuilder(builder: (context, bounds) => Stack(
           fit: StackFit.expand,
           children: [
+            if (_showSenderIntro)
+              Positioned(left: 14, bottom: 82, child: TinySenderComboPill(
+                sender: e.sender, receiver: e.receiver, quantity: e.quantity, avatarUrl: e.senderAvatarUrl))
+            else ...[
             if (!low) DecoratedBox(decoration: BoxDecoration(
               gradient: RadialGradient(center: Alignment.center, radius: 1,
                 colors: [const Color(0x44FFB347), const Color(0x229B315E), Colors.transparent]),
