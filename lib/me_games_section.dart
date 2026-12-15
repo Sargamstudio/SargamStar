@@ -1,3 +1,12 @@
 import 'package:flutter/material.dart';
 import 'star_treasure_game_widget.dart';
-class GamesCenterScreen extends StatelessWidget {const GamesCenterScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(backgroundColor:const Color(0xFF100827),appBar:AppBar(backgroundColor:const Color(0xFF100827),foregroundColor:Colors.white,title:const Text('Games Center')),body:ListView(padding:const EdgeInsets.all(16),children:[InkWell(borderRadius:BorderRadius.circular(20),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const StarTreasureGameScreen())),child:Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF5A2A9A),Color(0xFF171039)]),border:Border.all(color:const Color(0xFFFFD76B))),child:const Row(children:[Text('🪐',style:TextStyle(fontSize:42)),SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('STAR TREASURE',style:TextStyle(color:Color(0xFFFFD76B),fontWeight:FontWeight.w900,fontSize:17)),SizedBox(height:5),Text('8 ग्रहों वाला Gold Coin Game',style:TextStyle(color:Colors.white70,fontSize:11))])),Icon(Icons.play_circle_fill_rounded,color:Color(0xFFFFD76B),size:30)])))]));}}
+class GamesCenterScreen extends StatelessWidget {
+ const GamesCenterScreen({super.key});
+ @override Widget build(BuildContext context)=>Scaffold(
+  backgroundColor:const Color(0xFF100827),
+  appBar:AppBar(backgroundColor:const Color(0xFF100827),foregroundColor:Colors.white,title:const Text('Games Center')),
+  body:ListView(padding:const EdgeInsets.all(16),children:[
+   ListTile(leading:const Text('🪐',style:TextStyle(fontSize:32)),title:const Text('STAR TREASURE',style:TextStyle(color:Color(0xFFFFD76B),fontWeight:FontWeight.w900)),subtitle:const Text('8 ग्रहों वाला Gold Coin Game',style:TextStyle(color:Colors.white70)),tileColor:const Color(0xFF261154),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16)),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const StarTreasureGameScreen()))),
+  ]),
+ );
+}
