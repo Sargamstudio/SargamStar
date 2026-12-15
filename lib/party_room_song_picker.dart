@@ -23,10 +23,17 @@ class _PartyRoomSongPickerState extends State<PartyRoomSongPicker> {
   String _category = 'All Indian';
   String _letter = '';
   bool _busy = false;
+  late final Stream<List<SongCatalogItem>> _songsStream;
   static const _categories = <String>[
     'All Indian', 'Hindi', 'Punjabi', 'Regional', 'User Uploads',
   ];
   static const _letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  @override
+  void initState() {
+    super.initState();
+    _songsStream = SongCatalogService().watchSongs();
+  }
 
   @override
   void dispose() {
@@ -120,8 +127,8 @@ class _PartyRoomSongPickerState extends State<PartyRoomSongPicker> {
               )),
               const SizedBox(height: 8),
               Expanded(
-                child: FutureBuilder<List<SongCatalogItem>>(
-                  future: SongCatalogService().loadSongs(),
+                child: StreamBuilder<List<SongCatalogItem>>(
+                  stream: _songsStream,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return Center(child: Padding(
