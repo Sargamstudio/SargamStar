@@ -9,7 +9,6 @@ import 'party_room_song_picker.dart';
 import 'party_room_karaoke_player.dart';
 import 'services/party_voice_service.dart';
 import 'onboarding_auth_screen.dart';
-import 'widgets/luxury_gift_effect.dart';
 import 'widgets/gift_animation_overlay.dart';
 import 'widgets/gift_animation_queue_manager.dart';
 import 'global_gift_box.dart';
@@ -765,8 +764,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         } else if (type == 'gift') {
           final sender = payload['sender'] as String? ?? 'A singer';
           final receiver = payload['receiver'] as String? ?? 'a room member';
-          final giftName = payload['giftName'] as String? ?? payload['gift_code'] as String? ?? 'Gift';
-          final giftIcon = payload['giftIcon'] as String? ?? '🎁';
           final giftCode = payload['gift_code'] as String? ?? '';
           const giftPrices = {'lollipop':10,'red_rose':20,'heart_beat':50,'starlight':100,'golden_mic':1,'love_letter':5,'perfume':19,'teddy_bear':50,'diamond_ring':99,'royal_crown':999,'love_yacht':999,'sports_car':999,'private_jet':2999,'angel_wings':299,'royal_castle':2999,'dragon_throne':4999,'galaxy_planet':7999,'sargam_universe':10000};
           final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
