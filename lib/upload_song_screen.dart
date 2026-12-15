@@ -28,7 +28,6 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
   int? _durationSeconds;
   String _category = 'Hindi';
   bool _busy = false;
-  bool _playing = false;
   String _stage = '';
   final _categories = const ['Hindi', 'Bollywood', 'Punjabi', 'Regional Indian', 'Freestyle / Instrumental', 'Other'];
 
@@ -110,25 +109,10 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         _audioBytes = bytes;
         _audioName = file.name;
         _durationSeconds = duration.inSeconds;
-        _playing = false;
       });
     } catch (e) {
       _notice('Audio preview could not be opened: $e');
     }
-  }
-
-  Future<void> _togglePreview() async {
-    if (_audioBytes == null) return;
-    try {
-      if (_player.playing) {
-        await _player.pause();
-        if (mounted) setState(() => _playing = false);
-      } else {
-        if (_player.processingState == ProcessingState.completed) await _player.seek(Duration.zero);
-        unawaited(_player.play());
-        if (mounted) setState(() => _playing = true);
-      }
-    } catch (e) { _notice('Preview error: $e'); }
   }
 
   void _notice(String message) {
@@ -216,7 +200,6 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: Text(_audioName!, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              IconButton(onPressed: _busy ? null : _togglePreview, icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle, color: _pink, size: 32)),
               Text('${_durationSeconds ?? 0}s', style: const TextStyle(color: Colors.black54)),
             ]),
           ],
