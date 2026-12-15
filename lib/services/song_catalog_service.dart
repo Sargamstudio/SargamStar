@@ -11,6 +11,8 @@ class SongCatalogItem {
     required this.licenseName,
     required this.licenseUrl,
     this.lyricsLrc,
+    this.lyrics,
+    this.autoSyncedLrc,
     this.coverPath,
     this.category = 'Hindi',
     this.source = 'catalog',
@@ -26,6 +28,8 @@ class SongCatalogItem {
   final String licenseName;
   final String licenseUrl;
   final String? lyricsLrc;
+  final String? lyrics;
+  final String? autoSyncedLrc;
   final String? coverPath;
   final String category;
   final String source;
@@ -41,7 +45,9 @@ class SongCatalogItem {
       audioPath: json['audio_path'] as String,
       licenseName: json['license_name'] as String? ?? '',
       licenseUrl: json['license_url'] as String? ?? '',
-      lyricsLrc: json['lyrics_lrc'] as String?,
+      lyricsLrc: json['auto_synced_lrc'] as String? ?? json['lyrics_lrc'] as String? ?? json['lyrics'] as String?,
+      lyrics: json['lyrics'] as String? ?? json['lyrics_lrc'] as String?,
+      autoSyncedLrc: json['auto_synced_lrc'] as String?,
       coverPath: json['cover_path'] as String?,
       category: json['category'] as String? ?? (json['language'] as String? ?? 'Hindi'),
       source: json['source'] as String? ?? 'catalog',
