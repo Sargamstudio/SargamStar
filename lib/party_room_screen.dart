@@ -550,10 +550,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _roomLevel = 1;
     _roomExp = 0;
     _seats = List<_PartySeat?>.filled(8, null);
+    _giftAnimationQueue.addListener(_onGiftQueueChanged);
     _connectRoom();
     _loadHostAvatar();
   }
 
+
+  void _onGiftQueueChanged() { if (mounted) setState(() {}); }
 
   @override
   void didUpdateWidget(covariant LivePartyRoomScreen oldWidget) {
@@ -973,6 +976,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _micRequestsSubscription?.cancel();
     _reactionTimer?.cancel();
     _giftTimer?.cancel();
+    _giftAnimationQueue.removeListener(_onGiftQueueChanged);
     _giftAnimationQueue.dispose();
     _angelWingTimer?.cancel();
     _presenceTimer?.cancel();
