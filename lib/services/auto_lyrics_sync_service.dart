@@ -35,7 +35,7 @@ class AutoLyricsSyncService {
     }
     if (lineTexts.isEmpty) return '';
 
-    final introMs = (durationMs * .10).round().clamp(8000, 18000);
+    final introMs = (durationMs * .10).round().clamp(8000, 18000).toInt();
     final outroMs = (durationMs * .05).round();
     final available = math.max(1000, durationMs - introMs - outroMs);
     final weights = lineTexts.map(_lineWeight).toList(growable: false);
