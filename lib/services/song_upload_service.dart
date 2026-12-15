@@ -34,7 +34,7 @@ class SongUploadService {
     void Function(String stage)? onStage,
   }) async {
     final user = _client.auth.currentUser;
-    if (user == null) throw const AuthException('Please sign in before uploading.');
+    if (user == null) throw AuthException('Please sign in before uploading.');
     final cleanTitle = title.trim();
     final cleanSinger = singer.trim();
     if (cleanTitle.isEmpty || cleanSinger.isEmpty) {
