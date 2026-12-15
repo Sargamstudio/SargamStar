@@ -733,7 +733,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         initialCoins: coins,
         onBalanceChanged: (value) => setState(() => coins = value),
       )))),
-      _gridItem('FRIENDSHIP', Icons.diversity_1_outlined, _friendshipSheet),
     ]),
     const SizedBox(height: 4),
     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
