@@ -12,6 +12,8 @@ class LiveVoiceEffectSheet extends StatefulWidget {
     required this.onVoiceVolumeChanged,
     required this.onMusicVolumeChanged,
     required this.onPitchShiftChanged,
+    this.lyricsSyncOffset = Duration.zero,
+    this.onLyricsSyncOffsetChanged,
   });
 
   final String initialEffect;
@@ -22,6 +24,8 @@ class LiveVoiceEffectSheet extends StatefulWidget {
   final ValueChanged<double> onVoiceVolumeChanged;
   final ValueChanged<double> onMusicVolumeChanged;
   final ValueChanged<int> onPitchShiftChanged;
+  final Duration lyricsSyncOffset;
+  final ValueChanged<Duration>? onLyricsSyncOffsetChanged;
 
   static Future<void> show(
     BuildContext context, {
@@ -33,6 +37,8 @@ class LiveVoiceEffectSheet extends StatefulWidget {
     required ValueChanged<double> onVoiceVolumeChanged,
     required ValueChanged<double> onMusicVolumeChanged,
     required ValueChanged<int> onPitchShiftChanged,
+    Duration lyricsSyncOffset = Duration.zero,
+    ValueChanged<Duration>? onLyricsSyncOffsetChanged,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -47,6 +53,8 @@ class LiveVoiceEffectSheet extends StatefulWidget {
         onVoiceVolumeChanged: onVoiceVolumeChanged,
         onMusicVolumeChanged: onMusicVolumeChanged,
         onPitchShiftChanged: onPitchShiftChanged,
+        lyricsSyncOffset: lyricsSyncOffset,
+        onLyricsSyncOffsetChanged: onLyricsSyncOffsetChanged,
       ),
     );
   }
@@ -62,6 +70,7 @@ class _LiveVoiceEffectSheetState extends State<LiveVoiceEffectSheet> {
   late double _voice = widget.voiceVolume.clamp(0, 1).toDouble();
   late double _music = widget.musicVolume.clamp(0, 1).toDouble();
   late int _pitch = widget.pitchShift.clamp(-4, 4);
+  late Duration _lyricsOffset = widget.lyricsSyncOffset;
 
   static const _presets = <(String, IconData)>[
     ('Original', Icons.mic_none_rounded),
