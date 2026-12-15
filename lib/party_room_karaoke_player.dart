@@ -153,114 +153,101 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     super.dispose();
   }
 
+  Future<void> _finishSong() async {
+    _scheduledStart?.cancel();
+    try { await _player.stop(); } catch (_) {}
+    if (mounted) widget.onFinish?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeText = _activeLine >= 0 && _activeLine < _lyrics.length
         ? _lyrics[_activeLine].text
         : (_lyrics.isEmpty ? 'Lyrics are not available for this track' : '♪');
     return Container(
-      padding: const EdgeInsets.fromLTRB(13, 9, 13, 10),
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
       decoration: BoxDecoration(
-        color: const Color(0xEE171326),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0x66FF557F)),
-        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 12)],
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Color(0xCC171326), Color(0x66171326), Color(0x22171326)],
+        ),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF7CA0), size: 17),
-          const SizedBox(width: 7),
-          Expanded(child: Text(widget.song['title'] as String? ?? 'Karaoke',
+          if (widget.canManageSong)
+            TextButton(
+              onPressed: _loading ? null : _finishSong,
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('Finish', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            ),
+          const Spacer(),
+          Text(widget.song['title'] as String? ?? 'Karaoke',
             maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
-          Text(widget.song['requester_name'] as String? ?? 'Singer',
-            style: const TextStyle(color: Colors.white60, fontSize: 9)),
-          const SizedBox(width: 6),
-          if (_loading) const SizedBox(width: 13, height: 13,
+            style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 7),
+          if (_loading) const SizedBox(width: 12, height: 12,
             child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF7CA0)))
-          else const Icon(Icons.volume_up_rounded, color: Color(0xFF66E5B3), size: 15),
+          else const Icon(Icons.graphic_eq_rounded, color: Color(0xFF66E5B3), size: 14),
         ]),
-        const SizedBox(height: 7),
+        const SizedBox(height: 10),
         if (_error != null)
           Text(_error!, textAlign: TextAlign.center, maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Color(0xFFFF9BAF), fontSize: 10))
         else if (_lyrics.isEmpty)
           Text(activeText, textAlign: TextAlign.center, maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFFFFD6E3), fontSize: 12, fontWeight: FontWeight.w800))
+            style: const TextStyle(color: Color(0xFFFFD6E3), fontSize: 15, fontWeight: FontWeight.w800))
         else
-          SizedBox(height: 58, child: ListView.builder(
+          SizedBox(height: 82, child: ListView.builder(
             controller: _lyricScroll,
             physics: const NeverScrollableScrollPhysics(),
-            itemExtent: 24,
+            itemExtent: 27,
             itemCount: _lyrics.length,
             itemBuilder: (context, index) => Center(child: Text(
               _lyrics[index].text,
               maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
               style: TextStyle(
-                color: index == _activeLine ? const Color(0xFFFFD6E3) : Colors.white38,
-                fontSize: index == _activeLine ? 14 : 10,
+                color: index == _activeLine ? const Color(0xFFFFE0EA) : Colors.white54,
+                fontSize: index == _activeLine ? 17 : 12,
                 fontWeight: index == _activeLine ? FontWeight.w900 : FontWeight.w500,
+                shadows: index == _activeLine ? const [Shadow(color: Color(0xAAFF4D83), blurRadius: 12)] : null,
               ),
             )),
           )),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.center,
-          child: OutlinedButton.icon(
-            onPressed: _loading || _error != null ? null : _openAudioSettings,
-            icon: const Icon(Icons.graphic_eq_rounded, size: 16),
-            label: Text('Effect · $_voiceEffect'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFFF7CA0)),
-              backgroundColor: const Color(0x22FF557F),
-              minimumSize: const Size(130, 34),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(child: StreamBuilder<Duration>(
+            stream: _player.positionStream,
+            builder: (context, snapshot) {
+              final duration = _player.duration ?? Duration.zero;
+              final position = snapshot.data ?? Duration.zero;
+              final value = duration.inMilliseconds <= 0 ? 0.0 :
+                (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+              return ClipRRect(borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: value, minHeight: 2,
+                  backgroundColor: Colors.white12, color: const Color(0xFFFF668F)));
+            },
+          )),
+          const SizedBox(width: 12),
+          Material(
+            color: const Color(0xFFFF5B91),
+            shape: const CircleBorder(),
+            elevation: 7,
+            shadowColor: const Color(0xAAFF4D83),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _loading || _error != null ? null : _openAudioSettings,
+              child: const SizedBox(width: 48, height: 48,
+                child: Icon(Icons.tune_rounded, color: Colors.white, size: 24)),
             ),
           ),
-        ),
-        const SizedBox(height: 3),
-        StreamBuilder<Duration>(
-          stream: _player.positionStream,
-          builder: (context, snapshot) {
-            final duration = _player.duration ?? Duration.zero;
-            final position = snapshot.data ?? Duration.zero;
-            final value = duration.inMilliseconds <= 0 ? 0.0 :
-              (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
-            return LinearProgressIndicator(value: value, minHeight: 2,
-              backgroundColor: Colors.white12, color: const Color(0xFFFF668F));
-          },
-        ),
-        if (widget.canManageSong) ...[
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(
-              onPressed: widget.onFinish,
-              icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
-              label: const Text('Finish', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF70E5B3),
-                side: const BorderSide(color: Color(0x6670E5B3)),
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton.icon(
-              onPressed: widget.onCut,
-              icon: const Icon(Icons.content_cut_rounded, size: 14),
-              label: const Text('Cut', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFFF8CA8),
-                side: const BorderSide(color: Color(0x66FF8CA8)),
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-            )),
-          ]),
-        ],
+        ]),
       ]),
     );
   }
