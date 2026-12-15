@@ -104,7 +104,6 @@
     const lyrics = $('lyrics').value.trim();
     if (!audio) return setStatus('uploadStatus', 'Choose a karaoke audio file.', 'error');
     if (lyrics && !/^\s*\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/m.test(lyrics)) return setStatus('uploadStatus', 'LRC lyrics must contain timestamps such as [00:12.30].', 'error');
-    if (!$('rightsConfirm').checked) return setStatus('uploadStatus', 'Confirm the rights declaration first.', 'error');
     if (audio.size > 100 * 1024 * 1024) return setStatus('uploadStatus', 'Audio file exceeds the 100 MB limit.', 'error');
     submit.disabled = true;
     const uploaded = [];
@@ -144,9 +143,6 @@
         audio_path: audioPath,
         lyrics_lrc: lyrics || null,
         cover_path: cover ? coverPath : null,
-        license_name: $('licenseName').value.trim(),
-        license_url: $('licenseUrl').value.trim(),
-        copyright_notice: $('copyrightNotice').value.trim(),
         is_active: true
       };
       setStatus('uploadStatus', 'Publishing song to the shared catalog…');
