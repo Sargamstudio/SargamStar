@@ -2077,9 +2077,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               if (_isMultiMode) Positioned(top: 0, left: 0, right: 0, child: _buildSeats()),
               // Keep the queue/lyrics controls hidden on room entry. Show them
               // only after a song is actually active in the room.
-              if (_activePartySong != null && _queuedPartySongs.isNotEmpty)
-                Positioned(left: 14, right: 14, bottom: 185, height: 78,
-                  child: _buildSongQueuePanel()),
               if (_activePartySong != null)
                 Positioned(top: 0, left: 14, right: 14,
                   child: PartyRoomKaraokePlayer(
