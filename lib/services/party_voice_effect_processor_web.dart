@@ -47,7 +47,15 @@ class PartyVoiceEffectProcessor implements TrackProcessor<AudioProcessorOptions>
   Future<void> init(AudioProcessorOptions options) async {
     _context ??= web.AudioContext();
     final inputStream = web.MediaStream();
-    inputStream.addTrack(options.track as dynamic);
+    // flutter_webrtc wraps the browser's native MediaStreamTrack in
+    // MediaStreamTrackWeb. Pass its underlying JS track to package:web;
+    // passing the Dart wrapper directly makes the browser reject addTrack().
+    final rtcTrack = options.track as dynamic;
+    final nativeTrack = rtcTrack.jsTrack as web.MediaStreamTrack;
+    if (nativeTrack.kind != 'audio' || nativeTrack.readyState == 'ended') {
+      throw StateError('The microphone audio track is unavailable. Please try singing again.');
+    }
+    inputStream.addTrack(nativeTrack);
     _source = _context.createMediaStreamSource(inputStream);
     _inputGain = _context.createGain();
     _inputGain.gain.value = _voiceVolume;
