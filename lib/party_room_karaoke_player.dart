@@ -45,13 +45,14 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   double _voiceVolume = 1.0;
   double _musicVolume = .8;
   int _pitchShift = 0;
+  Duration _lyricsSyncOffset = Duration.zero;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _player = AudioPlayer();
-    _positionSubscription = _player.positionStream.listen(_syncLyrics);
+    _positionSubscription = _player.createPositionStream(minPeriod: const Duration(milliseconds: 50), maxPeriod: const Duration(milliseconds: 100)).listen(_syncLyrics);
     _prepareAndPlay();
   }
 
@@ -117,7 +118,8 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
 
   void _syncLyrics(Duration position) {
     if (!mounted || _lyrics.isEmpty) return;
-    final active = LrcParser.activeIndexAt(_lyrics, position);
+    final adjustedPosition = position + _lyricsSyncOffset;
+    final active = LrcParser.activeIndexAt(_lyrics, adjustedPosition);
     if (active != _activeLine) {
       setState(() => _activeLine = active);
       if (active >= 0) {
@@ -152,6 +154,8 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
         _player.setVolume(value);
       },
       onPitchShiftChanged: (value) => setState(() => _pitchShift = value),
+      lyricsSyncOffset: _lyricsSyncOffset,
+      onLyricsSyncOffsetChanged: (value) => setState(() { _lyricsSyncOffset = value; _syncLyrics(_player.position); }),
     );
   }
 
