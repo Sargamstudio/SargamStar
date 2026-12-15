@@ -169,11 +169,9 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 270,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -251,8 +249,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
