@@ -14,6 +14,7 @@ import 'global_gift_box.dart';
 import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
 import 'family_system_screen.dart';
+import 'me_games_section.dart';
 
 String generate16DigitSid() {
   final r = Random.secure();
@@ -740,7 +741,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _gridItem('MY SONGS', Icons.audio_file_outlined, () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\n'))),
       _gridItem('RINGTONES', Icons.notifications_active_outlined, () => _sheet('Ringtones', 'Ringtone trimming and setting as a phone ringtone require audio editing and device permissions; this feature is not enabled yet.')),
       _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask, compact: true),
-      _gridItem('GAME', Icons.sports_esports_outlined, () => _sheet('Mini-Games', 'Mini-games are not connected yet.')),
+      _gridItem('GAME', Icons.sports_esports_outlined, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesCenterScreen()))),
       _gridItem('BADGE', Icons.military_tech_outlined, () => _sheet('Achievement Badges', 'Badges will be awarded from verified SargamStar achievements. No unearned badges are shown.')),
       _gridItem('RECHARGE', Icons.monetization_on_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(
         initialCoins: coins,
