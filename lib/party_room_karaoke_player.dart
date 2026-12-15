@@ -176,24 +176,38 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           if (widget.canManageSong)
-            TextButton(
+            TextButton.icon(
               onPressed: _loading ? null : _finishSong,
               style: TextButton.styleFrom(
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                minimumSize: const Size(0, 30),
+                minimumSize: const Size(0, 34),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text('Finish', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              icon: const Icon(Icons.stop_circle_outlined, size: 17),
+              label: const Text('Finish', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
             ),
           const Spacer(),
-          Text(widget.song['title'] as String? ?? 'Karaoke',
+          Flexible(child: Text(widget.song['title'] as String? ?? 'Karaoke',
             maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700)),
-          const SizedBox(width: 7),
-          if (_loading) const SizedBox(width: 12, height: 12,
-            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF7CA0)))
-          else const Icon(Icons.graphic_eq_rounded, color: Color(0xFF66E5B3), size: 14),
+            style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
+          const SizedBox(width: 9),
+          if (_loading)
+            const SizedBox(width: 12, height: 12,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF7CA0)))
+          else
+            Material(
+              color: const Color(0xFFFF5B91),
+              shape: const CircleBorder(),
+              elevation: 7,
+              shadowColor: const Color(0xAAFF4D83),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _error != null ? null : _openAudioSettings,
+                child: const SizedBox(width: 44, height: 44,
+                  child: Icon(Icons.tune_rounded, color: Colors.white, size: 23)),
+              ),
+            ),
         ]),
         const SizedBox(height: 10),
         if (_error != null)
@@ -221,33 +235,18 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             )),
           )),
         const SizedBox(height: 4),
-        Row(children: [
-          Expanded(child: StreamBuilder<Duration>(
-            stream: _player.positionStream,
-            builder: (context, snapshot) {
-              final duration = _player.duration ?? Duration.zero;
-              final position = snapshot.data ?? Duration.zero;
-              final value = duration.inMilliseconds <= 0 ? 0.0 :
-                (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
-              return ClipRRect(borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(value: value, minHeight: 2,
-                  backgroundColor: Colors.white12, color: const Color(0xFFFF668F)));
-            },
-          )),
-          const SizedBox(width: 12),
-          Material(
-            color: const Color(0xFFFF5B91),
-            shape: const CircleBorder(),
-            elevation: 7,
-            shadowColor: const Color(0xAAFF4D83),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _loading || _error != null ? null : _openAudioSettings,
-              child: const SizedBox(width: 48, height: 48,
-                child: Icon(Icons.tune_rounded, color: Colors.white, size: 24)),
-            ),
-          ),
-        ]),
+        StreamBuilder<Duration>(
+          stream: _player.positionStream,
+          builder: (context, snapshot) {
+            final duration = _player.duration ?? Duration.zero;
+            final position = snapshot.data ?? Duration.zero;
+            final value = duration.inMilliseconds <= 0 ? 0.0 :
+              (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+            return ClipRRect(borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: value, minHeight: 2,
+                backgroundColor: Colors.white12, color: const Color(0xFFFF668F)));
+          },
+        ),
       ]),
     );
   }
