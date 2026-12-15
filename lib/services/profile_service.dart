@@ -128,10 +128,20 @@ class ProfileService {
   Future<Map<String, dynamic>?> loadProfileDetails() async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
-    return _client.from('profiles')
-        .select('sid,display_name,bio,gender,age,avatar_url,cover_url')
+    final row = await _client.from('profiles')
+        .select('sid,display_name,bio,gender,age,avatar_url,cover_url,vip_level,vip_expires_at')
         .eq('id', user.id)
         .maybeSingle();
+    if (row == null) return null;
+    final level = (row['vip_level'] as num?)?.toInt() ?? 0;
+    final expiryRaw = row['vip_expires_at'];
+    final expiry = expiryRaw is String ? DateTime.tryParse(expiryRaw) : null;
+    if (level > 0 && expiry != null && DateTime.now().isAfter(expiry)) {
+      await _client.from('profiles').update({'vip_level': 0})
+          .eq('id', user.id);
+      row['vip_level'] = 0;
+    }
+    return row;
   }
 
   Future<void> saveProfileDetails({
