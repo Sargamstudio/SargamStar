@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'auto_lyrics_sync_service.dart';
 
 class SongUploadResult {
   const SongUploadResult({required this.songId, required this.audioPath, this.coverPath});
@@ -51,6 +52,8 @@ class SongUploadService {
     final audioPath = '${user.id}/uploads/$id.$audioExt';
     final coverPath = coverBytes == null ? null : '${user.id}/covers/$id.$coverExt';
     final uploadedPaths = <String>[];
+    final rawLyrics = lyrics.replaceAll('\\r\\n', '\\n').replaceAll('\\r', '\\n').trim();
+    final generatedLrc = rawLyrics.isEmpty ? null : AutoLyricsSyncService().generateLrc(rawLyrics, Duration(seconds: durationSeconds));
 
     try {
       onStage?.call('Uploading audio…');
@@ -91,7 +94,9 @@ class SongUploadService {
         'category': category,
         'duration_seconds': durationSeconds,
         'audio_path': audioPath,
-        'lyrics_lrc': lyrics.trim().isEmpty ? null : lyrics.trim(),
+        'lyrics': rawLyrics.isEmpty ? null : rawLyrics,
+        'lyrics_lrc': generatedLrc ?? (rawLyrics.isEmpty ? null : rawLyrics),
+        'auto_synced_lrc': generatedLrc,
         'cover_path': coverPath,
         'uploaded_by': user.id,
         'uploaded_by_name': uploaderName.trim().isEmpty ? 'Sargam Singer' : uploaderName.trim(),
