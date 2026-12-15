@@ -57,8 +57,6 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
             AnimatedBuilder(animation: _controller, builder: (context, _) =>
               CustomPaint(painter: _GiftSparkPainter(_controller.value, e.coinPrice >= 500), size: Size.infinite)),
             if (low) ...[
-              Positioned(left: 14, bottom: 82, child: TinySenderComboPill(
-                sender: e.sender, receiver: e.receiver, quantity: e.quantity, avatarUrl: e.senderAvatarUrl)),
               Positioned(left: bounds.maxWidth * .12, right: bounds.maxWidth * .12, bottom: bounds.maxHeight * .16, height: 120,
                 child: const SeatFlyParticleEffect()),
               Positioned(left: 18, bottom: 128, child: AnimatedBuilder(animation: _controller, builder: (_, __) =>
@@ -86,7 +84,6 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
                       Text('✨ ${e.giftName} x${e.quantity} gifted to ${e.receiver} ✨',
                         textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFE9A6), fontSize: 17, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 14),
-                      TinySenderComboPill(sender: e.sender, receiver: e.receiver, quantity: e.quantity, avatarUrl: e.senderAvatarUrl),
                     ]),
                   )))),
             ] else ...[
@@ -107,8 +104,6 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
                     Text(e.giftIcon, style: const TextStyle(fontSize: 116, shadows: [Shadow(color: Color(0xFFFFD66B), blurRadius: 35)])),
                     Text('×${e.quantity}', style: const TextStyle(color: Color(0xFFFFE9A6), fontSize: 24, fontWeight: FontWeight.w900)),
                   ])))),
-              Positioned(left: 14, bottom: 82, child: TinySenderComboPill(
-                sender: e.sender, receiver: e.receiver, quantity: e.quantity, avatarUrl: e.senderAvatarUrl)),
             ],
           ],
         )),
