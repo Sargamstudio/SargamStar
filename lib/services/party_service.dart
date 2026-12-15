@@ -223,7 +223,7 @@ class PartyService {
 
   Future<void> finishQueuedSong(String roomId, String songId) async {
     await _client.from('party_room_songs')
-        .update({'status': 'finished'})
+        .update({'status': 'completed'})
         .eq('room_id', roomId)
         .eq('id', songId);
   }
