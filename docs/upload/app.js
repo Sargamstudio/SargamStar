@@ -143,9 +143,8 @@
     const submit = $('submit');
     const audio = $('audio').files[0];
     const cover = $('cover').files[0];
-    const lyrics = $('lyrics').value.replace(/\\r\\n?/g, '\\n').trim();
+    const lyrics = $('lyrics').value.replace(/\r\n?/g, '\n').trim();
     if (!audio) return setStatus('uploadStatus', 'Choose a karaoke audio file.', 'error');
-    if (lyrics && !/^\s*\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/m.test(lyrics)) return setStatus('uploadStatus', 'LRC lyrics must contain timestamps such as [00:12.30].', 'error');
     if (audio.size > 100 * 1024 * 1024) return setStatus('uploadStatus', 'Audio file exceeds the 100 MB limit.', 'error');
     submit.disabled = true;
     const uploaded = [];
@@ -174,7 +173,8 @@
         probe.onerror = () => resolve(1);
         probe.src = URL.createObjectURL(audio);
       });
-      const autoSyncedLrc = generateAutoLrc(lyrics, duration);\n      const row = {
+      const autoSyncedLrc = generateAutoLrc(lyrics, duration);
+      const row = {
         title: $('title').value.trim(),
         artist_name: $('artist').value.trim(),
         language: $('language').value,
@@ -183,7 +183,9 @@
         uploaded_by: user.id,
         duration_seconds: duration,
         audio_path: audioPath,
-        lyrics: lyrics || null,\n        lyrics_lrc: autoSyncedLrc || lyrics || null,\n        auto_synced_lrc: autoSyncedLrc || null,
+        lyrics: lyrics || null,
+        lyrics_lrc: autoSyncedLrc || lyrics || null,
+        auto_synced_lrc: autoSyncedLrc || null,
         cover_path: cover ? coverPath : null,
         is_active: true
       };
