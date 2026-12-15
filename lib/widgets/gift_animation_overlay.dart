@@ -50,7 +50,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay> with Single
             if (low) ...[
               Positioned(left: 14, bottom: 82, child: TinySenderComboPill(
                 sender: e.sender, receiver: e.receiver, quantity: e.quantity, avatarUrl: e.senderAvatarUrl)),
-              Positioned(left: bounds.maxWidth * .12, right: bounds.maxWidth * .12, bottom: bounds.maxHeight * .16,
+              Positioned(left: bounds.maxWidth * .12, right: bounds.maxWidth * .12, bottom: bounds.maxHeight * .16, height: 120,
                 child: const SeatFlyParticleEffect()),
               Positioned(left: 18, bottom: 128, child: AnimatedBuilder(animation: _controller, builder: (_, __) =>
                 Transform.scale(scale: .7 + .45 * math.sin(_controller.value * math.pi),
