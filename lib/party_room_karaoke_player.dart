@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'services/lrc_parser.dart';
+import 'services/auto_lyrics_sync_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_catalog_service.dart';
 import 'live_voice_effect_sheet.dart';
 
@@ -74,8 +76,17 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       }
       final audioUrl = await SongCatalogService().createAudioUrl(audioPath);
       if (!mounted) return;
-      _lyrics = LrcParser.parse(widget.song['lyrics_lrc'] as String? ?? '');
       await _player.setUrl(audioUrl);
+      final rawLyrics = AutoLyricsSyncService.readLyrics(widget.song);
+      var lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString().trim();
+      if (lrcText.isEmpty || LrcParser.parse(lrcText).isEmpty) {
+        lrcText = AutoLyricsSyncService().generateLrc(rawLyrics, _player.duration ?? Duration(seconds: (widget.song['duration_seconds'] as num?)?.toInt() ?? 180));
+        final queueId = widget.song['id']?.toString();
+        if (lrcText.isNotEmpty && queueId != null && queueId.isNotEmpty) {
+          try { await Supabase.instance.client.from('party_room_songs').update({'auto_synced_lrc': lrcText, 'lyrics_lrc': lrcText}).eq('id', queueId); } catch (_) {}
+        }
+      }
+      _lyrics = LrcParser.parse(lrcText);
       await _player.setVolume(_musicVolume);
 
       final scheduledText = widget.song['playback_started_at'] as String?;
