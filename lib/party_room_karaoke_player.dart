@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'services/lrc_parser.dart';
+import 'transparent_synced_lyrics_widget.dart';
 import 'services/auto_lyrics_sync_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_catalog_service.dart';
@@ -35,11 +36,7 @@ class PartyRoomKaraokePlayer extends StatefulWidget {
 
 class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   late final AudioPlayer _player;
-  final ScrollController _lyricScroll = ScrollController();
-  StreamSubscription<Duration>? _positionSubscription;
   Timer? _scheduledStart;
-  List<LrcLyricLine> _lyrics = const [];
-  int _activeLine = -1;
   bool _loading = true;
   late String _voiceEffect = widget.initialVoiceEffect;
   double _voiceVolume = 1.0;
@@ -52,7 +49,6 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   void initState() {
     super.initState();
     _player = AudioPlayer();
-    _positionSubscription = _player.createPositionStream(minPeriod: const Duration(milliseconds: 50), maxPeriod: const Duration(milliseconds: 100)).listen(_syncLyrics);
     _prepareAndPlay();
   }
 
@@ -62,7 +58,6 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     if (oldWidget.song['id'] != widget.song['id']) {
       _scheduledStart?.cancel();
       _player.stop();
-      _activeLine = -1;
       _prepareAndPlay();
     }
   }
@@ -87,7 +82,10 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
           try { await Supabase.instance.client.from('party_room_songs').update({'auto_synced_lrc': lrcText, 'lyrics_lrc': lrcText}).eq('id', queueId); } catch (_) {}
         }
       }
-      _lyrics = LrcParser.parse(lrcText);
+      final parsedLyrics = LrcParser.parse(lrcText);
+      if (parsedLyrics.isEmpty && rawLyrics.isNotEmpty) {
+        lrcText = AutoLyricsSyncService().generateLrc(rawLyrics, _player.duration ?? Duration(seconds: (widget.song['duration_seconds'] as num?)?.toInt() ?? 180));
+      }
       await _player.setVolume(_musicVolume);
 
       final scheduledText = widget.song['playback_started_at'] as String?;
@@ -116,24 +114,6 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     }
   }
 
-  void _syncLyrics(Duration position) {
-    if (!mounted || _lyrics.isEmpty) return;
-    final adjustedPosition = position + _lyricsSyncOffset;
-    final active = LrcParser.activeIndexAt(_lyrics, adjustedPosition);
-    if (active != _activeLine) {
-      setState(() => _activeLine = active);
-      if (active >= 0) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!_lyricScroll.hasClients) return;
-          final target = (active * 32.0 - 64.0)
-              .clamp(0.0, _lyricScroll.position.maxScrollExtent);
-          _lyricScroll.animateTo(target,
-            duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
-        });
-      }
-    }
-  }
-
   Future<void> _openAudioSettings() async {
     await LiveVoiceEffectSheet.show(
       context,
@@ -155,15 +135,13 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       },
       onPitchShiftChanged: (value) => setState(() => _pitchShift = value),
       lyricsSyncOffset: _lyricsSyncOffset,
-      onLyricsSyncOffsetChanged: (value) => setState(() { _lyricsSyncOffset = value; _syncLyrics(_player.position); }),
+      onLyricsSyncOffsetChanged: (value) => setState(() => _lyricsSyncOffset = value),
     );
   }
 
   @override
   void dispose() {
     _scheduledStart?.cancel();
-    _positionSubscription?.cancel();
-    _lyricScroll.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -219,32 +197,12 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             child: _error != null
               ? Center(child: Text(_error!, textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 11)))
-              : _lyrics.isEmpty
-                ? const SizedBox.shrink()
-                : ListView.builder(
-                    controller: _lyricScroll,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemExtent: 32,
-                    itemCount: _lyrics.length,
-                    itemBuilder: (context, index) => Center(
-                      child: Text(
-                        _lyrics[index].text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: index == _activeLine
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: .48),
-                          fontSize: index == _activeLine ? 19 : 14,
-                          fontWeight: index == _activeLine ? FontWeight.w900 : FontWeight.w500,
-                          shadows: index == _activeLine
-                            ? const [Shadow(color: Colors.black54, blurRadius: 5)]
-                            : null,
-                        ),
-                      ),
-                    ),
-                  ),
+              : TransparentSyncedLyricsWidget(
+                  player: _player,
+                  lyrics: (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString(),
+                  showSyncControls: false,
+                  syncOffset: _lyricsSyncOffset,
+                ),
           ),
           Align(
             alignment: Alignment.centerRight,
