@@ -56,7 +56,7 @@ class LiveVoiceEffectSheet extends StatefulWidget {
 }
 
 class _LiveVoiceEffectSheetState extends State<LiveVoiceEffectSheet> {
-  static const _pink = Color(0xFFFF4D83);
+  static const _pink = Color(0xFFFF2E7E);
   static const _gold = Color(0xFFFFD45C);
   late String _effect = widget.initialEffect;
   late double _voice = widget.voiceVolume.clamp(0, 1).toDouble();
@@ -69,7 +69,6 @@ class _LiveVoiceEffectSheetState extends State<LiveVoiceEffectSheet> {
     ('KTV', Icons.headphones_rounded),
     ('Concert', Icons.speaker_group_rounded),
     ('Hall', Icons.account_balance_rounded),
-    ('Warm', Icons.wb_sunny_outlined),
   ];
 
   @override
