@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'widgets/sargam_ad_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
@@ -265,6 +266,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
                   itemBuilder: (context, i) => _PartyRoomCard(room: rooms[i], rank: i + 1, giftHeat: _coins(rooms[i].todayGiftCoinsReceived), onTap: () => _openRoom(rooms[i])),
                 ),
           ),
+          const SargamAdBanner(adUnitId: 'ca-app-pub-9915425221287241/9971225213'),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: SizedBox(width: double.infinity, height: 49,
