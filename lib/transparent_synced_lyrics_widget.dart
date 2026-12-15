@@ -10,11 +10,13 @@ class TransparentSyncedLyricsWidget extends StatefulWidget {
     required this.lyrics,
     this.showSyncControls = true,
     this.onOffsetChanged,
+    this.syncOffset = Duration.zero,
   });
   final AudioPlayer player;
   final String lyrics;
   final bool showSyncControls;
   final ValueChanged<Duration>? onOffsetChanged;
+  final Duration syncOffset;
 
   @override
   State<TransparentSyncedLyricsWidget> createState() => _TransparentSyncedLyricsWidgetState();
@@ -59,10 +61,10 @@ class _TransparentSyncedLyricsWidgetState extends State<TransparentSyncedLyricsW
     }
     return Column(children: [
       Expanded(child: StreamBuilder<Duration>(
-        stream: widget.player.positionStream,
+        stream: widget.player.createPositionStream(minPeriod: const Duration(milliseconds: 50), maxPeriod: const Duration(milliseconds: 100)),
         initialData: widget.player.position,
         builder: (context, snapshot) {
-          final position = (snapshot.data ?? Duration.zero) + _offset;
+          final position = (snapshot.data ?? Duration.zero) + widget.syncOffset + _offset;
           final active = LrcParser.activeIndexAt(_lines, position);
           if (active != _active) {
             _active = active;
