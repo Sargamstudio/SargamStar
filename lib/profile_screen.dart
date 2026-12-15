@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
+import 'upload_song_screen.dart';
 import 'global_gift_box.dart';
 
 import 'services/profile_service.dart';
@@ -1462,7 +1463,7 @@ class SettingsScreen extends StatelessWidget {
           _item(context, Icons.library_music_rounded,
             'Upload Karaoke Music & Lyrics',
             'Open the secure Sargam Star upload portal in your browser',
-            () => _openKaraokeUploadPortal(context)),
+            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UploadSongScreen()))),
         ]),
         _group('ACCOUNT', [
           AnimatedBuilder(
