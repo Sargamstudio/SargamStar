@@ -418,8 +418,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: _progress(exp / 2000));
   Future<void> _vipSheet() => _sheet('VIP Privileges', 'VIP status and paid privileges are account-dependent. Your current VIP membership is not connected to this profile yet.');
   Future<void> _wealthSheet() => _sheet('Wealth Level', 'Your wealth level is calculated from verified gift transactions. Current wallet: ' + diamonds.toString() + ' diamonds.');
-  Future<void> _verifiedSheet() => _sheet('Verified Singer', 'Verification should be granted only after the account meets the platform’s published eligibility and identity checks. This profile does not claim external StarMaker verification.');
-  Future<void> _friendshipSheet() => _sheet('Friendship / CP', 'Bestie and Couple (CP) slots are not connected to a live friendship service yet.');
   Future<void> _familySheet() async { await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen())); }
   Future<void> _applicationsSheet() => _sheet('Applications', 'Pending friend and family applications will appear here when request services are connected.');
   Future<void> _addTag() async {
