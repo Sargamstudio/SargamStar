@@ -28,6 +28,7 @@ dependencies:
   ffmpeg_kit_flutter_new_audio: ^3.0.0
   # Registers the Android Dart/JNI bridge before application Dart code runs.
   jni: ^1.2.1
+  google_mobile_ads: ^9.2.0
 
 # Let Flutter resolve the newest compatible Android plugin implementations.
 # Pinning older platform packages here can desynchronize plugin registration.
