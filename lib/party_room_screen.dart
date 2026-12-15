@@ -2078,7 +2078,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               // Keep the queue/lyrics controls hidden on room entry. Show them
               // only after a song is actually active in the room.
               if (_activePartySong != null)
-                Positioned(top: 0, left: 14, right: 14,
+                Positioned(top: 0, left: 14, right: 14, bottom: 185,
                   child: PartyRoomKaraokePlayer(
                     key: ValueKey(_activePartySong!['id']),
                     song: _activePartySong!,
@@ -2098,7 +2098,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     onVoiceVolumeChanged: _voiceService.setVoiceVolume,
                   )),
               if (!_isMultiMode)
-                Positioned(right: 14, bottom: 190, child: _buildSingButton()),
+                Positioned(right: 14, bottom: 245, child: _buildSingButton()),
               if (!_isMultiMode && _micOn && _activeSongTitle != null)
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
