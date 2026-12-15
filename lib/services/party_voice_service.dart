@@ -92,7 +92,14 @@ class PartyVoiceService {
       }
     }
     await participant.setMicrophoneEnabled(enabled,
-      audioCaptureOptions: AudioCaptureOptions(processor: _voiceEffects));
+      // The custom Web Audio processor currently relies on extracting the
+      // browser track from a dart_webrtc wrapper. On Web that interop path
+      // can throw a minified NoSuchMethodError before the mic is published.
+      // Use LiveKit's native browser capture path so singing can start; keep
+      // the processor on native platforms.
+      audioCaptureOptions: kIsWeb
+          ? AudioCaptureOptions()
+          : AudioCaptureOptions(processor: _voiceEffects));
   }
 
   Future<void> setMicrophoneEnabled(bool enabled) async {
@@ -113,7 +120,14 @@ class PartyVoiceService {
     }
 
     await participant.setMicrophoneEnabled(enabled,
-      audioCaptureOptions: AudioCaptureOptions(processor: _voiceEffects));
+      // The custom Web Audio processor currently relies on extracting the
+      // browser track from a dart_webrtc wrapper. On Web that interop path
+      // can throw a minified NoSuchMethodError before the mic is published.
+      // Use LiveKit's native browser capture path so singing can start; keep
+      // the processor on native platforms.
+      audioCaptureOptions: kIsWeb
+          ? AudioCaptureOptions()
+          : AudioCaptureOptions(processor: _voiceEffects));
   }
 
   Future<void> disconnect() async {
