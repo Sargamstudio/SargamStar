@@ -3,6 +3,7 @@ import 'services/auto_lyrics_sync_service.dart';
 import 'services/lrc_parser.dart';
 import 'services/song_catalog_service.dart';
 import 'recording_screen.dart';
+import 'widgets/song_cover_art.dart';
 
 class IndianSongbookScreen extends StatefulWidget {
   const IndianSongbookScreen({super.key});
@@ -185,8 +186,11 @@ class _IndianSongbookScreenState extends State<IndianSongbookScreen> {
                   return ListTile(
                     tileColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    leading: const CircleAvatar(backgroundColor: Color(0xFFFFE5EC),
-                      child: Icon(Icons.music_note_rounded, color: Color(0xFFFF557F))),
+                    leading: SongCoverArt(
+                      coverPath: song.coverPath,
+                      size: 48,
+                      radius: 12,
+                    ),
                     title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                     subtitle: Text('${song.artistName} • ${song.language}',
