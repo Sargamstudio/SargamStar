@@ -12,7 +12,7 @@ class TinySenderComboPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: Container(
-      height: 32,
+      height: 30,
       constraints: const BoxConstraints(maxWidth: 270),
       padding: const EdgeInsets.only(left: 3, right: 9),
       decoration: BoxDecoration(
@@ -23,7 +23,7 @@ class TinySenderComboPill extends StatelessWidget {
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         CircleAvatar(
-          radius: 12,
+          radius: 11,
           backgroundColor: const Color(0xFF76513A),
           backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty ? NetworkImage(avatarUrl!) : null,
           child: avatarUrl == null || avatarUrl!.isEmpty
