@@ -1393,7 +1393,24 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Future<void> _finishActivePartyKaraokeSong() async {
     final song = _activePartySong;
-    if (song != null) await _finishQueuedPartySong(song);
+    if (song != null) {
+      final songId = song['id']?.toString();
+      if (songId == null || songId.isEmpty) return;
+      try {
+        // Persist the terminal state first; the database constraint accepts
+        // only queued, playing, completed, or removed.
+        await _partyService.finishQueuedSong(widget.room.dbId, songId);
+        if (!mounted) return;
+        setState(() {
+          _activePartySong = null;
+          _queuedPartySongs.removeWhere((row) => row['id']?.toString() == songId);
+          _songQueue.remove(song['title']?.toString() ?? '');
+        });
+      } catch (e) {
+        if (mounted) _info('Could not finish song: $e');
+        return;
+      }
+    }
     // If this device started singing, Finish also turns off its LiveKit mic.
     if (_activeSongTitle != null) await _finishCurrentSong();
   }
@@ -2064,7 +2081,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 Positioned(left: 14, right: 14, bottom: 185, height: 78,
                   child: _buildSongQueuePanel()),
               if (_activePartySong != null)
-                Positioned(top: 190, left: 14, right: 14,
+                Positioned(top: 0, left: 14, right: 14,
                   child: PartyRoomKaraokePlayer(
                     key: ValueKey(_activePartySong!['id']),
                     song: _activePartySong!,
