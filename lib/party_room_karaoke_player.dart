@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'services/lrc_parser.dart';
 import 'transparent_synced_lyrics_widget.dart';
-import 'services/auto_lyrics_sync_service.dart';
 import 'services/sargam_singing_engine.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_catalog_service.dart';
@@ -40,6 +39,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   late final SargamSingingEngine _singingEngine;
   Timer? _scheduledStart;
   bool _loading = true;
+  bool _hasOriginalGuide = false;
   String _displayLyrics = '';
   late String _voiceEffect = widget.initialVoiceEffect;
   double _voiceVolume = 1.0;
@@ -77,12 +77,20 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       final audioUrl = await SongCatalogService().createAudioUrl(audioPath);
       if (!mounted) return;
       await _player.setUrl(audioUrl);
-      final originalPath = widget.song['original_audio_path'] as String?;
+      String? originalPath = widget.song['original_audio_path'] as String?;
+      List<dynamic>? pitchData = widget.song['pitch_map'] as List<dynamic>?;
+      if ((originalPath == null || originalPath.isEmpty) && widget.song['song_id'] != null) {
+        final catalog = await Supabase.instance.client.from('song_catalog')
+            .select('original_audio_path,pitch_map')
+            .eq('id', widget.song['song_id'].toString()).maybeSingle();
+        originalPath = catalog?['original_audio_path'] as String?;
+        pitchData = catalog?['pitch_map'] as List<dynamic>?;
+      }
       if (originalPath != null && originalPath.isNotEmpty) {
         final originalUrl = await SongCatalogService().createOriginalAudioUrl(originalPath);
-        await _singingEngine.loadGuide(originalUrl, pitchData: widget.song['pitch_map'] as List<dynamic>?);
+        await _singingEngine.loadGuide(originalUrl, pitchData: pitchData);
+        _hasOriginalGuide = true;
       }
-      final rawLyrics = AutoLyricsSyncService.readLyrics(widget.song);
       var lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString().trim();
       // Never fabricate lyric timestamps from line count or song duration.
       // Plain lyrics remain available as text while the AI worker is processing.
@@ -116,7 +124,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     }
   }
 
-  Future<void> _openAudioSettings() async {
+  Future<void> _toggleOriginal() async {\n    await _singingEngine.toggleOriginal();\n    if (mounted) setState(() {});\n  }\n\n  Future<void> _openAudioSettings() async {
     await LiveVoiceEffectSheet.show(
       context,
       initialEffect: _voiceEffect,
@@ -197,8 +205,8 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             ],
           ),
           const SizedBox(height: 12),
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            onPressed: _loading ? null : () => _singingEngine.toggleOriginal(),
+          if (_hasOriginalGuide) Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: _loading ? null : _toggleOriginal,
             icon: const Icon(Icons.mic_rounded, size: 18),
             label: const Text('Original Vocal'),
             style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF78A5)),
