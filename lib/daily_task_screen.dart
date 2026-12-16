@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'congrats_reward_dialog.dart';
 import 'services/daily_checkin_service.dart';
@@ -131,8 +130,17 @@ class _DailyTaskScreenState extends State<DailyTaskScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final streak = _intValue(_checkinState, 'streak_day');
+    final rawStreak = _intValue(_checkinState, 'streak_day');
     final checked = _checkinState['checked_in_today'] == true;
+    final lastDate = _checkinState['last_checkin_date']?.toString();
+    final todayDate = _checkinState['today_ist']?.toString();
+    final yesterdayDate = todayDate == null
+        ? null
+        : DateTime.tryParse(todayDate)?.subtract(const Duration(days: 1))
+            .toIso8601String().substring(0, 10);
+    final streak = checked || (lastDate != null && lastDate == yesterdayDate)
+        ? rawStreak
+        : 0;
     final silver = _intValue(_checkinState, 'silver_balance');
     final adClaims = _intValue(_adState, 'claims_today');
     final serverAds = _intValue(_adState, 'ads_completed');
