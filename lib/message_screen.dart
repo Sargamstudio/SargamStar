@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'widgets/sargam_ad_banner.dart';
 import 'services/direct_message_service.dart';
+import 'sargam_social_messaging_addons.dart';
 import 'services/notification_service.dart';
 import 'community_screens.dart';
 
@@ -51,6 +52,7 @@ class _MessageScreenState extends State<MessageScreen> {
       const Spacer(),
       IconButton(onPressed: () => _notice('New message search will be connected to user discovery.'), icon: const Icon(Icons.edit_square, color: _msgInk)),
     ])),
+    const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: SargamUserSearchBar()),
     Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: [
       _Shortcut(icon: Icons.notifications_active_rounded, title: 'Notifications', color: const Color(0xFFFF7798), onTap: () => _open(const _NoticePage())),
       _Shortcut(icon: Icons.family_restroom_rounded, title: 'Family Hub', color: const Color(0xFF8B70D6), onTap: () => _open(const FamilyHubScreen())),
