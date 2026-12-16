@@ -1,6 +1,6 @@
 name: SargamStar Web Preview
 
-# A fresh push creates a clean Pages artifact for each deployment run.
+# Each fresh workflow run creates exactly one Pages artifact. If deployment fails after upload, start a NEW run rather than rerunning only the failed deploy job, because reruns retain the earlier artifact.
 
 on:
   push:
