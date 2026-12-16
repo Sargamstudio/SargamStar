@@ -157,7 +157,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         onStage: (stage) { if (mounted) setState(() => _stage = stage); },
       );
       if (!mounted) return;
-      _notice('Song uploaded successfully! Sing Tab aur Party Room mein live dikhna chahiye.');
+      _notice('Song uploaded. Plain lyrics ka AI sync queue mein hai; ready hone par Solo aur Party Room mein sync dikhega.');
       Navigator.of(context).pop(result.songId);
     } catch (e) {
       _notice('Upload failed: $e');
