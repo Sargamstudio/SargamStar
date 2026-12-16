@@ -16,8 +16,7 @@ class SongCatalogItem {
     this.coverPath,
     this.category = 'Hindi',
     this.source = 'catalog',
-    this.copyrightNotice = '',
-  });
+    this.copyrightNotice = '',\n    this.originalAudioPath,\n    this.syncStatus = 'pending',\n    this.pitchMap = const [],\n  });
 
   final String id;
   final String title;
@@ -33,8 +32,7 @@ class SongCatalogItem {
   final String? coverPath;
   final String category;
   final String source;
-  final String copyrightNotice;
-
+  final String copyrightNotice;\n  final String? originalAudioPath;\n  final String syncStatus;\n  final List<dynamic> pitchMap;\n
   factory SongCatalogItem.fromJson(Map<String, dynamic> json) {
     return SongCatalogItem(
       id: json['id'] as String,
@@ -51,8 +49,7 @@ class SongCatalogItem {
       coverPath: json['cover_path'] as String?,
       category: json['category'] as String? ?? (json['language'] as String? ?? 'Hindi'),
       source: json['source'] as String? ?? 'catalog',
-      copyrightNotice: json['copyright_notice'] as String? ?? '',
-    );
+      copyrightNotice: json['copyright_notice'] as String? ?? '',\n      originalAudioPath: json['original_audio_path'] as String?,\n      syncStatus: json['sync_status'] as String? ?? 'pending',\n      pitchMap: (json['pitch_map'] as List<dynamic>?) ?? const [],\n    );
   }
 }
 
@@ -142,7 +139,7 @@ class SongCatalogService {
     return _client.storage.from('song-catalog').createSignedUrl(audioPath, 3600);
   }
 
-  Future<String?> createCoverUrl(String? coverPath) async {
+  Future<String> createOriginalAudioUrl(String path) => createAudioUrl(path);\n\n  Future<String?> createCoverUrl(String? coverPath) async {
     if (coverPath == null || coverPath.isEmpty) return null;
     return _client.storage.from('song-catalog').createSignedUrl(coverPath, 3600);
   }
