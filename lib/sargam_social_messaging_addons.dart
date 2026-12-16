@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/direct_message_service.dart';
@@ -17,4 +18,3 @@ class _SargamUserSearchBarState extends State<SargamUserSearchBar>{
 }
 class _SargamDirectChat extends StatefulWidget{const _SargamDirectChat({required this.userId,required this.name});final String userId,name;@override State<_SargamDirectChat> createState()=>_SargamDirectChatState();}
 class _SargamDirectChatState extends State<_SargamDirectChat>{final api=DirectMessageService(),c=TextEditingController();StreamSubscription<List<Map<String,dynamic>>>? sub;List<Map<String,dynamic>> rows=[];bool sending=false;@override void initState(){super.initState();api.loadMessages(widget.userId).then((r){if(mounted)setState(()=>rows=r);});sub=api.watchMessages(widget.userId).listen((r){if(mounted)setState(()=>rows=r);});}@override void dispose(){sub?.cancel();c.dispose();super.dispose();}Future<void> send()async{if(c.text.trim().isEmpty||sending)return;setState(()=>sending=true);try{await api.sendMessage(widget.userId,c.text);c.clear();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.name)),body:Column(children:[Expanded(child:ListView.builder(itemCount:rows.length,itemBuilder:(c,i){final m=rows[i];final mine=m['mine']==true;return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.all(7),padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:mine?const Color(0xFFFFDDE8):Colors.white,borderRadius:BorderRadius.circular(14)),child:Text((m['body']??'').toString())));})),SafeArea(child:Row(children:[Expanded(child:TextField(controller:c,decoration:const InputDecoration(hintText:'Say something...'),onSubmitted:(_)=>send())),IconButton(onPressed:sending?null:send,icon:const Icon(Icons.send,color:Colors.pink))]))]));}
-}
