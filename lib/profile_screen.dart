@@ -15,6 +15,7 @@ import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
 import 'family_system_screen.dart';
 import 'me_games_section.dart';
+import 'daily_task_screen.dart';
 
 String generate16DigitSid() {
   final r = Random.secure();
@@ -742,26 +743,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   ]));
 
   Future<void> _dailyTask() async {
-    await showModalBottomSheet<void>(context: context, backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (c) => StatefulBuilder(builder: (c, refresh) => SafeArea(child: Padding(
-        padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Daily Check-in & EXP', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8), Text(exp.toString() + ' / 2000 EXP'),
-          const SizedBox(height: 8), _progress(exp / 2000),
-          const SizedBox(height: 16),
-          ListTile(leading: const Icon(Icons.calendar_today, color: coral), title: const Text('Daily Check-in'), trailing: checkedIn ? const Icon(Icons.check_circle, color: Colors.green) : FilledButton(onPressed: () async {
-            try {
-              final result = await ProfileService().completeDailyTask('checkin');
-              if (!mounted) return;
-              setState(() { exp = result['exp'] ?? exp; level = result['level'] ?? level; checkedIn = true; });
-              refresh(() {});
-              _notice('Daily check-in completed');
-            } catch (e) { _notice('Check-in failed: ' + e.toString()); }
-          }, child: const Text('Check in'))),
-          const Text('Target: 1650 / 2000 EXP is the sample shown in the requested design; your actual progress is displayed above.', style: TextStyle(color: muted, fontSize: 11)),
-        ]),
-      ))));
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const DailyTaskScreen()),
+    );
+    if (mounted) {
+      await _load();
+    }
   }
 
   Widget _tabs() => Container(color: Colors.white, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: List.generate(6, (i) {
