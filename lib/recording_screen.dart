@@ -242,6 +242,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     if (_finished) return;
     _timer?.cancel();
     await _musicPlayer.stop();
+    await _singingEngine.pauseGuide();
     String? path;
     try { if (_recording) path = await _audio.stop(); } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not finish recording: $error')));
