@@ -65,7 +65,8 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
     if (bytes == null || bytes.isEmpty || file.size > 100 * 1024 * 1024) { _notice('Original vocal file must be readable and under 100 MB.'); return; }
     if (!mounted) return;
     setState(() { _originalAudioBytes = bytes; _originalAudioName = file.name; });
-  }\n
+  }
+
   Future<void> _pickAudio() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
