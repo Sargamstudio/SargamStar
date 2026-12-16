@@ -260,7 +260,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       return;
     }
     double? pitchScore;
-    try { pitchScore = await AudioPitchAnalyzer.analyze(path); } catch (_) {}
+    try { pitchScore = await AudioPitchAnalyzer.analyze(path, referencePitchMap: widget.pitchMap); } catch (_) {}
     if (!mounted) return;
     setState(() { _finished = true; _paused = true; _recording = false; _pitchAnalyzed = pitchScore != null; _score = pitchScore ?? 0; });
     if (!mounted) return;
