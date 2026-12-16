@@ -70,53 +70,6 @@
     preview.classList.remove('hide');
   });
 
-  $('lrcFile').addEventListener('change', async () => {
-    const file = $('lrcFile').files[0];
-    if (file) $('lyrics').value = await file.text();
-  });
-
-  function generateAutoLrc(raw, durationSeconds) {
-    const text = String(raw || '').replace(/\r\n?/g, '\n').trim();
-    if (!text) return '';
-    if (/\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/.test(text)) return text;
-    const clean = [];
-    const gaps = [];
-    for (const line of text.split('\n')) {
-      if (!line.trim()) {
-        if (clean.length) gaps[clean.length - 1] = 600;
-      } else {
-        clean.push(line.trim());
-      }
-    }
-    if (!clean.length) return '';
-    const total = Math.max(1000, Number(durationSeconds || 1) * 1000);
-    const intro = Math.min(18000, Math.max(8000, Math.round(total * 0.10)));
-    const outro = Math.round(total * 0.05);
-    const gapTotal = Object.values(gaps).reduce((a, b) => a + b, 0);
-    const weights = clean.map((line) => {
-      const words = (line.match(/[\p{L}\p{N}]+/gu) || []).length;
-      const chars = Array.from(line.replace(/\s/g, '')).length;
-      const pauses = (line.match(/[,;:!?।…]/g) || []).length;
-      return Math.max(1, Math.max(words, chars / 3.2) + pauses * 0.55);
-    });
-    const weightTotal = weights.reduce((a, b) => a + b, 0);
-    const singing = Math.max(500, total - intro - outro - gapTotal);
-    let cursor = intro;
-    const stamp = (ms) => {
-      const minutes = Math.floor(ms / 60000);
-      const seconds = Math.floor((ms % 60000) / 1000);
-      const centiseconds = Math.floor((ms % 1000) / 10);
-      return String(minutes).padStart(2, '0') + ':' +
-        String(seconds).padStart(2, '0') + '.' +
-        String(centiseconds).padStart(2, '0');
-    };
-    return clean.map((line, index) => {
-      const result = '[' + stamp(cursor) + '] ' + line;
-      cursor += Math.round(singing * weights[index] / weightTotal) + (gaps[index] || 0);
-      return result;
-    }).join('\n');
-  }
-
   function uploadWithProgress(path, file, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -142,10 +95,9 @@
     event.preventDefault();
     const submit = $('submit');
     const audio = $('audio').files[0];
-    const cover = $('cover').files[0];
-    const lyrics = $('lyrics').value.replace(/\r\n?/g, '\n').trim();
+    const cover = $('cover').files[0];\n    const originalAudio = $('originalAudio').files[0];\n    const lyrics = $('lyrics').value.replace(/\r\n?/g, '\n').trim();
     if (!audio) return setStatus('uploadStatus', 'Choose a karaoke audio file.', 'error');
-    if (audio.size > 100 * 1024 * 1024) return setStatus('uploadStatus', 'Audio file exceeds the 100 MB limit.', 'error');
+    if (audio.size > 100 * 1024 * 1024 || (originalAudio && originalAudio.size > 100 * 1024 * 1024)) return setStatus('uploadStatus', 'Each audio file must be under 100 MB.', 'error');
     submit.disabled = true;
     const uploaded = [];
     try {
@@ -154,12 +106,10 @@
       if (!user || (expectedUid && user.id !== expectedUid)) throw new Error('Sign in with the Sargam Star account that opened this page.');
       currentUser = user;
       const audioPath = pathFor(user.id, audio);
-      const coverPath = cover ? pathFor(user.id, cover) : null;
-      setStatus('uploadStatus', 'Uploading karaoke audio…');
+      const coverPath = cover ? pathFor(user.id, cover) : null;\n      const originalAudioPath = originalAudio ? pathFor(user.id, originalAudio) : null;\n      setStatus('uploadStatus', 'Uploading karaoke audio…');
       await uploadWithProgress(audioPath, audio, (fraction) => $('progressBar').style.width = Math.round(fraction * 70) + '%');
       uploaded.push(audioPath);
-      if (cover) {
-        setStatus('uploadStatus', 'Uploading cover image…');
+      if (originalAudio) {\n        setStatus('uploadStatus', 'Uploading original vocal guide…');\n        await uploadWithProgress(originalAudioPath, originalAudio, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 12)) + '%');\n        uploaded.push(originalAudioPath);\n      }\n      if (cover) {\n        setStatus('uploadStatus', 'Uploading cover image…');
         await uploadWithProgress(coverPath, cover, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 25)) + '%');
         uploaded.push(coverPath);
       } else {
@@ -173,7 +123,6 @@
         probe.onerror = () => resolve(1);
         probe.src = URL.createObjectURL(audio);
       });
-      const autoSyncedLrc = generateAutoLrc(lyrics, duration);
       const row = {
         title: $('title').value.trim(),
         artist_name: $('artist').value.trim(),
@@ -184,9 +133,7 @@
         duration_seconds: duration,
         audio_path: audioPath,
         lyrics: lyrics || null,
-        lyrics_lrc: autoSyncedLrc || lyrics || null,
-        auto_synced_lrc: autoSyncedLrc || null,
-        cover_path: cover ? coverPath : null,
+        lyrics_lrc: null,\n        auto_synced_lrc: null,\n        plain_lyrics: lyrics || null,\n        original_audio_path: originalAudioPath,\n        sync_status: lyrics ? 'processing' : 'pending',\n        pitch_map: [],\n        cover_path: cover ? coverPath : null,
         is_active: true
       };
       setStatus('uploadStatus', 'Publishing song to the shared catalog…');
