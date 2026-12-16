@@ -50,7 +50,7 @@ class _RealisticPlanetPainter extends CustomPainter {
       for(var i=0;i<7;i++){final y=c.dy-r*.72+i*r*.23,p=Path()..moveTo(c.dx-r,y)..cubicTo(c.dx-r*.45,y-r*.13,c.dx+r*.15,y+r*.12,c.dx+r,y-r*.02);canvas.drawPath(p,stroke..strokeWidth=r*(i.isEven?.09:.045)..color=(i.isEven?Colors.white:const Color(0xFF76D9FF)).withOpacity(.26));}
       if(id=='cyan') for(var i=0;i<16;i++){final a=i*math.pi/8;canvas.drawCircle(c+Offset(math.cos(a),math.sin(a))*r*.82,r*.025,Paint()..color=Colors.white.withOpacity(.8));}
     } else if(id=='small_green') {
-      for(final p in [Offset(-.42,-.25),Offset(.25,-.1),Offset(-.08,.42),Offset(.53,.35)]){final path=Path()..moveTo(c.dx+p.dx*r,c.dy+p.dy*r)..quadraticBezierTo(c.dx+(p.dx+.22)*r,c.dy+(p.dy-.18)*r,c.dx+(p.dx+.28)*r,c.dy+(p.dy+.13)*r)..quadraticBezierTo(c.dx+(p.dx+.05)*r,c.dy+(p.dy+.3)*r,c.dx+p.dx*r,c.dy+p.dy*r;canvas.drawPath(path,Paint()..color=const Color(0xFF39B86A).withOpacity(.8));}
+      for(final p in [Offset(-.42,-.25),Offset(.25,-.1),Offset(-.08,.42),Offset(.53,.35)]){final path=Path()..moveTo(c.dx+p.dx*r,c.dy+p.dy*r)..quadraticBezierTo(c.dx+(p.dx+.22)*r,c.dy+(p.dy-.18)*r,c.dx+(p.dx+.28)*r,c.dy+(p.dy+.13)*r)..quadraticBezierTo(c.dx+(p.dx+.05)*r,c.dy+(p.dy+.3)*r,c.dx+p.dx*r,c.dy+p.dy*r);canvas.drawPath(path,Paint()..color=const Color(0xFF39B86A).withOpacity(.8));}
       for(var i=0;i<5;i++) canvas.drawArc(Rect.fromCenter(center:Offset(c.dx,c.dy+r*(i*.13-.25)),width:r*1.6,height:r*.28),0,math.pi,false,stroke..strokeWidth=r*.035..color=Colors.white.withOpacity(.4));
     } else if(id=='small_orange') {
       for(var i=0;i<8;i++){final p=c+Offset(math.sin(i*7.1)*r*.7,math.cos(i*4.3)*r*.65);canvas.drawCircle(p,r*(.045+(i%3)*.018),Paint()..color=const Color(0xFF541C19).withOpacity(.48));}
