@@ -22,8 +22,7 @@ from typing import Any
 
 import librosa
 import numpy as np
-import requests
-import soundfile as sf
+import requests\nimport subprocess\nimport soundfile as sf
 import whisperx
 from supabase import Client, create_client
 
@@ -68,9 +67,7 @@ def align_song(song: dict[str, Any], align_model_cache: dict[str, Any]) -> tuple
     audio_path = song.get("original_audio_path") or song["audio_path"]
     with tempfile.TemporaryDirectory(prefix="sargam-") as tmp:
         audio_file = Path(tmp) / "source-audio"
-        storage_download(audio_path, audio_file)
-        audio = whisperx.load_audio(str(audio_file))
-        duration = len(audio) / SAMPLE_RATE
+        storage_download(audio_path, audio_file)\n        if not has_original:\n            # Separate vocals from the karaoke mix when no original vocal file was supplied.\n            separated_dir = Path(tmp) / "separated"\n            subprocess.run(["python", "-m", "demucs", "--two-stems=vocals", "-n", "htdemucs",\n                            "--out", str(separated_dir), str(audio_file)], check=True, timeout=7200)\n            vocal_candidates = list(separated_dir.rglob("vocals.wav"))\n            if not vocal_candidates:\n                raise RuntimeError("Demucs completed but no vocals.wav stem was produced.")\n            audio_file = vocal_candidates[0]\n        audio = whisperx.load_audio(str(audio_file))\n        duration = len(audio) / SAMPLE_RATE
         language = (song.get("language") or "hi").lower()
         language = {"hindi": "hi", "punjabi": "pa", "bhojpuri": "hi", "marathi": "mr",
                     "tamil": "ta", "telugu": "te", "bengali": "bn"}.get(language, language)
@@ -151,15 +148,13 @@ def process(song: dict[str, Any], cache: dict[str, Any]) -> None:
         db.table("song_catalog").update({
             "auto_synced_lrc": auto_lrc, "lyrics_lrc": auto_lrc,
             "pitch_map": pitch_map, "sync_status": "ready",
-            "alignment_error": None, "alignment_started_at": None,
-        }).eq("id", song_id).execute()
+            "alignment_error": None, "alignment_started_at": None,\n            "alignment_updated_at": "now()",\n        }).eq("id", song_id).execute()
         log.info("Aligned song %s (%d pitch samples)", song_id, len(pitch_map))
     except Exception as exc:
         log.exception("Alignment failed for %s", song_id)
         db.table("song_catalog").update({
             "sync_status": "failed", "alignment_error": str(exc)[:1000],
-            "alignment_started_at": None,
-        }).eq("id", song_id).execute()
+            "alignment_started_at": None,\n            "alignment_updated_at": "now()",\n        }).eq("id", song_id).execute()
 
 
 def main() -> None:
