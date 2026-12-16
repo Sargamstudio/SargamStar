@@ -30,6 +30,7 @@ class SargamSingingEngine {
   List<SargamPitchPoint> pitchMap = const [];
 
   bool get guideEnabled => _guideEnabled;
+  bool get hasGuide => guide.duration != null;
 
   Future<void> loadGuide(String? url, {List<dynamic>? pitchData}) async {
     pitchMap = (pitchData ?? const [])
@@ -54,13 +55,23 @@ class SargamSingingEngine {
     final position = master.position;
     if (_guideEnabled) {
       _guideEnabled = false;
-      await guide.setVolume(0);
+      await _fadeGuide(from: guide.volume, to: 0);
       await guide.pause();
     } else {
       _guideEnabled = true;
       await guide.seek(position);
-      await guide.setVolume(1);
+      await guide.setVolume(0);
       await guide.play();
+      await _fadeGuide(from: 0, to: 1);
+    }
+  }
+
+  Future<void> _fadeGuide({required double from, required double to}) async {
+    const steps = 8;
+    for (var i = 1; i <= steps; i++) {
+      if (_disposed) return;
+      await guide.setVolume(from + (to - from) * i / steps);
+      await Future<void>.delayed(const Duration(milliseconds: 22));
     }
   }
 
