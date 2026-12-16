@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import 'services/lrc_parser.dart';
 import 'transparent_synced_lyrics_widget.dart';
 import 'services/sargam_singing_engine.dart';
+import 'widgets/sargam_pitch_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_catalog_service.dart';
 import 'live_voice_effect_sheet.dart';
@@ -215,6 +216,8 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             label: const Text('Original Vocal'),
             style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF78A5)),
           )),
+          if ((widget.song['pitch_map'] as List<dynamic>?)?.isNotEmpty == true)
+            SargamPitchBar(player: _player, pitchMap: widget.song['pitch_map'] as List<dynamic>),
           Expanded(
             child: _error != null
               ? Center(child: Text(_error!, textAlign: TextAlign.center,
