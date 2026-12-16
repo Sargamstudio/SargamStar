@@ -146,7 +146,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     }
   }
 
-  String get _grade => !_pitchAnalyzed ? '—' : _score >= 90 ? 'SSS' : _score >= 80 ? 'SS' : _score >= 70 ? 'S' : _score >= 55 ? 'A' : 'B';
+  String get _grade => !_pitchAnalyzed ? '—' : _score >= 95 ? 'A++' : _score >= 90 ? 'A+' : _score >= 82 ? 'A' : _score >= 74 ? 'B' : _score >= 65 ? 'C' : _score >= 50 ? 'D' : 'D';
   String get _time => '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
   void _syncLyricsToPosition(Duration position) {
     if (!mounted || _finished) return;
