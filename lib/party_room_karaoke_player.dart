@@ -4,7 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import 'services/lrc_parser.dart';
 import 'transparent_synced_lyrics_widget.dart';
 import 'services/auto_lyrics_sync_service.dart';
-import 'services/sargam_singing_engine.dart';\nimport 'services/sargam_singing_engine.dart';
+import 'services/sargam_singing_engine.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_catalog_service.dart';
 import 'live_voice_effect_sheet.dart';
@@ -36,7 +36,9 @@ class PartyRoomKaraokePlayer extends StatefulWidget {
 }
 
 class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
-  late final AudioPlayer _player;\n  late final SargamSingingEngine _singingEngine;\n  Timer? _scheduledStart;
+  late final AudioPlayer _player;
+  late final SargamSingingEngine _singingEngine;
+  Timer? _scheduledStart;
   bool _loading = true;
   String _displayLyrics = '';
   late String _voiceEffect = widget.initialVoiceEffect;
@@ -49,7 +51,9 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   @override
   void initState() {
     super.initState();
-    _player = AudioPlayer();\n    _singingEngine = SargamSingingEngine(master: _player);\n    _prepareAndPlay();
+    _player = AudioPlayer();
+    _singingEngine = SargamSingingEngine(master: _player);
+    _prepareAndPlay();
   }
 
   @override
@@ -72,7 +76,13 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       }
       final audioUrl = await SongCatalogService().createAudioUrl(audioPath);
       if (!mounted) return;
-      await _player.setUrl(audioUrl);\n      final originalPath = widget.song['original_audio_path'] as String?;\n      if (originalPath != null && originalPath.isNotEmpty) {\n        final originalUrl = await SongCatalogService().createOriginalAudioUrl(originalPath);\n        await _singingEngine.loadGuide(originalUrl, pitchData: widget.song['pitch_map'] as List<dynamic>?);\n      }\n      final rawLyrics = AutoLyricsSyncService.readLyrics(widget.song);
+      await _player.setUrl(audioUrl);
+      final originalPath = widget.song['original_audio_path'] as String?;
+      if (originalPath != null && originalPath.isNotEmpty) {
+        final originalUrl = await SongCatalogService().createOriginalAudioUrl(originalPath);
+        await _singingEngine.loadGuide(originalUrl, pitchData: widget.song['pitch_map'] as List<dynamic>?);
+      }
+      final rawLyrics = AutoLyricsSyncService.readLyrics(widget.song);
       var lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString().trim();
       // Never fabricate lyric timestamps from line count or song duration.
       // Plain lyrics remain available as text while the AI worker is processing.
@@ -135,7 +145,9 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   void dispose() {
     _scheduledStart?.cancel();
     _player.dispose();
-    _singingEngine.dispose();\n    _singingEngine.dispose();\n    super.dispose();
+    _singingEngine.dispose();
+    _singingEngine.dispose();
+    super.dispose();
   }
 
   Future<void> _finishSong() async {
@@ -184,7 +196,15 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
               ),
             ],
           ),
-          const SizedBox(height: 12),\n          Align(alignment: Alignment.centerLeft, child: TextButton.icon(\n            onPressed: _loading ? null : () => _singingEngine.toggleOriginal(),\n            icon: const Icon(Icons.mic_rounded, size: 18),\n            label: const Text('Original Vocal'),\n            style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF78A5)),\n          )),\n          Expanded(\n            child: _error != null
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: _loading ? null : () => _singingEngine.toggleOriginal(),
+            icon: const Icon(Icons.mic_rounded, size: 18),
+            label: const Text('Original Vocal'),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF78A5)),
+          )),
+          Expanded(
+            child: _error != null
               ? Center(child: Text(_error!, textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 11)))
               : TransparentSyncedLyricsWidget(
