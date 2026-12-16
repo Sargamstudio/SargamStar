@@ -5,6 +5,7 @@ alter table public.song_catalog
   add column if not exists sync_status text not null default 'pending'
     check (sync_status in ('pending','processing','ready','failed')),
   add column if not exists pitch_map jsonb not null default '[]'::jsonb,
+  add column if not exists aligned_lyrics jsonb not null default '[]'::jsonb,
   add column if not exists alignment_error text,
   add column if not exists alignment_started_at timestamptz,
   add column if not exists alignment_updated_at timestamptz;
