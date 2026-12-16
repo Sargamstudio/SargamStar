@@ -164,7 +164,6 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     _scheduledStart?.cancel();
     _player.dispose();
     _singingEngine.dispose();
-    _singingEngine.dispose();
     super.dispose();
   }
 
