@@ -39,7 +39,7 @@ class _RealisticPlanetPainter extends CustomPainter {
   void _drawRing(Canvas canvas,Offset c,double r,String id,bool front) {
     canvas.save();canvas.translate(c.dx,c.dy);canvas.rotate(id=='pink'?-.34:-.28);
     final rect=Rect.fromCenter(center:Offset.zero,width:r*(id=='pink'?3.25:2.9),height:r*.68);
-    final p=Paint()..style=PaintingStyle.stroke..strokeWidth:r*(id=='pink' ? .10 : .14)..shader=const SweepGradient(colors:[Color(0x00E8B65E),Color(0xFFFFF0B8),Color(0xFF9C6CBA),Color(0xFFFFD76B),Color(0x00E8B65E)]).createShader(rect);
+    final p=Paint()..style=PaintingStyle.stroke..strokeWidth=r*(id=='pink' ? .10 : .14)..shader=const SweepGradient(colors:[Color(0x00E8B65E),Color(0xFFFFF0B8),Color(0xFF9C6CBA),Color(0xFFFFD76B),Color(0x00E8B65E)]).createShader(rect);
     canvas.drawArc(rect,front?0:math.pi,math.pi,false,p);
     if(id=='pink') canvas.drawArc(rect.inflate(r*.17),front?0:math.pi,math.pi,false,Paint()..style=PaintingStyle.stroke..strokeWidth=r*.04..color=const Color(0xFFFFD76B));
     canvas.restore();
