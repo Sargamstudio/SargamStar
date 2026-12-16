@@ -95,7 +95,9 @@
     event.preventDefault();
     const submit = $('submit');
     const audio = $('audio').files[0];
-    const cover = $('cover').files[0];\n    const originalAudio = $('originalAudio').files[0];\n    const lyrics = $('lyrics').value.replace(/\r\n?/g, '\n').trim();
+    const cover = $('cover').files[0];
+    const originalAudio = $('originalAudio').files[0];
+    const lyrics = $('lyrics').value.replace(/\r\n?/g, '\n').trim();
     if (!audio) return setStatus('uploadStatus', 'Choose a karaoke audio file.', 'error');
     if (audio.size > 100 * 1024 * 1024 || (originalAudio && originalAudio.size > 100 * 1024 * 1024)) return setStatus('uploadStatus', 'Each audio file must be under 100 MB.', 'error');
     submit.disabled = true;
@@ -106,13 +108,17 @@
       if (!user || (expectedUid && user.id !== expectedUid)) throw new Error('Sign in with the Sargam Star account that opened this page.');
       currentUser = user;
       const audioPath = pathFor(user.id, audio);
-      const coverPath = cover ? pathFor(user.id, cover) : null;\n      const originalAudioPath = originalAudio ? pathFor(user.id, originalAudio) : null;\n      setStatus('uploadStatus', 'Uploading karaoke audio…');
+      const coverPath = cover ? pathFor(user.id, cover) : null;
+      const originalAudioPath = originalAudio ? pathFor(user.id, originalAudio) : null;
+      setStatus('uploadStatus', 'Uploading karaoke audio…');
       await uploadWithProgress(audioPath, audio, (fraction) => $('progressBar').style.width = Math.round(fraction * 70) + '%');
       uploaded.push(audioPath);
       if (originalAudio) {
         setStatus('uploadStatus', 'Uploading original vocal guide…');
         await uploadWithProgress(originalAudioPath, originalAudio, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 12)) + '%');
-        uploaded.push(originalAudioPath);\n      }\n      if (cover) {
+        uploaded.push(originalAudioPath);
+      }
+      if (cover) {
         setStatus('uploadStatus', 'Uploading cover image…');
         await uploadWithProgress(coverPath, cover, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 25)) + '%');
         uploaded.push(coverPath);
