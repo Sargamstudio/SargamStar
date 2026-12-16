@@ -170,6 +170,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   Future<void> _finishSong() async {
     _scheduledStart?.cancel();
     try { await _player.stop(); } catch (_) {}
+    await _singingEngine.pauseGuide();
     if (mounted) widget.onFinish?.call();
   }
 
