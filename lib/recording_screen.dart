@@ -7,6 +7,7 @@ import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
 import 'services/sargam_singing_engine.dart';
+import 'widgets/sargam_pitch_bar.dart';
 import 'services/audio_mixer_service.dart';
 import 'live_voice_effect_sheet.dart';
 import 'simple_save_publish_screen.dart';
