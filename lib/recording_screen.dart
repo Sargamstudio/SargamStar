@@ -7,7 +7,6 @@ import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
 import 'services/sargam_singing_engine.dart';
-import 'services/auto_lyrics_sync_service.dart';
 import 'services/audio_mixer_service.dart';
 import 'live_voice_effect_sheet.dart';
 import 'simple_save_publish_screen.dart';
@@ -126,15 +125,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     try {
       await _musicPlayer.setUrl(url);
       await _singingEngine.loadGuide(widget.originalAudioUrl, pitchData: widget.pitchMap);
-      final rawLyrics = (widget.lyricsLrc ?? '').trim();
-      if (rawLyrics.isNotEmpty && LrcParser.parse(rawLyrics).isEmpty) {
-        final generated = AutoLyricsSyncService().generateLrc(
-          rawLyrics,
-          _musicPlayer.duration ?? const Duration(minutes: 3),
-        );
-        _lyrics = LrcParser.parse(generated);
-        if (mounted) setState(() => _activeLyricIndex = -1);
-      }
       await _musicPlayer.setVolume(_music);
       await _musicPlayer.play();
     } catch (error) {
