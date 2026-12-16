@@ -156,7 +156,7 @@
       const { data, error } = await client.from('song_catalog').insert(row).select('id,title').single();
       if (error) throw error;
       $('progressBar').style.width = '100%';
-      setStatus('uploadStatus', 'Published: ' + data.title + '. It will appear in Solo Songbook and Party Room pickers through realtime sync.', 'ok');
+      setStatus('uploadStatus', 'Uploaded: ' + data.title + '. AI lyrics alignment is queued; synced lyrics and pitch data appear when processing completes.', 'ok');
       $('songForm').reset();
       $('preview').classList.add('hide');
     } catch (error) {
