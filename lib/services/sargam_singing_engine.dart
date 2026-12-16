@@ -1,0 +1,83 @@
+import 'dart:async';
+import 'package:just_audio/just_audio.dart';
+
+/// Shared dual-track clock for Solo Karaoke and Party Room.
+/// The karaoke player remains the master clock; the original vocal is a
+/// guide-only second player and is never mixed into the user's microphone file.
+class SargamPitchPoint {
+  const SargamPitchPoint({required this.timeMs, required this.midi, this.confidence = 1});
+  final int timeMs;
+  final int midi;
+  final double confidence;
+
+  factory SargamPitchPoint.fromJson(Map<String, dynamic> json) => SargamPitchPoint(
+    timeMs: (json['t'] as num).round(),
+    midi: (json['m'] as num).round(),
+    confidence: (json['c'] as num?)?.toDouble() ?? 1,
+  );
+}
+
+class SargamSingingEngine {
+  SargamSingingEngine({AudioPlayer? master, AudioPlayer? guide})
+      : master = master ?? AudioPlayer(),
+        guide = guide ?? AudioPlayer();
+
+  final AudioPlayer master;
+  final AudioPlayer guide;
+  StreamSubscription<Duration>? _clock;
+  bool _guideEnabled = false;
+  bool _disposed = false;
+  List<SargamPitchPoint> pitchMap = const [];
+
+  bool get guideEnabled => _guideEnabled;
+
+  Future<void> loadGuide(String? url, {List<dynamic>? pitchData}) async {
+    pitchMap = (pitchData ?? const [])
+        .whereType<Map>()
+        .map((e) => SargamPitchPoint.fromJson(Map<String, dynamic>.from(e)))
+        .toList(growable: false);
+    if (url == null || url.trim().isEmpty) return;
+    await guide.setUrl(url);
+    await guide.setVolume(0);
+    _clock?.cancel();
+    _clock = master.positionStream.listen(_syncGuideClock);
+  }
+
+  void _syncGuideClock(Duration position) {
+    if (_disposed || !_guideEnabled || !guide.playing) return;
+    final drift = (guide.position - position).inMilliseconds.abs();
+    if (drift > 140) unawaited(guide.seek(position));
+  }
+
+  Future<void> toggleOriginal() async {
+    if (_disposed || guide.duration == null) return;
+    final position = master.position;
+    if (_guideEnabled) {
+      _guideEnabled = false;
+      await guide.setVolume(0);
+      await guide.pause();
+    } else {
+      _guideEnabled = true;
+      await guide.seek(position);
+      await guide.setVolume(1);
+      await guide.play();
+    }
+  }
+
+  Future<void> pauseGuide() async {
+    if (guide.playing) await guide.pause();
+  }
+
+  Future<void> resumeGuide() async {
+    if (_guideEnabled && !guide.playing) {
+      await guide.seek(master.position);
+      await guide.play();
+    }
+  }
+
+  Future<void> dispose() async {
+    _disposed = true;
+    await _clock?.cancel();
+    await guide.dispose();
+  }
+}
