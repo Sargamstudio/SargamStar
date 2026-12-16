@@ -124,7 +124,11 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     }
   }
 
-  Future<void> _toggleOriginal() async {\n    await _singingEngine.toggleOriginal();\n    if (mounted) setState(() {});\n  }\n\n  Future<void> _openAudioSettings() async {
+  Future<void> _toggleOriginal() async {
+    await _singingEngine.toggleOriginal();
+    if (mounted) setState(() {});
+  }\n
+  Future<void> _openAudioSettings() async {
     await LiveVoiceEffectSheet.show(
       context,
       initialEffect: _voiceEffect,
