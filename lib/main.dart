@@ -13,6 +13,7 @@ import 'message_screen.dart';
 import 'profile_screen.dart';
 import 'services/song_catalog_service.dart';
 import 'indian_songbook_screen.dart';
+import 'daily_task_screen.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -490,6 +491,7 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
         slivers: [
           SliverToBoxAdapter(child: _buildHeader()),
           SliverToBoxAdapter(child: _buildPromoBanner()),
+          SliverToBoxAdapter(child: _buildHomeDailyCheckin()),
           const SliverToBoxAdapter(
             child: SargamAdBanner(adUnitId: 'ca-app-pub-9915425221287241/3157716492'),
           ),
@@ -631,6 +633,88 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
     );
   }
 
+  Widget _buildHomeDailyCheckin() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const DailyTaskScreen(),
+            ),
+          ),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFD77A), Color(0xFFFFAD45)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x22C17A20),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFF1CF),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    color: Color(0xFF9B6416),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Daily Check-in',
+                        style: TextStyle(
+                          color: Color(0xFF57380F),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Claim your daily coins and rewards',
+                        style: TextStyle(
+                          color: Color(0xFF704B1B),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: Color(0xFF704B1B),
+                  size: 17,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPromoBanner() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -717,7 +801,17 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
           final category = _categories[index];
           final selected = _selectedCategory == index;
           return GestureDetector(
-            onTap: () => setState(() => _selectedCategory = index),
+            onTap: () {
+              if (category.title == 'Daily Task') {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DailyTaskScreen(),
+                  ),
+                );
+                return;
+              }
+              setState(() => _selectedCategory = index);
+            },
             child: SizedBox(
               width: 65,
               child: Column(
