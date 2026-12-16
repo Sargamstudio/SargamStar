@@ -40,7 +40,9 @@ class SongCatalogItem {
   final String copyrightNotice;
   final String? originalAudioPath;
   final String syncStatus;
-  final List<dynamic> pitchMap;\n
+  final List<dynamic> pitchMap;
+  final List<dynamic> alignedLyrics;
+
   factory SongCatalogItem.fromJson(Map<String, dynamic> json) {
     return SongCatalogItem(
       id: json['id'] as String,
