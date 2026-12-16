@@ -46,13 +46,29 @@ class _DailyTaskScreenState extends State<DailyTaskScreen> {
     try {
       final values = await Future.wait([_checkin.loadState(), _ads.loadState()]);
       if (!mounted) return;
+      final previousClaims = _intValue(_adState, 'claims_today');
+      final nextAdState = values[1];
+      final nextClaims = _intValue(nextAdState, 'claims_today');
+      final gotNewReward = _adState.isNotEmpty && nextClaims > previousClaims;
+      final silverAwarded = _intValue(nextAdState, 'last_silver_awarded');
+      final goldAwarded = _intValue(nextAdState, 'last_gold_awarded');
       setState(() {
         _checkinState = values[0];
-        _adState = values[1];
+        _adState = nextAdState;
         final serverAds = _intValue(_adState, 'ads_completed');
-        _pendingEarnedAds = (_pendingEarnedAds - serverAds).clamp(0, 2).toInt();
+        _pendingEarnedAds = gotNewReward
+            ? 0
+            : (_pendingEarnedAds - serverAds).clamp(0, 2).toInt();
         _loading = false;
       });
+      if (gotNewReward && mounted) {
+        await CongratsRewardDialog.show(
+          context,
+          silverCoins: silverAwarded,
+          goldCoins: goldAwarded,
+          subtitle: 'Two rewarded ads verified successfully.',
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() { _loading = false; _error = e.toString(); });
@@ -213,8 +229,8 @@ class _DailyTaskScreenState extends State<DailyTaskScreen> {
       const SizedBox(height: 15),
       Row(children: List.generate(7, (index) {
         final day = index + 1;
-        final isClaimed = checked ? day <= streak : day < streak;
-        final isCurrent = !checked && day == (streak == 0 ? 1 : (streak >= 7 ? 7 : streak + 1));
+        final isClaimed = checked ? day <= streak : (streak >= 7 ? day >= 2 : day < streak);
+        final isCurrent = !checked && day == (streak == 0 ? 1 : (streak >= 7 ? 1 : streak + 1));
         return Expanded(child: Padding(
           padding: EdgeInsets.only(right: index == 6 ? 0 : 5),
           child: AnimatedContainer(
