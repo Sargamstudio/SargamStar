@@ -23,7 +23,11 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
   final _service = SongUploadService();
   Uint8List? _coverBytes;
   String? _coverName;
-  Uint8List? _audioBytes;\n  String? _audioName;\n  Uint8List? _originalAudioBytes;\n  String? _originalAudioName;\n  int? _durationSeconds;
+  Uint8List? _audioBytes;
+  String? _audioName;
+  Uint8List? _originalAudioBytes;
+  String? _originalAudioName;
+  int? _durationSeconds;
   String _category = 'Hindi';
   bool _busy = false;
   String _stage = '';
@@ -53,7 +57,16 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
     setState(() { _coverBytes = bytes; _coverName = file.name; });
   }
 
-  Future<void> _pickOriginalAudio() async {\n    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['mp3', 'm4a'], withData: true);\n    if (result == null || result.files.isEmpty) return;\n    final file = result.files.single;\n    final bytes = file.bytes;\n    if (bytes == null || bytes.isEmpty || file.size > 100 * 1024 * 1024) { _notice('Original vocal file must be readable and under 100 MB.'); return; }\n    if (!mounted) return;\n    setState(() { _originalAudioBytes = bytes; _originalAudioName = file.name; });\n  }\n\n  Future<void> _pickAudio() async {
+  Future<void> _pickOriginalAudio() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['mp3', 'm4a'], withData: true);
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.single;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty || file.size > 100 * 1024 * 1024) { _notice('Original vocal file must be readable and under 100 MB.'); return; }
+    if (!mounted) return;
+    setState(() { _originalAudioBytes = bytes; _originalAudioName = file.name; });
+  }\n
+  Future<void> _pickAudio() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['mp3', 'm4a'],
@@ -136,7 +149,10 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         audioFileName: _audioName!,
         durationSeconds: _durationSeconds!,
         uploaderName: _uploaderName,
-        lyrics: _lyrics.text,\n        originalAudioBytes: _originalAudioBytes,\n        originalAudioFileName: _originalAudioName,\n        coverBytes: _coverBytes,
+        lyrics: _lyrics.text,
+        originalAudioBytes: _originalAudioBytes,
+        originalAudioFileName: _originalAudioName,
+        coverBytes: _coverBytes,
         coverFileName: _coverName,
         onStage: (stage) { if (mounted) setState(() => _stage = stage); },
       );
@@ -200,12 +216,26 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
               Text('${_durationSeconds ?? 0}s', style: const TextStyle(color: Colors.black54)),
             ]),
           ],
-          const SizedBox(height: 10),\n          OutlinedButton.icon(\n            onPressed: _busy ? null : _pickOriginalAudio,\n            icon: const Icon(Icons.mic_rounded),\n            label: Text(_originalAudioName ?? 'Optional: Original Vocal Track (MP3 / M4A)'),\n            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: _pink),\n          ),\n          if (_originalAudioName != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text('AI alignment source: $_originalAudioName', style: const TextStyle(fontSize: 11, color: Colors.black54))),\n          const SizedBox(height: 12),\n          TextField(\n            controller: _lyrics,
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _pickOriginalAudio,
+            icon: const Icon(Icons.mic_rounded),
+            label: Text(_originalAudioName ?? 'Optional: Original Vocal Track (MP3 / M4A)'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: _pink),
+          ),
+          if (_originalAudioName != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text('AI alignment source: $_originalAudioName', style: const TextStyle(fontSize: 11, color: Colors.black54))),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _lyrics,
             minLines: 4,
             maxLines: 8,
             decoration: _decoration('Plain Lyrics (Optional)').copyWith(hintText: 'Paste normal lyrics here. No timestamps needed — AI will align them to the original vocal after upload.'),
           ),
-          const SizedBox(height: 8),\n          const Text('Plain lyrics alignment is queued automatically. Exact pitch maps require the Original Vocal track; without it, the worker can only analyze the supplied audio and may reject unreliable results.', style: TextStyle(fontSize: 11, color: Colors.black54, height: 1.4)),\n          const SizedBox(height: 14),\n          Container(\n            padding: const EdgeInsets.all(12),
+          const SizedBox(height: 8),
+          const Text('Plain lyrics alignment is queued automatically. Exact pitch maps require the Original Vocal track; without it, the worker can only analyze the supplied audio and may reject unreliable results.', style: TextStyle(fontSize: 11, color: Colors.black54, height: 1.4)),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Icon(Icons.account_circle_outlined, color: _pink),
