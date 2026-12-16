@@ -6,7 +6,7 @@ class CongratsRewardDialog {
     required int silverCoins,
     required int goldCoins,
     String? subtitle,
-  }) {
+  }) async {
     final rewardText = [
       if (silverCoins > 0) '+$silverCoins Silver Coins',
       if (goldCoins > 0) '+$goldCoins Gold Coins',
