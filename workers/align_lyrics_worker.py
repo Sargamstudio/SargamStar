@@ -82,7 +82,7 @@ def vocal_source(song: dict[str, Any], workdir: Path) -> Path:
     return candidates[0]
 
 
-def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
     lines = clean_lines(str(song.get("plain_lyrics") or song.get("lyrics") or ""))
     if not lines:
         raise ValueError("No plain lyrics supplied.")
@@ -114,7 +114,7 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
 
         # Recover each original line boundary from the sequential word stream.
         cursor = 0
-        line_starts: list[float] = []
+        line_segments: list[dict[str, Any]] = []
         for line in lines:
             expected = [word_key(token) for token in re.findall(r"\S+", line)]
             first = cursor
@@ -127,7 +127,7 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
             selected = words[first:cursor]
             if matched != len(expected) or not selected:
                 raise RuntimeError(f"Could not align every word in lyric line: {line[:80]}")
-            line_starts.append(float(selected[0]["start"]))
+            line_segments.append({"text": line, "start_ms": int(round(float(selected[0]["start"]) * 1000)),\n                                  "end_ms": int(round(float(selected[-1]["end"]) * 1000))})
 
         auto_lrc = "\n".join(
             f"{lrc_stamp(round(start * 1000))} {line}"
@@ -141,7 +141,7 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
         )
         frame_times = librosa.times_like(f0, sr=sr, hop_length=512)
         pitch_map: list[dict[str, Any]] = []
-        for seconds, hz, is_voiced, confidence in zip(frame_times, f0, voiced, probability):
+        for frame_index, (seconds, hz, is_voiced, confidence) in enumerate(zip(frame_times, f0, voiced, probability)):\n            if frame_index % 3 != 0:\n                continue
             if is_voiced and np.isfinite(hz) and confidence >= 0.65:
                 pitch_map.append({
                     "t": int(round(float(seconds) * 1000)),
@@ -150,7 +150,7 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
                 })
         if not pitch_map:
             raise RuntimeError("No reliable vocal pitch contour detected.")
-        return auto_lrc, pitch_map
+        return auto_lrc, pitch_map, line_segments
 
 
 def claim_next() -> dict[str, Any] | None:
@@ -171,11 +171,11 @@ def claim_next() -> dict[str, Any] | None:
 def process_song(song: dict[str, Any], align_cache: dict[str, Any]) -> None:
     song_id = song["id"]
     try:
-        auto_lrc, pitch_map = align_song(song, align_cache)
+        auto_lrc, pitch_map, aligned_lyrics = align_song(song, align_cache)
         db.table("song_catalog").update({
             "auto_synced_lrc": auto_lrc,
             "lyrics_lrc": auto_lrc,
-            "pitch_map": pitch_map,
+            "pitch_map": pitch_map,\n            "aligned_lyrics": aligned_lyrics,
             "sync_status": "ready",
             "alignment_error": None,
             "alignment_started_at": None,
