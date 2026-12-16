@@ -11,7 +11,7 @@ class CongratsRewardDialog {
       if (silverCoins > 0) '+$silverCoins Silver Coins',
       if (goldCoins > 0) '+$goldCoins Gold Coins',
     ].join('  •  ');
-    return showDialog<void>(
+    await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => Dialog(
