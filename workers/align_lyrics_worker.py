@@ -17,7 +17,7 @@ import re
 import subprocess
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -157,6 +157,13 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
 
 
 def claim_next() -> dict[str, Any] | None:
+    # Re-queue jobs abandoned by a crashed worker after two hours.
+    stale_before = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+    (db.table("song_catalog").update({
+        "alignment_started_at": None,
+        "alignment_error": "Worker lease expired; queued for retry.",
+    }).eq("sync_status", "processing")
+      .lt("alignment_started_at", stale_before).execute())
     rows = (db.table("song_catalog").select("*")
             .eq("sync_status", "processing")
             .is_("alignment_started_at", "null")
@@ -167,7 +174,7 @@ def claim_next() -> dict[str, Any] | None:
     claimed = (db.table("song_catalog").update({"alignment_started_at": now_iso()})
                .eq("id", song["id"])
                .eq("sync_status", "processing")
-               .is_("alignment_started_at", "null").execute().data)
+               .is_("alignment_started_at", "null").select("id").execute().data)
     return song if claimed else None
 
 
