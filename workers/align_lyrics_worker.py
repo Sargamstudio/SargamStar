@@ -127,11 +127,12 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
             selected = words[first:cursor]
             if matched != len(expected) or not selected:
                 raise RuntimeError(f"Could not align every word in lyric line: {line[:80]}")
-            line_segments.append({"text": line, "start_ms": int(round(float(selected[0]["start"]) * 1000)),\n                                  "end_ms": int(round(float(selected[-1]["end"]) * 1000))})
+            line_segments.append({"text": line, "start_ms": int(round(float(selected[0]["start"]) * 1000)),
+                                  "end_ms": int(round(float(selected[-1]["end"]) * 1000))})
 
         auto_lrc = "\n".join(
-            f"{lrc_stamp(round(start * 1000))} {line}"
-            for line, start in zip(lines, line_starts)
+            f"{lrc_stamp(segment['start_ms'])} {segment['text']}"
+            for segment in line_segments
         )
 
         y, sr = librosa.load(str(vocal_file), sr=SAMPLE_RATE, mono=True)
@@ -141,7 +142,8 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
         )
         frame_times = librosa.times_like(f0, sr=sr, hop_length=512)
         pitch_map: list[dict[str, Any]] = []
-        for frame_index, (seconds, hz, is_voiced, confidence) in enumerate(zip(frame_times, f0, voiced, probability)):\n            if frame_index % 3 != 0:\n                continue
+        for frame_index, (seconds, hz, is_voiced, confidence) in enumerate(zip(frame_times, f0, voiced, probability)):
+            if frame_index % 3 != 0:\n                continue
             if is_voiced and np.isfinite(hz) and confidence >= 0.65:
                 pitch_map.append({
                     "t": int(round(float(seconds) * 1000)),
@@ -175,7 +177,8 @@ def process_song(song: dict[str, Any], align_cache: dict[str, Any]) -> None:
         db.table("song_catalog").update({
             "auto_synced_lrc": auto_lrc,
             "lyrics_lrc": auto_lrc,
-            "pitch_map": pitch_map,\n            "aligned_lyrics": aligned_lyrics,
+            "pitch_map": pitch_map,
+            "aligned_lyrics": aligned_lyrics,
             "sync_status": "ready",
             "alignment_error": None,
             "alignment_started_at": None,
