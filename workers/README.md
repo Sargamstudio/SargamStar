@@ -50,3 +50,9 @@ are now.
   Live mic pitch scoring needs a separate low-latency microphone pitch stream
   and must be implemented per platform without opening a second competing mic
   capture (especially in the existing LiveKit Party Room path).
+
+## Free manual test with Google Colab
+
+For a no-cost prototype run, open [SargamStar_Free_AI_Worker.ipynb](./SargamStar_Free_AI_Worker.ipynb) in Google Colab. Choose a free GPU if one is offered; otherwise the notebook falls back to CPU. Add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` through Colab Secrets, then run the cells in order. Never paste the service-role key into notebook source or commit it to GitHub.
+
+Colab free sessions are temporary, may have no GPU available, and can disconnect. This is a manual test/occasional batch option, not reliable always-on production hosting. The worker resumes by claiming queued `processing` rows after a session restarts.
