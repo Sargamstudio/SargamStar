@@ -104,7 +104,10 @@ class ProfileService {
     if (user == null) throw StateError('Please sign in again.');
     final row = await _client.from('singer_progress').select('level,exp,total_exp')
         .eq('user_id', user.id).maybeSingle();
-    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final checkinState = await _client.rpc('get_daily_checkin_state');
+    final today = checkinState is Map && checkinState['today_ist'] != null
+        ? checkinState['today_ist'].toString()
+        : DateTime.now().toIso8601String().substring(0, 10);
     final tasks = await _client.from('daily_task_completions')
         .select('task_key').eq('user_id', user.id).eq('task_day', today);
     final completed = tasks.map((r) => r['task_key'] as String).toSet();
@@ -112,7 +115,7 @@ class ProfileService {
       'level': (row?['level'] as num?)?.toInt() ?? 1,
       'exp': (row?['exp'] as num?)?.toInt() ?? 0,
       'total_exp': (row?['total_exp'] as num?)?.toInt() ?? 0,
-      'checkin': completed.contains('checkin') ? 1 : 0,
+      'checkin': checkinState is Map && checkinState['checked_in_today'] == true ? 1 : 0,
       'record': completed.contains('record') ? 1 : 0,
     };
   }
