@@ -6,6 +6,7 @@ import 'services/audio_file_access.dart';
 import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
+import 'services/sargam_singing_engine.dart';
 import 'services/auto_lyrics_sync_service.dart';
 import 'services/audio_mixer_service.dart';
 import 'live_voice_effect_sheet.dart';
@@ -22,6 +23,8 @@ class KaraokeRecordingScreen extends StatefulWidget {
     String? mode,
     bool? isDuet,
     this.musicUrl,
+    this.originalAudioUrl,
+    this.pitchMap = const [],
     this.lyricsLrc,
     this.freeStyle = false,
   }) : songTitle = songTitle ?? songName ?? 'Untitled song',
@@ -31,6 +34,8 @@ class KaraokeRecordingScreen extends StatefulWidget {
   final String artistName;
   final String mode;
   final String? musicUrl;
+  final String? originalAudioUrl;
+  final List<dynamic> pitchMap;
   final String? lyricsLrc;
   final bool freeStyle;
   String get songName => songTitle;
@@ -48,6 +53,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   final ScrollController _lyricsScroll = ScrollController();
   final AudioRecordingService _audio = AudioRecordingService();
   final AudioPlayer _musicPlayer = AudioPlayer();
+  late final SargamSingingEngine _singingEngine = SargamSingingEngine(master: _musicPlayer);
   Timer? _timer;
   double _music = .55, _score = 0, _voiceVolume = 1;
   String _liveEffect = 'Original';
@@ -119,6 +125,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     if (url == null || url.trim().isEmpty) return;
     try {
       await _musicPlayer.setUrl(url);
+      await _singingEngine.loadGuide(widget.originalAudioUrl, pitchData: widget.pitchMap);
       final rawLyrics = (widget.lyricsLrc ?? '').trim();
       if (rawLyrics.isNotEmpty && LrcParser.parse(rawLyrics).isEmpty) {
         final generated = AutoLyricsSyncService().generateLrc(
@@ -192,11 +199,13 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
       } else if (_paused) {
         await _audio.resume();
         await _musicPlayer.play();
+        await _singingEngine.resumeGuide();
         if (!mounted) return;
         setState(() => _paused = false);
       } else {
         await _audio.pause();
         await _musicPlayer.pause();
+        await _singingEngine.pauseGuide();
         if (!mounted) return;
         setState(() => _paused = true);
       }
@@ -331,6 +340,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     _timer?.cancel();
     _lyricsScroll.dispose();
     _musicPlayer.dispose();
+    _singingEngine.dispose();
     _audio.dispose();
     super.dispose();
   }
@@ -568,6 +578,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _action(Icons.volume_up_rounded, 'Original', () => _singingEngine.toggleOriginal(), active: _singingEngine.guideEnabled),
             _action(Icons.restart_alt_rounded, 'Restart', _restart),
             _action(Icons.short_text_rounded, _hook ? '40s Hook' : 'Full song',
               () => setState(() => _hook = !_hook), active: _hook),
