@@ -143,7 +143,8 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
         frame_times = librosa.times_like(f0, sr=sr, hop_length=512)
         pitch_map: list[dict[str, Any]] = []
         for frame_index, (seconds, hz, is_voiced, confidence) in enumerate(zip(frame_times, f0, voiced, probability)):
-            if frame_index % 3 != 0:\n                continue
+            if frame_index % 3 != 0:
+                continue
             if is_voiced and np.isfinite(hz) and confidence >= 0.65:
                 pitch_map.append({
                     "t": int(round(float(seconds) * 1000)),
