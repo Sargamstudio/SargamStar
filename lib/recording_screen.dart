@@ -182,7 +182,11 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     });
   }
 
-  Future<void> _toggleOriginal() async {\n    await _singingEngine.toggleOriginal();\n    if (mounted) setState(() {});\n  }\n\n  Future<void> _togglePause() async {
+  Future<void> _toggleOriginal() async {
+    await _singingEngine.toggleOriginal();
+    if (mounted) setState(() {});
+  }\n
+  Future<void> _togglePause() async {
     try {
       if (!_recording) {
         await _beginRecording();
@@ -569,7 +573,8 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            if (widget.originalAudioUrl != null && widget.originalAudioUrl!.isNotEmpty)\n              _action(Icons.volume_up_rounded, 'Original', _toggleOriginal, active: _singingEngine.guideEnabled),
+            if (widget.originalAudioUrl != null && widget.originalAudioUrl!.isNotEmpty)
+              _action(Icons.volume_up_rounded, 'Original', _toggleOriginal, active: _singingEngine.guideEnabled),
             _action(Icons.restart_alt_rounded, 'Restart', _restart),
             _action(Icons.short_text_rounded, _hook ? '40s Hook' : 'Full song',
               () => setState(() => _hook = !_hook), active: _hook),
