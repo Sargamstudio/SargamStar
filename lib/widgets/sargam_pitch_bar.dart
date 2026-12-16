@@ -71,10 +71,10 @@ class _PitchLanePainter extends CustomPainter {
       final midi = (raw['m'] as num?)?.toDouble();
       if (t == null || midi == null || t < leftMs || t > leftMs + windowMs) continue;
       final x = ((t - leftMs) / windowMs) * size.width;
-      final y = size.height - ((midi - 36) / 48).clamp(0.0, 1.0) * size.height;
+      final y = size.height - ((midi - 36) / 48).clamp(0.0, 1.0).toDouble() * size.height;
       final confidence = (raw['c'] as num?)?.toDouble() ?? 1;
       if (confidence < .55) continue;
-      final width = (size.width / windowMs * 100).clamp(3.0, 10.0);
+      final width = (size.width / windowMs * 100).clamp(3.0, 10.0).toDouble();
       canvas.drawLine(Offset(x, y), Offset(x + width, y), glow);
       canvas.drawLine(Offset(x, y), Offset(x + width, y), bars);
     }
