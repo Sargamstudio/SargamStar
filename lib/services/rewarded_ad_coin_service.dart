@@ -75,12 +75,26 @@ class RewardedAdCoinService {
         userId: user.id,
         customData: sessionId,
       ));
+      final finished = Completer<void>();
       var earned = false;
+      ad.fullScreenContentCallback = FullScreenContentCallback(
+        onAdDismissedFullScreenContent: (shownAd) {
+          shownAd.dispose();
+          if (!finished.isCompleted) finished.complete();
+        },
+        onAdFailedToShowFullScreenContent: (shownAd, error) {
+          shownAd.dispose();
+          if (!finished.isCompleted) {
+            finished.completeError(StateError('Ad could not be shown: ${error.message}'));
+          }
+        },
+      );
       await ad.show(onUserEarnedReward: (_, __) {
         if (earned) return;
         earned = true;
         onUserEarnedReward();
       });
+      await finished.future.timeout(const Duration(minutes: 4));
     } catch (_) {
       ad?.dispose();
       rethrow;
