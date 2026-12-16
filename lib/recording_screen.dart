@@ -376,6 +376,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             if (_recordingError != null)
               Padding(padding: const EdgeInsets.all(12), child: Text(_recordingError!, style: const TextStyle(color: Colors.redAccent))),
             _pitchBar(),
+            if (widget.pitchMap.isNotEmpty) SargamPitchBar(player: _musicPlayer, pitchMap: widget.pitchMap),
             _recordingHeader(),
             Expanded(child: _lyricsPanel()),
             _effectBar(),
