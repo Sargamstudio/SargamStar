@@ -50,7 +50,7 @@ class _DailyTaskScreenState extends State<DailyTaskScreen> {
         _checkinState = values[0];
         _adState = values[1];
         final serverAds = _intValue(_adState, 'ads_completed');
-        _pendingEarnedAds = (_pendingEarnedAds - serverAds).clamp(0, 2);
+        _pendingEarnedAds = (_pendingEarnedAds - serverAds).clamp(0, 2).toInt();
         _loading = false;
       });
     } catch (e) {
@@ -94,7 +94,7 @@ class _DailyTaskScreenState extends State<DailyTaskScreen> {
     try {
       await _ads.showOneFullRewardedAd(onUserEarnedReward: () {
         if (!mounted) return;
-        setState(() => _pendingEarnedAds = (_pendingEarnedAds + 1).clamp(0, 2));
+        setState(() => _pendingEarnedAds = (_pendingEarnedAds + 1).clamp(0, 2).toInt());
         _notice('Ad completed. Reward server verification is in progress.');
         unawaited(Future<void>.delayed(const Duration(seconds: 4), _refresh));
       });
@@ -120,7 +120,7 @@ class _DailyTaskScreenState extends State<DailyTaskScreen> {
     final silver = _intValue(_checkinState, 'silver_balance');
     final adClaims = _intValue(_adState, 'claims_today');
     final serverAds = _intValue(_adState, 'ads_completed');
-    final displayedAds = (serverAds + _pendingEarnedAds).clamp(0, 2);
+    final displayedAds = (serverAds + _pendingEarnedAds).clamp(0, 2).toInt();
     final capReached = adClaims >= 5;
     final waitingForVerification = displayedAds >= 2 && serverAds < 2 && !capReached;
 
