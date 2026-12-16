@@ -109,7 +109,11 @@
       const coverPath = cover ? pathFor(user.id, cover) : null;\n      const originalAudioPath = originalAudio ? pathFor(user.id, originalAudio) : null;\n      setStatus('uploadStatus', 'Uploading karaoke audio…');
       await uploadWithProgress(audioPath, audio, (fraction) => $('progressBar').style.width = Math.round(fraction * 70) + '%');
       uploaded.push(audioPath);
-      if (originalAudio) {\n        setStatus('uploadStatus', 'Uploading original vocal guide…');\n        await uploadWithProgress(originalAudioPath, originalAudio, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 12)) + '%');\n        uploaded.push(originalAudioPath);\n      }\n      if (cover) {\n        setStatus('uploadStatus', 'Uploading cover image…');
+      if (originalAudio) {
+        setStatus('uploadStatus', 'Uploading original vocal guide…');
+        await uploadWithProgress(originalAudioPath, originalAudio, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 12)) + '%');
+        uploaded.push(originalAudioPath);\n      }\n      if (cover) {
+        setStatus('uploadStatus', 'Uploading cover image…');
         await uploadWithProgress(coverPath, cover, (fraction) => $('progressBar').style.width = (70 + Math.round(fraction * 25)) + '%');
         uploaded.push(coverPath);
       } else {
@@ -133,7 +137,13 @@
         duration_seconds: duration,
         audio_path: audioPath,
         lyrics: lyrics || null,
-        lyrics_lrc: null,\n        auto_synced_lrc: null,\n        plain_lyrics: lyrics || null,\n        original_audio_path: originalAudioPath,\n        sync_status: lyrics ? 'processing' : 'pending',\n        pitch_map: [],\n        cover_path: cover ? coverPath : null,
+        lyrics_lrc: null,
+        auto_synced_lrc: null,
+        plain_lyrics: lyrics || null,
+        original_audio_path: originalAudioPath,
+        sync_status: lyrics ? 'processing' : 'pending',
+        pitch_map: [],
+        cover_path: cover ? coverPath : null,
         is_active: true
       };
       setStatus('uploadStatus', 'Publishing song to the shared catalog…');
