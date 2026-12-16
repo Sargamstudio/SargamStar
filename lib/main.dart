@@ -14,6 +14,7 @@ import 'profile_screen.dart';
 import 'services/song_catalog_service.dart';
 import 'indian_songbook_screen.dart';
 import 'daily_task_screen.dart';
+import 'sargam_social_messaging_addons.dart';
 
 /// App-wide branding. Change these values to rebrand the application.
 class AppColors {
@@ -597,37 +598,10 @@ class _SingHomeScreenState extends State<SingHomeScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search songs, singers or artists',
-                hintStyle:
-                    const TextStyle(color: AppColors.muted, fontSize: 13),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: AppColors.muted),
-                suffixIcon: _searchController.text.isEmpty
-                    ? const Icon(Icons.tune_rounded, color: AppColors.muted)
-                    : IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {});
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 13),
-              ),
-            ),
-          ),
+          SargamUserSearchBar(onSongQuery: (value) {
+            _searchController.text = value;
+            setState(() {});
+          }),
         ],
       ),
     );
