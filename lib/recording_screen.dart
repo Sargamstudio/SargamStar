@@ -185,7 +185,8 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   Future<void> _toggleOriginal() async {
     await _singingEngine.toggleOriginal();
     if (mounted) setState(() {});
-  }\n
+  }
+
   Future<void> _togglePause() async {
     try {
       if (!_recording) {
