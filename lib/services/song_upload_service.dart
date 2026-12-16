@@ -30,6 +30,8 @@ class SongUploadService {
     required int durationSeconds,
     required String uploaderName,
     required String lyrics,
+    Uint8List? originalAudioBytes,
+    String? originalAudioFileName,
     Uint8List? coverBytes,
     String? coverFileName,
     void Function(String stage)? onStage,
@@ -50,10 +52,12 @@ class SongUploadService {
     final coverExt = coverBytes == null ? null : _safeExtension(coverFileName ?? 'cover.jpg', image: true);
     final id = DateTime.now().microsecondsSinceEpoch.toString() + '-' + user.id.substring(0, 8);
     final audioPath = '${user.id}/uploads/$id.$audioExt';
+    final originalExt = originalAudioBytes == null ? null : _safeExtension(originalAudioFileName ?? 'original.mp3', image: false);
+    final originalAudioPath = originalAudioBytes == null ? null : '${user.id}/original/$id.$originalExt';
     final coverPath = coverBytes == null ? null : '${user.id}/covers/$id.$coverExt';
     final uploadedPaths = <String>[];
     final rawLyrics = lyrics.replaceAll('\\r\\n', '\\n').replaceAll('\\r', '\\n').trim();
-    final generatedLrc = rawLyrics.isEmpty ? null : AutoLyricsSyncService().generateLrc(rawLyrics, Duration(seconds: durationSeconds));
+    final hasTimestampedLyrics = RegExp(r'\\[\\d{1,2}:\\d{2}(?:[.:]\\d{1,3})?\\]').hasMatch(rawLyrics);
 
     try {
       onStage?.call('Uploading audio…');
@@ -68,7 +72,7 @@ class SongUploadService {
       );
       uploadedPaths.add(audioPath);
 
-      if (coverBytes != null && coverPath != null) {
+      if (originalAudioBytes != null && originalAudioPath != null && originalExt != null) {\n        onStage?.call('Uploading original vocal guide…');\n        await _client.storage.from(bucket).uploadBinary(originalAudioPath, originalAudioBytes, fileOptions: FileOptions(\n          upsert: false, contentType: originalExt == 'mp3' ? 'audio/mpeg' : 'audio/mp4', cacheControl: '3600'));\n        uploadedPaths.add(originalAudioPath);\n      }\n\n      if (coverBytes != null && coverPath != null) {
         onStage?.call('Uploading cover photo…');
         await _client.storage.from(bucket).uploadBinary(
           coverPath,
@@ -95,9 +99,7 @@ class SongUploadService {
         'duration_seconds': durationSeconds,
         'audio_path': audioPath,
         'lyrics': rawLyrics.isEmpty ? null : rawLyrics,
-        'lyrics_lrc': generatedLrc ?? (rawLyrics.isEmpty ? null : rawLyrics),
-        'auto_synced_lrc': generatedLrc,
-        'cover_path': coverPath,
+        'lyrics_lrc': hasTimestampedLyrics ? rawLyrics : null,\n        'auto_synced_lrc': hasTimestampedLyrics ? rawLyrics : null,\n        'plain_lyrics': rawLyrics.isEmpty || hasTimestampedLyrics ? null : rawLyrics,\n        'original_audio_path': originalAudioPath,\n        'sync_status': rawLyrics.isEmpty || hasTimestampedLyrics ? 'pending' : 'processing',\n        'cover_path': coverPath,
         'uploaded_by': user.id,
         'uploaded_by_name': uploaderName.trim().isEmpty ? 'Sargam Singer' : uploaderName.trim(),
         'source': 'user_upload',
@@ -108,8 +110,7 @@ class SongUploadService {
       return SongUploadResult(
         songId: row['id'].toString(),
         audioPath: audioPath,
-        coverPath: coverPath,
-      );
+        coverPath: coverPath,\n      );
     } catch (_) {
       if (uploadedPaths.isNotEmpty) {
         try {
