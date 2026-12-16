@@ -154,7 +154,8 @@ class SongCatalogService {
     return _client.storage.from('song-catalog').createSignedUrl(audioPath, 3600);
   }
 
-  Future<String> createOriginalAudioUrl(String path) => createAudioUrl(path);\n
+  Future<String> createOriginalAudioUrl(String path) => createAudioUrl(path);
+
   Future<String?> createCoverUrl(String? coverPath) async {
     if (coverPath == null || coverPath.isEmpty) return null;
     return _client.storage.from('song-catalog').createSignedUrl(coverPath, 3600);
