@@ -41,6 +41,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   Timer? _scheduledStart;
   bool _loading = true;
   bool _hasOriginalGuide = false;
+  List<dynamic> _pitchMap = const [];
   String _displayLyrics = '';
   late String _voiceEffect = widget.initialVoiceEffect;
   double _voiceVolume = 1.0;
@@ -80,19 +81,22 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       await _player.setUrl(audioUrl);
       String? originalPath = widget.song['original_audio_path'] as String?;
       List<dynamic>? pitchData = widget.song['pitch_map'] as List<dynamic>?;
-      if ((originalPath == null || originalPath.isEmpty) && widget.song['song_id'] != null) {
+      String lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString().trim();
+      final catalogSongId = widget.song['song_id']?.toString();
+      if (catalogSongId != null && catalogSongId.isNotEmpty) {
         final catalog = await Supabase.instance.client.from('song_catalog')
-            .select('original_audio_path,pitch_map')
-            .eq('id', widget.song['song_id'].toString()).maybeSingle();
-        originalPath = catalog?['original_audio_path'] as String?;
-        pitchData = catalog?['pitch_map'] as List<dynamic>?;
+            .select('original_audio_path,pitch_map,auto_synced_lrc,lyrics_lrc')
+            .eq('id', catalogSongId).maybeSingle();
+        originalPath ??= catalog?['original_audio_path'] as String?;
+        pitchData ??= catalog?['pitch_map'] as List<dynamic>?;
+        if (lrcText.isEmpty) lrcText = (catalog?['auto_synced_lrc'] ?? catalog?['lyrics_lrc'] ?? '').toString().trim();
       }
+      _pitchMap = pitchData ?? const [];
       if (originalPath != null && originalPath.isNotEmpty) {
         final originalUrl = await SongCatalogService().createOriginalAudioUrl(originalPath);
         await _singingEngine.loadGuide(originalUrl, pitchData: pitchData);
         _hasOriginalGuide = true;
       }
-      var lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString().trim();
       // Never fabricate lyric timestamps from line count or song duration.
       // Plain lyrics remain available as text while the AI worker is processing.
       if (LrcParser.parse(lrcText).isEmpty) lrcText = '';
@@ -216,8 +220,8 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             label: const Text('Original Vocal'),
             style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF78A5)),
           )),
-          if ((widget.song['pitch_map'] as List<dynamic>?)?.isNotEmpty == true)
-            SargamPitchBar(player: _player, pitchMap: widget.song['pitch_map'] as List<dynamic>),
+          if (_pitchMap.isNotEmpty)
+            SargamPitchBar(player: _player, pitchMap: _pitchMap),
           Expanded(
             child: _error != null
               ? Center(child: Text(_error!, textAlign: TextAlign.center,
