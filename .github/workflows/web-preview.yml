@@ -65,6 +65,10 @@ jobs:
         with:
           path: build/web
 
+      # GitHub's artifact metadata can lag briefly behind the successful upload.
+      - name: Wait for Pages artifact metadata
+        run: sleep 15
+
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
