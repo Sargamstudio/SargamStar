@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'services/lrc_parser.dart';
 import 'transparent_synced_lyrics_widget.dart';
-import 'services/auto_lyrics_sync_service.dart';\nimport 'services/sargam_singing_engine.dart';
+import 'services/auto_lyrics_sync_service.dart';
+import 'services/sargam_singing_engine.dart';\nimport 'services/sargam_singing_engine.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_catalog_service.dart';
 import 'live_voice_effect_sheet.dart';
@@ -133,7 +134,8 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   @override
   void dispose() {
     _scheduledStart?.cancel();
-    _player.dispose();\n    _singingEngine.dispose();\n    super.dispose();
+    _player.dispose();
+    _singingEngine.dispose();\n    _singingEngine.dispose();\n    super.dispose();
   }
 
   Future<void> _finishSong() async {
