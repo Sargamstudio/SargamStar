@@ -314,7 +314,7 @@ class _PartyRoomCard extends StatelessWidget {
             SizedBox(width: 68, height: 68, child: Stack(clipBehavior: Clip.none, children: [
               ClipRRect(borderRadius: BorderRadius.circular(12), child:
                 room.coverUrl != null && room.coverUrl!.isNotEmpty
-                  ? Image.network(room.coverUrl!, width: 68, height: 68, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _coverFallback())
+                  ? CachedNetworkImage(imageUrl: room.coverUrl!, width: 68, height: 68, fit: BoxFit.cover, memCacheWidth: 136, memCacheHeight: 136, errorWidget: (_, __, ___) => _coverFallback())
                   : _coverFallback()),
               if (hot) Positioned(left: 3, top: 3, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
@@ -2488,7 +2488,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             if(active)
               FutureBuilder<Map<String,dynamic>>(
                 future: Supabase.instance.client.from('profiles').select('avatar_url').eq('id',_guardianAngel!['user_id']).maybeSingle().then((row) => row ?? <String, dynamic>{}),
-                builder:(ctx,snap){final url=snap.data?['avatar_url']?.toString()??'';return CircleAvatar(radius:15,backgroundColor:const Color(0xFF322443),backgroundImage:url.isNotEmpty?NetworkImage(url):null,child:url.isEmpty?const Icon(Icons.person,color:Colors.white,size:17):null);}
+                builder:(ctx,snap){final url=snap.data?['avatar_url']?.toString()??'';return CircleAvatar(radius:15,backgroundColor:const Color(0xFF322443),backgroundImage:url.isNotEmpty?CachedNetworkImageProvider(url, maxWidth: 100, maxHeight: 100):null,child:url.isEmpty?const Icon(Icons.person,color:Colors.white,size:17):null);}
               )
             else const Icon(Icons.shield_moon,color:Color(0xFF6DB9E5),size:22),
             const Icon(Icons.air,color:Color(0xFF7ABCE4),size:14),
@@ -2635,7 +2635,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
           child: CircleAvatar(
             backgroundColor: const Color(0xFF30223B),
-            backgroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar),
+            backgroundImage: avatar == null || avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
             child: !occupied
               ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
               : (avatar == null || avatar.isEmpty
@@ -3136,7 +3136,7 @@ class _AngelWingEntryOverlayState extends State<AngelWingEntryOverlay>
               child: CircleAvatar(
                 radius: 66,
                 backgroundColor: const Color(0xFF172A46),
-                backgroundImage: url.isEmpty ? null : NetworkImage(url),
+                backgroundImage: url.isEmpty ? null : CachedNetworkImageProvider(url, maxWidth: 200, maxHeight: 200),
                 child: url.isEmpty
                     ? const Icon(Icons.person, color: Colors.white, size: 54)
                     : null,
@@ -3330,8 +3330,8 @@ class _SeatWidget extends StatelessWidget {
                 child: ClipOval(
                   child: occupied
                       ? validAvatar
-                          ? Image.network(avatarUrl!, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _avatarFallback(seat!.name))
+                          ? CachedNetworkImage(imageUrl: avatarUrl!, fit: BoxFit.cover, memCacheWidth: 160, memCacheHeight: 160,
+                              errorWidget: (_, __, ___) => _avatarFallback(seat!.name))
                           : _avatarFallback(seat!.name)
                       : Icon(locked ? Icons.lock : Icons.workspace_premium,
                           color: Colors.white54, size: size * .25),
