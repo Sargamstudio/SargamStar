@@ -889,25 +889,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _roomBackgroundTheme = initialRoomSettings['room_background_theme'] as String? ?? 'neon_laser_stage';
         _roomBackgroundUrl = initialRoomSettings['room_background_url'] as String?;
       });
-      // Show the official entry only after the clean, current-session chat has loaded.
-      if (isOfficialStaff) {
-        _partyService.loadPublicProfile(userId).then((profile) {
-          if (!mounted) return;
-          final entryName = profile['display_name'] as String? ?? 'App Developer';
-          setState(() => _angelWingEntry = {
-            'display_name': entryName,
-            'avatar_url': profile['avatar_url'] as String? ?? '',
-            'role_tag': staffRole == 'co_founder' ? '✨ CO-FOUNDER' : '👑 SARGAMSTAR OFFICIAL FOUNDER & DEVELOPER',
-          });
-          _addSystemMessage(staffRole == 'co_founder'
-              ? '✨ OFFICIAL CO-FOUNDER $entryName entered the room!'
-              : '👑 SargamStar Official Founder & Developer $entryName entered the room!');
-          _angelWingTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
-            if (mounted) setState(() => _angelWingEntry = null);
-          });
-        }).catchError((_) {});
-      }
       if (mounted) setState(() {
         _roomLocked = controls['seats_locked'] == true;
         _roomIsLocked = controls['room_locked'] == true;
@@ -2456,26 +2437,27 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Widget _buildGuardianAngelBadge() {
     final active = _hasActiveGuardianAngel;
     return GestureDetector(behavior:HitTestBehavior.opaque,onTap:_openGuardianAngel,
-      child: Container(width:72,height:68,padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
+      child: Container(width:74,height:74,padding:const EdgeInsets.all(3),
         decoration:BoxDecoration(
+          shape:BoxShape.circle,
           gradient:const LinearGradient(colors:[Color(0xFFFFE9A6),Color(0xFFB77A1A),Color(0xFF79C8E9)]),
-          borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xFFFFF1BD),width:1.4),
+          border:Border.all(color:const Color(0xFFFFF1BD),width:1.4),
           boxShadow:const [BoxShadow(color:Color(0xAAFFD36B),blurRadius:13)]),
         child:Stack(alignment:Alignment.center,clipBehavior:Clip.none,children:[
           Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-            const Icon(Icons.air,color:Color(0xFF7ABCE4),size:18),
+            const Icon(Icons.air,color:Color(0xFF7ABCE4),size:14),
             if(active)
               FutureBuilder<Map<String,dynamic>>(
                 future: Supabase.instance.client.from('profiles').select('avatar_url').eq('id',_guardianAngel!['user_id']).maybeSingle().then((row) => row ?? <String, dynamic>{}),
-                builder:(ctx,snap){final url=snap.data?['avatar_url']?.toString()??'';return CircleAvatar(radius:17,backgroundColor:const Color(0xFF322443),backgroundImage:url.isNotEmpty?NetworkImage(url):null,child:url.isEmpty?const Icon(Icons.person,color:Colors.white):null);}
+                builder:(ctx,snap){final url=snap.data?['avatar_url']?.toString()??'';return CircleAvatar(radius:15,backgroundColor:const Color(0xFF322443),backgroundImage:url.isNotEmpty?NetworkImage(url):null,child:url.isEmpty?const Icon(Icons.person,color:Colors.white,size:17):null);}
               )
-            else const Icon(Icons.shield_moon,color:Color(0xFF6DB9E5),size:25),
-            const Icon(Icons.air,color:Color(0xFF7ABCE4),size:18),
+            else const Icon(Icons.shield_moon,color:Color(0xFF6DB9E5),size:22),
+            const Icon(Icons.air,color:Color(0xFF7ABCE4),size:14),
           ]),
-          Positioned(top:-12,child:const Icon(Icons.workspace_premium,color:Color(0xFFFFE7A0),size:20)),
-          Positioned(bottom:-2,child:Container(padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),
+          Positioned(top:-5,child:const Icon(Icons.workspace_premium,color:Color(0xFFFFE7A0),size:16)),
+          Positioned(bottom:3,child:Container(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
             decoration:BoxDecoration(color:const Color(0xFF17172A),borderRadius:BorderRadius.circular(8)),
-            child:Text(active?_guardianTimeLeft():'Be Angel · 200',style:const TextStyle(color:Color(0xFFFFE7A0),fontSize:8,fontWeight:FontWeight.w900)))),
+            child:Text(active?_guardianTimeLeft():'Be Angel · 200',style:const TextStyle(color:Color(0xFFFFE7A0),fontSize:7,fontWeight:FontWeight.w900)))),
         ])));
   }
 
