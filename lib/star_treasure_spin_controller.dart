@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/animation.dart';
 
 /// Three clockwise rounds (24 planet steps), followed by the winner offset.
@@ -21,26 +20,13 @@ class StarTreasureSpinController {
   ];
   static const int _baseTotal = 0; // computed from the immutable step list
 
-  double get turns {
-    final raw = animation.value.clamp(0.0, 1.0);
-    final elapsed = raw * 3500.0;
-    var cursor = 0.0;
-    var completed = 0;
-    for (final ms in _stepMs) {
-      final duration = ms * (3500.0 / _stepMs.fold<int>(0, (a,b)=>a+b));
-      if (elapsed < cursor + duration) {
-        final partial = ((elapsed - cursor) / duration).clamp(0.0, 1.0);
-        return completed + partial;
-      }
-      cursor += duration;
-      completed++;
-    }
-    return 24.0;
-  }
+  /// Exactly 24 eighth-turns (three complete clockwise revolutions).
+  /// Ease-out cubic starts quickly and decelerates continuously to a clean stop.
+  double get turns => 24.0 * Curves.easeOutCubic.transform(
+        animation.value.clamp(0.0, 1.0),
+      );
 
-  double get rotationRadians =>
-      (turns + (animation.isCompleted ? winningPlanetIndex / 8.0 : 0.0)) *
-      2 * math.pi;
+  double get rotationRadians => turns * (2 * math.pi / 8);
 
   Future<void> play(int index) async {
     winningPlanetIndex = index.clamp(0, 7).toInt();
