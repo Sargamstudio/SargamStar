@@ -834,12 +834,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           });
           _refreshRoomGiftRanking();
         } else if (type == 'angel_wing_entry') {
-          setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
-          _angelWingTimer?.cancel();
-    _vipRoomEntryTimer?.cancel();
-          _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
-            if (mounted) setState(() => _angelWingEntry = null);
-          });
+          // Do not replay an Angel entry overlay for the person who just joined.
+          final enteringUserId = (payload['user_id'] ?? payload['sender_id'] ?? payload['id'])?.toString();
+          final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+          if (enteringUserId != null && enteringUserId != currentUserId) {
+            setState(() => _angelWingEntry = <String, dynamic>{...payload, 'role_tag': payload['role_tag'] ?? payload['role'] ?? '🛡️ ROOM GUARD'});
+            _angelWingTimer?.cancel();
+            _angelWingTimer = Timer(const Duration(milliseconds: 3000), () {
+              if (mounted) setState(() => _angelWingEntry = null);
+            });
+          }
         }
       }, onError: (Object error) { if (mounted) _info('Room event updates failed: $error'); });
       // Fetch independent room data together instead of making the user
@@ -2437,7 +2441,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Widget _buildGuardianAngelBadge() {
     final active = _hasActiveGuardianAngel;
     return GestureDetector(behavior:HitTestBehavior.opaque,onTap:_openGuardianAngel,
-      child: Container(width:74,height:74,padding:const EdgeInsets.all(3),
+      child: ClipOval(child: Container(width:74,height:74,padding:const EdgeInsets.all(3),
         decoration:BoxDecoration(
           shape:BoxShape.circle,
           gradient:const LinearGradient(colors:[Color(0xFFFFE9A6),Color(0xFFB77A1A),Color(0xFF79C8E9)]),
@@ -2458,7 +2462,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           Positioned(bottom:3,child:Container(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
             decoration:BoxDecoration(color:const Color(0xFF17172A),borderRadius:BorderRadius.circular(8)),
             child:Text(active?_guardianTimeLeft():'Be Angel · 200',style:const TextStyle(color:Color(0xFFFFE7A0),fontSize:7,fontWeight:FontWeight.w900)))),
-        ])));
+        ]))));
   }
 
   Widget _buildHeader() => SizedBox(height: 190, child: Stack(clipBehavior: Clip.none, children: [
