@@ -148,11 +148,11 @@ Future<void> publishNobleEntryOnRoomJoin({required String roomId}) async {
   if (code == null || !nobleEffectTitles.containsKey(code)) return;
 
   final owned = await db.from('noble_entry_effects')
-      .select('effect_code')
+      .select('effect_code,expires_at')
       .eq('user_id', user.id)
       .eq('effect_code', code)
       .maybeSingle();
-  if (owned == null) return;
+  if (owned == null || DateTime.tryParse(owned['expires_at']?.toString() ?? '')?.isAfter(DateTime.now().toUtc()) != true) return;
 
   final vip = (profile?['vip_level'] as num?)?.toInt() ?? 0;
   await db.from('noble_entry_events').insert({
