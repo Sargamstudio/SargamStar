@@ -108,6 +108,9 @@ class DirectChatScreen extends StatefulWidget {
   const DirectChatScreen({super.key, required this.userId, required this.name, required this.initial, required this.color, this.avatarUrl, this.vipLevel = 0, this.hasActiveAvatarFrame = false});
   final String userId, name, initial;
   final Color color;
+  final String? avatarUrl;
+  final int vipLevel;
+  final bool hasActiveAvatarFrame;
   @override
   State<DirectChatScreen> createState() => _DirectChatScreenState();
 }
@@ -324,6 +327,12 @@ class _NoticePageState extends State<_NoticePage> {
 }
 
 class _ChatDemo {
-  const _ChatDemo(this.userId, this.name, this.last, this.time, this.initial, this.color, this.unread, this.online);
-  final String userId, name, last, time, initial; final Color color; final int unread; final bool online;
+  const _ChatDemo(this.userId, this.name, this.last, this.time, this.initial, this.color, this.unread, this.online, this.avatarUrl, this.vipLevel, this.hasActiveAvatarFrame);
+  final String userId, name, last, time, initial;
+  final Color color;
+  final int unread;
+  final bool online;
+  final String? avatarUrl;
+  final int vipLevel;
+  final bool hasActiveAvatarFrame;
 }
