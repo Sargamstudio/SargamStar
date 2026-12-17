@@ -23,7 +23,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
  Map<String,dynamic>? round; final Map<String,int> bets={}; Map<String,int> previous={}; final List<String> history=[];
  int balance=0,chip=10,seconds=15; bool loading=true,spinning=false,settling=false,revealVisible=false; int wonCoins=0; String? notice,winner;
  @override void initState(){super.initState();round={'round_no':'—','closes_at':DateTime.now().toUtc().add(const Duration(seconds:15)).toIso8601String()};service=StarTreasureService(Supabase.instance.client);spin=StarTreasureSpinController(vsync:this);spin.animation.addListener((){if(mounted)setState((){});});openRound();timer=Timer.periodic(const Duration(milliseconds:250),(_)=>tick());}
- int get remaining {final d=DateTime.tryParse(round?['closes_at']?.toString()??'');return d==null?15:d.difference(DateTime.now().toUtc()).inSeconds.clamp(0,15);}
+ int get remaining {final d=DateTime.tryParse(round?['closes_at']?.toString()??'');return d==null?15:d.difference(DateTime.now().toUtc()).inSeconds.clamp(0,15).toInt();}
  Future<void> openRound() async {try{final values=await Future.wait<Object?>([service.getRound().timeout(const Duration(seconds:6)),service.loadBalance().timeout(const Duration(seconds:6))]).timeout(const Duration(seconds:7));final r=Map<String,dynamic>.from(values[0] as Map);final b=values[1] as int;if(!mounted)return;setState((){round=r;balance=b;seconds=remaining;loading=false;spinning=false;settling=false;winner=null;bets.clear();notice=null;});}catch(e){if(mounted)setState((){round=null;notice='गेम सर्वर से जवाब नहीं मिला। इंटरनेट जाँचकर फिर कोशिश करें।';loading=false;spinning=false;settling=false;});}}
  void tick(){if(!mounted||round==null||loading||settling)return;final n=remaining;if(n!=seconds)setState(()=>seconds=n);if(n==0&&!spinning)spinRound();}
  Future<void> spinRound() async {
@@ -34,7 +34,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
    // are authoritative and cannot be changed by the client animation.
    final result=await service.settle(round!['round_id'].toString());
    winner=result['winning_planet']?.toString();
-   final index=winner==null?0:math.max(0,TreasurePlanet.all.indexWhere((p)=>p.id==winner));
+   final index=winner==null?0:math.max(0,TreasurePlanet.all.indexWhere((p)=>p.id==winner)).toInt();
    previous=Map<String,int>.from(bets);
    final b=await service.loadBalance();
    wonCoins=winner==null?0:StarTreasureProfitEngine.payout(bets[winner]??0,winner!);
