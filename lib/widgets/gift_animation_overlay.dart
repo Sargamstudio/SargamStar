@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'gift_animation_queue_manager.dart';
-import 'tiny_sender_combo_pill.dart';
+import 'gift_combo_banner.dart';
 
 /// Full-screen, pointer-transparent gift spectacle. Each gift uses its own
 /// icon/code and deterministic motion seed so queued gifts never share state.
@@ -20,11 +20,9 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   bool _showSenderIntro = true;
   bool _finished = false;
 
-  Duration get _duration => widget.event.coinPrice < 50
-      ? const Duration(milliseconds: 2200)
-      : widget.event.coinPrice < 500
-          ? const Duration(milliseconds: 3500)
-          : const Duration(milliseconds: 4800);
+  Duration get _duration => widget.event.coinPrice < 500
+      ? const Duration(milliseconds: 1900)
+      : const Duration(milliseconds: 4800);
 
   @override
   void initState() {
@@ -53,7 +51,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   Widget build(BuildContext context) {
     final e = widget.event;
     final luxury = e.coinPrice >= 500;
-    final medium = e.coinPrice >= 50 && !luxury;
+    final medium = false;
     final size = MediaQuery.sizeOf(context);
     final seed = e.giftCode.hashCode.abs() % 997;
     return IgnorePointer(
@@ -66,11 +64,12 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
               Positioned(
                 left: 14,
                 bottom: 82,
-                child: TinySenderComboPill(
+                child: GiftComboBanner(
                   sender: e.sender,
                   receiver: e.receiver,
-                  quantity: e.quantity,
-                  avatarUrl: e.senderAvatarUrl,
+                  giftIcon: e.giftIcon,
+                  comboCount: e.quantity * e.comboCount,
+                  senderAvatarUrl: e.senderAvatarUrl,
                 ),
               )
             else
@@ -115,28 +114,26 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
                               text: '✦  ${e.giftName}  ×${e.quantity}  •  FOR ${e.receiver.toUpperCase()}  ✦',
                             ),
                           ),
-                        Center(
-                          child: _HeroGift3D(
-                            progress: t,
-                            icon: e.giftIcon,
-                            name: e.giftName,
-                            quantity: e.quantity,
-                            seed: seed,
-                            scale: luxury ? 1.0 : medium ? .82 : .67,
-                            luxury: luxury,
-                            showName: medium,
-                          ),
-                        ),
-                        if (!luxury)
-                          Positioned(
-                            left: 22,
-                            right: 22,
-                            bottom: size.height * (medium ? .16 : .13),
-                            child: _ReceiverTag(
-                              receiver: e.receiver,
+                        if (luxury)
+                          Center(
+                            child: _HeroGift3D(
+                              progress: t,
+                              icon: e.giftIcon,
+                              name: e.giftName,
                               quantity: e.quantity,
-                              prominent: medium,
+                              seed: seed,
+                              scale: 1.0,
+                              luxury: true,
+                              showName: true,
                             ),
+                          )
+                        else
+                          _CurvedSeatGiftFlight(
+                            progress: t,
+                            size: size,
+                            icon: e.giftIcon,
+                            receiver: e.receiver,
+                            receiverAvatarUrl: e.receiverAvatarUrl,
                           ),
                       ],
                     ),
@@ -148,6 +145,83 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
       ),
     );
   }
+}
+
+
+class _CurvedSeatGiftFlight extends StatelessWidget {
+  const _CurvedSeatGiftFlight({
+    required this.progress, required this.size, required this.icon,
+    required this.receiver, this.receiverAvatarUrl,
+  });
+  final double progress;
+  final Size size;
+  final String icon, receiver;
+  final String? receiverAvatarUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = Offset(42, size.height - 145);
+    final control1 = Offset(size.width * .18, size.height * .35);
+    final control2 = Offset(size.width * .72, size.height * .20);
+    final end = Offset(size.width - 58, size.height * .34);
+    final t = Curves.easeInOutCubic.transform(progress);
+    final point = _cubic(start, control1, control2, end, t);
+    final burst = (progress > .82 ? (progress - .82) / .18 : 0.0).clamp(0.0, 1.0);
+    return Stack(children: [
+      Positioned.fill(child: CustomPaint(
+        painter: _CurvedGiftTrailPainter(start:start, control1:control1, control2:control2, end:end, progress:t),
+      )),
+      Positioned(
+        left: point.dx - 30, top: point.dy - 30,
+        child: Transform.rotate(
+          angle: (1-t) * -.32,
+          child: Transform.scale(
+            scale: .65 + .45 * Curves.easeOutBack.transform(t),
+            child: Text(icon, style: const TextStyle(fontSize: 52,
+              shadows:[Shadow(color:Color(0xFFFFD700),blurRadius:22)])),
+          ),
+        ),
+      ),
+      if (burst > 0)
+        Positioned(
+          left:end.dx-27, top:end.dy-27,
+          child: Opacity(opacity:burst, child: Container(
+            width:54,height:54,decoration:BoxDecoration(shape:BoxShape.circle,
+              border:Border.all(color:const Color(0xFFFFD700),width:2),
+              boxShadow:const [BoxShadow(color:Color(0xFFFFD700),blurRadius:24,spreadRadius:5)]),
+            alignment:Alignment.center,child:const Icon(Icons.auto_awesome,color:Color(0xFFFFE58A),size:30))),
+        ),
+      Positioned(left:end.dx-24,top:end.dy+35,child:Column(children:[
+        CircleAvatar(radius:18,backgroundImage:receiverAvatarUrl!=null&&receiverAvatarUrl!.isNotEmpty?NetworkImage(receiverAvatarUrl!):null,
+          child:receiverAvatarUrl==null||receiverAvatarUrl!.isEmpty?const Icon(Icons.person,size:18):null),
+        const SizedBox(height:3),
+        Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),
+          decoration:BoxDecoration(color:const Color(0xCC1A1625),borderRadius:BorderRadius.circular(9)),
+          child:Text(receiver,maxLines:1,overflow:TextOverflow.ellipsis,
+            style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w700))),
+      ])),
+    ]);
+  }
+
+  Offset _cubic(Offset a, Offset b, Offset c, Offset d, double t) {
+    final u=1-t;
+    return a*(u*u*u)+b*(3*u*u*t)+c*(3*u*t*t)+d*(t*t*t);
+  }
+}
+
+class _CurvedGiftTrailPainter extends CustomPainter {
+  const _CurvedGiftTrailPainter({required this.start,required this.control1,required this.control2,required this.end,required this.progress});
+  final Offset start,control1,control2,end;
+  final double progress;
+  @override
+  void paint(Canvas canvas,Size size) {
+    final path=Path()..moveTo(start.dx,start.dy)..cubicTo(control1.dx,control1.dy,control2.dx,control2.dy,end.dx,end.dy);
+    final metric=path.computeMetrics().first;
+    final partial=metric.extractPath(0,metric.length*progress);
+    canvas.drawPath(partial,Paint()..color=const Color(0x99FFD700)..style=PaintingStyle.stroke..strokeWidth=3..strokeCap=StrokeCap.round..maskFilter=const MaskFilter.blur(BlurStyle.normal,3));
+  }
+  @override
+  bool shouldRepaint(covariant _CurvedGiftTrailPainter old) => old.progress!=progress;
 }
 
 class _HeroGift3D extends StatelessWidget {
