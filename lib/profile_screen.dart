@@ -554,7 +554,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 5), const Icon(Icons.copy, color: Colors.white70, size: 13),
         ])),
         const SizedBox(height: 9),
-        StarMakerBadgeRow(
+        StarMakerClassicBadgeRow(
           level: level,
           vipLevel: vipLevel,
           vipActive: hasActiveVip,
