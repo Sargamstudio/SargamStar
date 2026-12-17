@@ -1,7 +1,5 @@
 name: SargamStar Web Preview
 
-# Each fresh workflow run creates exactly one Pages artifact. If deployment fails after upload, start a NEW run rather than rerunning only the failed deploy job, because reruns retain the earlier artifact.
-
 on:
   push:
     branches: [main]
@@ -10,19 +8,18 @@ on:
 permissions:
   contents: read
   actions: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -65,10 +62,16 @@ jobs:
         with:
           path: build/web
 
-      # GitHub's artifact metadata can lag briefly behind the successful upload.
-      - name: Wait for Pages artifact metadata
-        run: sleep 15
-
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
