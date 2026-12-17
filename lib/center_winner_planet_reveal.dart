@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'realistic_planet_widget.dart';
+import 'realistic_3d_planet_widget.dart';
 import 'star_treasure_profit_engine.dart';
 
 class CenterWinnerPlanetReveal extends StatefulWidget {
