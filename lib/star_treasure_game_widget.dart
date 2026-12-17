@@ -44,7 +44,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
    await spin.play(index);
    if(!mounted)return;
    setState((){
-    spinning=false;revealVisible=winner!=null;
+    spinning=false;settling=true;revealVisible=winner!=null;
     notice=wonCoins>0?'बधाई हो! आपको $wonCoins Gold Coins मिले।':winner==null?'इस राउंड में कोई जीत नहीं।':'अगली बार किस्मत आज़माएँ!';
     if(winner!=null){history.insert(0,winner!);if(history.length>8)history.removeLast();}
    });
