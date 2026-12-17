@@ -19,6 +19,7 @@ import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
 import 'widgets/noble_identity_badge.dart';
+import 'widgets/galaxy_cover_background.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -1732,6 +1733,27 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 ),
               ]),
               const SizedBox(height: 2),
+              if (profile['is_developer'] == true || profile['is_official'] == true ||
+                  profile['has_trending_song'] == true || profile['is_top_spender'] == true)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: GalaxyCoverBackground(
+                      height: 92,
+                      isDeveloper: profile['is_developer'] == true,
+                      isOfficial: profile['is_official'] == true,
+                      hasTrendingSong: profile['has_trending_song'] == true,
+                      isTopSpender: profile['is_top_spender'] == true,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 16,
+                            fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
+                      ),
+                    ),
+                  ),
+                ),
               _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? 'Member', isOwner: userId == widget.room.hostUserId),
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: Text(
