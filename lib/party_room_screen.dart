@@ -416,7 +416,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _roomEventsSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _treasureSubscription;
   Map<String, dynamic> _treasureState = {'current_exp': 0, 'target_exp': 5000, 'ready_at': null};
-  Timer? _treasureTick;
+  String? _guardianAngelAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _micRequestsSubscription;
   List<Map<String, dynamic>> _pendingMicRequests = <Map<String, dynamic>>[];
   String? _floatingReaction;
@@ -758,10 +758,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _treasureSubscription = _partyService.watchTreasureChest(widget.room.dbId).listen((rows) {
         if (mounted && rows.isNotEmpty) setState(() => _treasureState = rows.first);
       }, onError: (_) {});
-      _treasureTick?.cancel();
-      _treasureTick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
       _roomEventsSubscription = _partyService.watchRoomEvents(widget.room.dbId).listen((rows) {
         if (!mounted || rows.isEmpty) return;
         // Only process event IDs that were not present when this user joined.
@@ -1033,7 +1029,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _roomSettingsSubscription?.cancel();
     _roomEventsSubscription?.cancel();
     _treasureSubscription?.cancel();
-    _treasureTick?.cancel();
     _micRequestsSubscription?.cancel();
     _reactionTimer?.cancel();
     _giftTimer?.cancel();
@@ -2425,13 +2420,33 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final row = await db.from('party_room_guardian_angels').select('room_id,user_id,bid_amount,started_at,expires_at')
           .eq('room_id', widget.room.dbId).maybeSingle();
-      if (mounted) setState(() => _guardianAngel = row);
+      if (mounted) {
+        setState(() => _guardianAngel = row);
+        unawaited(_loadGuardianAngelAvatar(row));
+      }
     } catch (_) {}
     _guardianAngelSubscription = db.from('party_room_guardian_angels')
       .stream(primaryKey: ['room_id']).eq('room_id', widget.room.dbId).listen((rows) {
         if (!mounted) return;
-        setState(() => _guardianAngel = rows.isEmpty ? null : rows.first);
+        final next = rows.isEmpty ? null : rows.first;
+        setState(() => _guardianAngel = next);
+        unawaited(_loadGuardianAngelAvatar(next));
       }, onError: (_) {});
+  }
+
+
+  Future<void> _loadGuardianAngelAvatar(Map<String, dynamic>? angel) async {
+    final userId = angel?['user_id']?.toString() ?? '';
+    if (userId.isEmpty) {
+      if (mounted) setState(() => _guardianAngelAvatarUrl = null);
+      return;
+    }
+    try {
+      final row = await Supabase.instance.client.from('profiles')
+          .select('avatar_url').eq('id', userId).maybeSingle();
+      if (!mounted || _guardianAngel?['user_id']?.toString() != userId) return;
+      setState(() => _guardianAngelAvatarUrl = row?['avatar_url']?.toString());
+    } catch (_) {}
   }
 
   bool get _hasActiveGuardianAngel {
@@ -2514,10 +2529,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
             const Icon(Icons.air,color:Color(0xFF7ABCE4),size:14),
             if(active)
-              FutureBuilder<Map<String,dynamic>>(
-                future: Supabase.instance.client.from('profiles').select('avatar_url').eq('id',_guardianAngel!['user_id']).maybeSingle().then((row) => row ?? <String, dynamic>{}),
-                builder:(ctx,snap){final url=snap.data?['avatar_url']?.toString()??'';return CircleAvatar(radius:15,backgroundColor:const Color(0xFF322443),backgroundImage:url.isNotEmpty?CachedNetworkImageProvider(url, maxWidth: 100, maxHeight: 100):null,child:url.isEmpty?const Icon(Icons.person,color:Colors.white,size:17):null);}
-              )
+              CircleAvatar(radius:15,backgroundColor:const Color(0xFF322443),
+                backgroundImage: (_guardianAngelAvatarUrl?.isNotEmpty ?? false)
+                    ? CachedNetworkImageProvider(_guardianAngelAvatarUrl!, maxWidth: 100, maxHeight: 100) : null,
+                child: (_guardianAngelAvatarUrl?.isNotEmpty ?? false) ? null
+                    : const Icon(Icons.person,color:Colors.white,size:17))
             else const Icon(Icons.shield_moon,color:Color(0xFF6DB9E5),size:22),
             const Icon(Icons.air,color:Color(0xFF7ABCE4),size:14),
           ]),
@@ -3421,40 +3437,74 @@ class _ChatLine {
 
 
 
-class _RoomTreasureChest extends StatelessWidget {
-  const _RoomTreasureChest({required this.currentExp,required this.targetExp,required this.readyAt,required this.onClaim});
-  final int currentExp,targetExp;
+class _RoomTreasureChest extends StatefulWidget {
+  const _RoomTreasureChest({
+    required this.currentExp,
+    required this.targetExp,
+    required this.readyAt,
+    required this.onClaim,
+  });
+  final int currentExp, targetExp;
   final DateTime? readyAt;
   final VoidCallback onClaim;
-  @override Widget build(BuildContext context) {
-    final target=targetExp<=0?5000:targetExp;
-    final progress=(currentExp/target).clamp(0.0,1.0);
-    final seconds=readyAt==null?null:readyAt!.difference(DateTime.now()).inSeconds.clamp(0,10);
-    final ready=readyAt!=null && seconds==0;
-    return Material(color:Colors.transparent,child:SizedBox(width:72,
-      child:Padding(padding:const EdgeInsets.all(7),
-      child:Column(mainAxisSize:MainAxisSize.min,children:[
-        InkWell(
-          onTap: ready ? onClaim : null,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 42, height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFFFD36B).withOpacity(.13),
-              border: Border.all(color: const Color(0xFFFFD36B).withOpacity(.55)),
+
+  @override
+  State<_RoomTreasureChest> createState() => _RoomTreasureChestState();
+}
+
+class _RoomTreasureChestState extends State<_RoomTreasureChest> {
+  Timer? _clock;
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.readyAt != null) setState(() {});
+    });
+  }
+  @override
+  void didUpdateWidget(covariant _RoomTreasureChest oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.readyAt != widget.readyAt && mounted) setState(() {});
+  }
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) {
+    final target = widget.targetExp <= 0 ? 5000 : widget.targetExp;
+    final progress = (widget.currentExp / target).clamp(0.0, 1.0);
+    final seconds = widget.readyAt == null
+        ? null : widget.readyAt!.difference(DateTime.now()).inSeconds.clamp(0, 10);
+    final ready = widget.readyAt != null && seconds == 0;
+    return RepaintBoundary(child: Material(
+      color: Colors.transparent,
+      child: SizedBox(width: 72, child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          InkWell(
+            onTap: ready ? widget.onClaim : null,
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: 42, height: 42, alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFFFD36B).withOpacity(.13),
+                border: Border.all(color: const Color(0xFFFFD36B).withOpacity(.55)),
+              ),
+              child: Text(ready ? '🎁' : '🧰', style: const TextStyle(fontSize: 27)),
             ),
-            child: Text(ready ? '🎁' : '🧰', style: const TextStyle(fontSize: 27)),
           ),
-        ),
-        Text(ready?'CLAIM':seconds!=null?'Ready in ${seconds}s':'TREASURE',
-          style:const TextStyle(color:Color(0xFFFFD36B),fontSize:8,fontWeight:FontWeight.w900)),
-        const SizedBox(height:4),
-        ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:progress,minHeight:5,
-          backgroundColor:Colors.white12,color:const Color(0xFFFFC857))),
-        const SizedBox(height:2),
-        Text('$currentExp / $target',style:const TextStyle(color:Colors.white70,fontSize:7)),
-      ]))));
+          Text(ready ? 'CLAIM' : seconds != null ? 'Ready in ${seconds}s' : 'TREASURE',
+            style: const TextStyle(color: Color(0xFFFFD36B), fontSize: 8, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(
+            value: progress, minHeight: 5, backgroundColor: Colors.white12, color: const Color(0xFFFFC857))),
+          const SizedBox(height: 2),
+          Text('${widget.currentExp} / $target', style: const TextStyle(color: Colors.white70, fontSize: 7)),
+        ]),
+      )),
+    ));
   }
 }
