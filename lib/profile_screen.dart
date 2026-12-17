@@ -123,7 +123,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final expiryRaw = row['vip_expires_at']?.toString();
           vipExpiresAt = expiryRaw == null || expiryRaw.isEmpty
               ? null : DateTime.tryParse(expiryRaw);
-          isDeveloper = row['is_developer'] == true;
+          isDeveloper = row['is_developer'] == true ||
+              Supabase.instance.client.auth.currentUser?.appMetadata['isAppDeveloper'] == true;
           isOfficial = row['is_official'] == true;
           hasTrendingSong = row['has_trending_song'] == true;
           isTopSpender = row['is_top_spender'] == true;
@@ -265,7 +266,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       vipLevel = (profile?['vip_level'] as num?)?.toInt() ?? 0;
       final expiryRaw = profile?['vip_expires_at']?.toString();
       vipExpiresAt = expiryRaw == null || expiryRaw.isEmpty ? null : DateTime.tryParse(expiryRaw);
-      isDeveloper = profile?['is_developer'] == true;
+      isDeveloper = profile?['is_developer'] == true ||
+          authUser?.appMetadata['isAppDeveloper'] == true;
       isOfficial = profile?['is_official'] == true;
       hasTrendingSong = profile?['has_trending_song'] == true;
       isTopSpender = profile?['is_top_spender'] == true;
