@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'starmaker_badge_row.dart';
+import 'verified_singer_banner.dart';
+import 'profile_bottom_sheet.dart';
+
+/// Reusable 2020–2021-style Me screen. Connect these properties to the signed-in
+/// account/profile service; it deliberately contains no Firebase dependency.
+class MeProfileScreen extends StatelessWidget {
+  const MeProfileScreen({
+    super.key,
+    required this.nickname,
+    required this.userUid,
+    required this.level,
+    required this.vipLevel,
+    required this.vipActive,
+    required this.hasFamily,
+    this.familyName,
+    this.familyRole,
+    this.familyThumbnailUrl,
+    this.avatarUrl,
+    this.coverUrl,
+    this.hasActiveAvatarFrame = false,
+    this.isVerifiedSinger = false,
+    this.verifiedDetail,
+    this.followers = 0,
+    this.following = 0,
+    this.rank = 0,
+    this.gifts = 0,
+    this.onEditNickname,
+    this.onEditAvatar,
+    this.onAction,
+    this.onFamilyTap,
+    this.onTabChanged,
+    this.onSing,
+    this.selectedTab = 0,
+  });
+
+  final String nickname, userUid;
+  final int level, vipLevel;
+  final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
+  final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
+  final int followers, following, rank, gifts, selectedTab;
+  final VoidCallback? onEditNickname, onEditAvatar, onFamilyTap, onSing;
+  final ValueChanged<String>? onAction;
+  final ValueChanged<int>? onTabChanged;
+
+  static const vipRed = Color(0xFFFF3B5C);
+
+  @override
+  Widget build(BuildContext context) {
+    final name = nickname.trim().isEmpty ? 'Sargam Singer' : nickname.trim();
+    final uid = userUid.trim();
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Stack(children: [
+        Positioned.fill(child: _cover()),
+        SafeArea(child: Column(children: [
+          Expanded(child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _avatar(),
+                  const SizedBox(height: 13),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: vipActive && vipLevel >= 1 ? vipRed : Colors.white,
+                        fontSize: 19, fontWeight: FontWeight.w900))),
+                    const SizedBox(width: 7),
+                    InkWell(onTap: onEditNickname, child: const Icon(Icons.edit_rounded, size: 15, color: Colors.white)),
+                  ]),
+                  const SizedBox(height: 3),
+                  InkWell(
+                    onTap: uid.isEmpty ? null : () async {
+                      await Clipboard.setData(ClipboardData(text: uid));
+                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('UID copied')),
+                      );
+                    },
+                    child: Text('ID: $uid', style: const TextStyle(color: Colors.white, fontSize: 11.5)),
+                  ),
+                  const SizedBox(height: 6),
+                  StarMakerBadgeRow(level: level, vipLevel: vipLevel, vipActive: vipActive,
+                    hasFamily: hasFamily, familyName: familyName),
+                  VerifiedSingerBanner(isVerifiedSinger: isVerifiedSinger, detail: verifiedDetail),
+                ]),
+              ),
+              const SizedBox(height: 20),
+              ProfileBottomSheet(
+                followers: followers, following: following, rank: rank, gifts: gifts,
+                hasFamily: hasFamily, familyName: familyName, familyRole: familyRole,
+                familyThumbnailUrl: familyThumbnailUrl, onFamilyTap: onFamilyTap,
+                onAction: onAction, onTabChanged: onTabChanged, onSing: onSing,
+                selectedTab: selectedTab,
+              ),
+            ]),
+          )),
+        ])),
+      ]),
+    );
+  }
+
+  Widget _cover() {
+    final url = coverUrl?.trim() ?? '';
+    if (url.isNotEmpty) return Image.network(url, fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _coverFallback());
+    return _coverFallback();
+  }
+
+  Widget _coverFallback() => Container(
+    decoration: const BoxDecoration(gradient: LinearGradient(
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [Color(0xFF35313A), Color(0xFF15131A)],
+    )),
+  );
+
+  Widget _avatar() {
+    final url = avatarUrl?.trim() ?? '';
+    final photo = url.isEmpty
+      ? const CircleAvatar(radius: 36, backgroundColor: Color(0xFF51435F),
+          child: Icon(Icons.person, color: Colors.white, size: 38))
+      : CircleAvatar(radius: 36, backgroundImage: NetworkImage(url));
+    if (!hasActiveAvatarFrame) return InkWell(onTap: onEditAvatar, child: photo);
+    return InkWell(onTap: onEditAvatar, child: Stack(alignment: Alignment.center, children: [
+      Container(width: 92, height: 92, decoration: const BoxDecoration(shape: BoxShape.circle,
+        gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)]))),
+      Container(width: 78, height: 78, padding: const EdgeInsets.all(3),
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
+        child: ClipOval(child: url.isEmpty
+          ? const ColoredBox(color: Color(0xFF51435F), child: Icon(Icons.person, color: Colors.white, size: 38))
+          : Image.network(url, fit: BoxFit.cover))),
+    ]));
+  }
+}
