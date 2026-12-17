@@ -13,7 +13,7 @@ import 'services/party_voice_service.dart';
 import 'onboarding_auth_screen.dart';
 import 'widgets/gift_animation_overlay.dart';
 import 'widgets/gift_animation_queue_manager.dart';
-import 'global_gift_box.dart';
+import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 
 const Color _partyBg = Color(0xFF101018);
