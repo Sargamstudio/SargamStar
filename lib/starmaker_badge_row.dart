@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Classic compact StarMaker-style profile badge strip.
 /// Order is fixed: diamond-cut level, always-visible VIP, optional family.
-class StarMakerBadgeRow extends StatelessWidget {
-  const StarMakerBadgeRow({
+class StarMakerClassicBadgeRow extends StatelessWidget {
+  const StarMakerClassicBadgeRow({
     super.key,
     required this.level,
     required this.vipLevel,
@@ -22,8 +22,8 @@ class StarMakerBadgeRow extends StatelessWidget {
   final VoidCallback? onLevelTap;
   final VoidCallback? onVipTap;
 
-  static const double badgeHeight = 17;
-  static const double spacing = 5;
+  static const double badgeHeight = 18;
+  static const double spacing = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -54,25 +54,22 @@ class _LevelBadge extends StatelessWidget {
 
   List<Color> _colors(int value) {
     if (value < 10) {
-      return const [Color(0xFF4CD964), Color(0xFF28A745)];
+      return const [Color(0xFF20BFA5), Color(0xFF087F68)];
     }
     if (value < 20) {
-      return const [Color(0xFF5AC8FA), Color(0xFF007AFF)];
+      return const [Color(0xFF56C8FF), Color(0xFF1455B8)];
     }
     if (value < 30) {
-      return const [Color(0xFFAF52DE), Color(0xFF5856D6)];
+      return const [Color(0xFFB46BFF), Color(0xFF5426A8)];
     }
     if (value < 40) {
-      return const [Color(0xFFFFCC00), Color(0xFFFF9500)];
+      return const [Color(0xFFFF58B7), Color(0xFFB51E82)];
     }
     if (value < 50) {
-      return const [Color(0xFFFF5E3A), Color(0xFFC8371A)];
+      return const [Color(0xFFFF684F), Color(0xFFB92827)];
     }
-    return const [
-      Color(0xFFD9381E),
-      Color(0xFFFF007A),
-      Color(0xFFFFB800),
-    ];
+    if (value < 60) return const [Color(0xFFB85D3B), Color(0xFFE08E6D)];
+    return const [Color(0xFFFFE08A), Color(0xFFB98524), Color(0xFFFFF0B8)];
   }
 
   @override
@@ -82,17 +79,17 @@ class _LevelBadge extends StatelessWidget {
     return _BadgeTap(
       onTap: onTap,
       child: SizedBox(
-        height: 19,
+        height: 22,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: 9,
+              left: 10,
               right: 0,
               top: 1,
               child: Container(
                 height: 17,
-                padding: const EdgeInsets.only(left: 13, right: 7),
+                padding: const EdgeInsets.only(left: 14, right: 8),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: palette,
@@ -128,7 +125,7 @@ class _LevelBadge extends StatelessWidget {
               left: 0,
               top: 0,
               child: CustomPaint(
-                size: const Size(19, 19),
+                size: const Size(22, 22),
                 painter: _DiamondPainter(
                   palette: palette,
                   tier: value < 10 ? 0 :
@@ -276,20 +273,10 @@ class _VipBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final vip = level.clamp(1, 4);
     final colors = !active
-        ? [Colors.white.withValues(alpha: .25), Colors.white.withValues(alpha: .18)]
-        : vip <= 2
-            ? const [Color(0xFFFFE259), Color(0xFFFFA751)]
-            : vip == 3
-                ? const [Color(0xFFFFD700), Color(0xFFFF6B00)]
-                : const [Color(0xFFE8EEF5), Color(0xFFFFD700)];
+        ? [Colors.white.withValues(alpha: .08), Colors.white.withValues(alpha: .04)]
+        : const [Color(0xFF1A1512), Color(0xFF1A1512)];
 
-    final textColor = !active
-        ? Colors.white
-        : vip <= 2
-            ? const Color(0xFF4A2500)
-            : vip == 4
-                ? const Color(0xFF392B16)
-                : Colors.white;
+    final textColor = active ? const Color(0xFFFFD166) : Colors.white70;
 
     return _BadgeTap(
       onTap: onTap,
@@ -382,7 +369,7 @@ class _FamilyBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final emojiColors = _FamilyEmojiColors.detect(name);
     final palette = emojiColors.isEmpty
-        ? const [Color(0xFF2196F3), Color(0xFF1565C0)]
+        ? const [Color(0xFF3A86FF), Color(0xFF8338EC)]
         : emojiColors;
     final hasLeadingEmoji = _FamilyEmojiColors.hasLeadingEmoji(name);
 
@@ -405,10 +392,8 @@ class _FamilyBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!hasLeadingEmoji) ...[
-            const Icon(Icons.shield_rounded, size: 10, color: Colors.white),
-            const SizedBox(width: 3),
-          ],
+          const Icon(Icons.groups_rounded, size: 10, color: Colors.white),
+          const SizedBox(width: 3),
           Flexible(
             child: Text(
               name,
@@ -440,7 +425,7 @@ class _FamilyEmojiColors {
 
   static List<Color> detect(String text) {
     final colors = <Color>[];
-    if (_contains(text, '🔥❤️🌟👑☀️')) colors.addAll(warm);
+    if (_contains(text, '🔥❤️👑⭐')) colors.addAll(warm);
     if (_contains(text, '🍀🌿🌱🌳')) colors.addAll(green);
     if (_contains(text, '💜🔮🦄💟')) colors.addAll(purple);
     if (_contains(text, '🐝⚡💛🌻')) colors.addAll(amber);
@@ -475,3 +460,7 @@ class _BadgeTap extends StatelessWidget {
         child: child,
       );
 }
+
+
+/// Backwards-compatible name for existing profile integrations.
+typedef StarMakerBadgeRow = StarMakerClassicBadgeRow;
