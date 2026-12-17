@@ -132,7 +132,7 @@ class ProfileService {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
     final row = await _client.from('profiles')
-        .select('sid,display_name,bio,gender,age,avatar_url,cover_url,vip_level,vip_expires_at')
+        .select('sid,display_name,bio,gender,age,avatar_url,cover_url,vip_level,vip_expires_at,cover_preset_index,interest_tags')
         .eq('id', user.id)
         .maybeSingle();
     if (row == null) return null;
@@ -152,6 +152,8 @@ class ProfileService {
     required String bio,
     required String gender,
     required int? age,
+    int? coverPresetIndex,
+    List<String>? interestTags,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
@@ -169,10 +171,38 @@ class ProfileService {
       'bio': bio.trim(),
       'gender': gender,
       'age': age,
+      if (coverPresetIndex != null) 'cover_preset_index': coverPresetIndex,
+      if (interestTags != null) 'interest_tags': interestTags,
     }, onConflict: 'id');
     await saveDisplayName(cleanName);
+    final confirmed = await _client.from('profiles').select('display_name').eq('id', user.id).single();
+    if ((confirmed['display_name'] as String?) != cleanName) throw StateError('Profile save could not be confirmed.');
   }
 
+
+
+  Future<void> saveProfilePreferences({int? coverPresetIndex, List<String>? interestTags}) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    if (coverPresetIndex == null && interestTags == null) return;
+    if (coverPresetIndex != null && (coverPresetIndex < 0 || coverPresetIndex > 3)) {
+      throw const FormatException('Invalid cover preset.');
+    }
+    if (interestTags != null && interestTags.length > 20) {
+      throw const FormatException('You can save up to 20 interest tags.');
+    }
+    await _client.from('profiles').update({
+      if (coverPresetIndex != null) 'cover_preset_index': coverPresetIndex,
+      if (interestTags != null) 'interest_tags': interestTags,
+    }).eq('id', user.id);
+    final confirmed = await _client.from('profiles').select('cover_preset_index,interest_tags').eq('id', user.id).single();
+    if (coverPresetIndex != null && (confirmed['cover_preset_index'] as num?)?.toInt() != coverPresetIndex) {
+      throw StateError('Cover preset save could not be confirmed.');
+    }
+    if (interestTags != null && (confirmed['interest_tags'] as List?)?.length != interestTags.length) {
+      throw StateError('Interest tags save could not be confirmed.');
+    }
+  }
 
   Future<void> sendFriendRequestBySid(String targetSid) async {
     final user = _client.auth.currentUser;
