@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'starmaker_badge_row.dart';
 import 'verified_singer_banner.dart';
@@ -110,15 +111,17 @@ class MeProfileScreen extends StatelessWidget {
 
   Widget _cover() {
     if (isDeveloper || isOfficial || hasTrendingSong || isTopSpender) {
-      return GalaxyCoverBackground(
+      return RepaintBoundary(child: GalaxyCoverBackground(
         isDeveloper: isDeveloper, isOfficial: isOfficial,
         hasTrendingSong: hasTrendingSong, isTopSpender: isTopSpender,
         height: 250,
-      );
+      ));
     }
     final url = coverUrl?.trim() ?? '';
-    if (url.isNotEmpty) return Image.network(url, fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => _coverFallback());
+    if (url.isNotEmpty) return CachedNetworkImage(imageUrl: url, fit: BoxFit.cover,
+      memCacheWidth: 800, memCacheHeight: 1200,
+      placeholder: (_, __) => _coverFallback(),
+      errorWidget: (_, __, ___) => _coverFallback());
     return _coverFallback();
   }
 
@@ -134,7 +137,7 @@ class MeProfileScreen extends StatelessWidget {
     final photo = url.isEmpty
       ? const CircleAvatar(radius: 36, backgroundColor: Color(0xFF51435F),
           child: Icon(Icons.person, color: Colors.white, size: 38))
-      : CircleAvatar(radius: 36, backgroundImage: NetworkImage(url));
+      : CircleAvatar(radius: 36, backgroundImage: CachedNetworkImageProvider(url, maxWidth: 150, maxHeight: 150));
     if (!hasActiveAvatarFrame) return InkWell(onTap: onEditAvatar, child: photo);
     return InkWell(onTap: onEditAvatar, child: Stack(alignment: Alignment.center, children: [
       Container(width: 92, height: 92, decoration: const BoxDecoration(shape: BoxShape.circle,
@@ -143,7 +146,7 @@ class MeProfileScreen extends StatelessWidget {
         decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
         child: ClipOval(child: url.isEmpty
           ? const ColoredBox(color: Color(0xFF51435F), child: Icon(Icons.person, color: Colors.white, size: 38))
-          : Image.network(url, fit: BoxFit.cover))),
+          : CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, memCacheWidth: 150, memCacheHeight: 150))),
     ]));
   }
 }
