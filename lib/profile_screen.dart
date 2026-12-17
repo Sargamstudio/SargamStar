@@ -15,6 +15,8 @@ import 'services/profile_service.dart';
 import 'services/recording_cloud_service.dart';
 import 'family_system_screen.dart';
 import 'me_games_section.dart';
+import 'starmaker_badge_row.dart';
+import 'verified_singer_banner.dart';
 import 'daily_task_screen.dart';
 
 String generate16DigitSid() {
@@ -45,6 +47,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int level = 1, exp = 0, coins = 0, diamonds = 0, vipLevel = 0;
   int followers = 0, following = 0, userStars = 0;
   bool checkedIn = false;
+  bool hasActiveAvatarFrame = false;
+  bool isVerifiedSinger = false;
+  DateTime? vipExpiresAt;
+  bool get hasActiveVip => vipLevel >= 1 &&
+      (vipExpiresAt == null || vipExpiresAt!.isAfter(DateTime.now()));
   int tab = 0;
   bool busy = true;
   List<Map<String, dynamic>> songs = [];
@@ -170,6 +177,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       diamonds = stats?['diamonds'] ?? UserSession.instance.userDiamonds;
       level = progress?['level'] ?? UserSession.instance.userLevel;
       vipLevel = (profile?['vip_level'] as num?)?.toInt() ?? 0;
+      final expiryRaw = profile?['vip_expires_at']?.toString();
+      vipExpiresAt = expiryRaw == null || expiryRaw.isEmpty ? null : DateTime.tryParse(expiryRaw);
+      hasActiveAvatarFrame = profile?['has_active_avatar_frame'] == true ||
+          profile?['has_active_room_level_frame'] == true;
+      isVerifiedSinger = profile?['is_verified_singer'] == true;
       exp = progress?['exp'] ?? 0;
       checkedIn = progress?['checkin'] == 1;
       songs = recordings ?? [];
@@ -518,17 +530,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ])),
       Positioned(left: 20, right: 16, top: 88, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
-          Positioned(left: -13, child: Icon(Icons.air, color: const Color(0xFF55C9E8).withOpacity(.9), size: 34)),
-          Positioned(right: -13, child: Transform.flip(flipX: true, child: Icon(Icons.air, color: const Color(0xFF55C9E8).withOpacity(.9), size: 34))),
-          InkWell(onTap: () => _showPhotoViewer(cover: false), borderRadius: BorderRadius.circular(50), child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)]), child: _avatar(36))),
-          Positioned(bottom: -7, child: Transform.rotate(angle: .785, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: const Color(0xFF25C8E8), border: Border.all(color: gold, width: 1.5), borderRadius: BorderRadius.circular(2)))))
-        ]),
+        InkWell(
+          onTap: () => _showPhotoViewer(cover: false),
+          borderRadius: BorderRadius.circular(50),
+          child: hasActiveAvatarFrame
+              ? Stack(alignment: Alignment.center, children: [
+                  Container(width: 88, height: 88, decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)]),
+                  )),
+                  Container(width: 76, height: 76, padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
+                    child: ClipOval(child: _avatar(35))),
+                ])
+              : _avatar(36),
+        ),
         const SizedBox(height: 13),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: vipLevel > 0 ? const Color(0xFFFF2E4D) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
+          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
           const SizedBox(width: 7),
-          InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(6), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.edit_note, color: Colors.white, size: 18))),
+          InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(6), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.edit_rounded, color: Colors.white, size: 15))),
         ]),
         const SizedBox(height: 4),
         InkWell(onTap: _copySid, child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -536,28 +557,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 5), const Icon(Icons.copy, color: Colors.white70, size: 13),
         ])),
         const SizedBox(height: 9),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          _StarMakerLevelBadge(level: level, onTap: _levelSheet),
-          if (vipLevel > 0) ...[
-            const SizedBox(width: 6),
-            _StarMakerVipBadge(vipLevel: vipLevel, onTap: _vipSheet),
-          ],
-          if (activeFamilyTag != null && activeFamilyTag!.trim().isNotEmpty) ...[
-            const SizedBox(width: 6),
-            _FamilyTagBadge(tag: activeFamilyTag!),
-          ],
-        ]),
-        const SizedBox(height: 5),
-        InkWell(onTap: _levelSheet, borderRadius: BorderRadius.circular(8), child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.track_changes_rounded, color: Colors.white, size: 13),
-            const SizedBox(width: 4),
-            SizedBox(width: 72, child: ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: (exp / 2000).clamp(0.0, 1.0), minHeight: 4, color: gold, backgroundColor: Colors.white30))),
-            const SizedBox(width: 5),
-            Text('$exp / 2000 EXP', style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w700)),
-          ]),
-        )),
+        StarMakerBadgeRow(
+          level: level,
+          vipLevel: vipLevel,
+          vipActive: hasActiveVip,
+          hasFamily: activeFamilyTag != null && activeFamilyTag!.trim().isNotEmpty,
+          familyName: activeFamilyTag,
+          onLevelTap: _levelSheet,
+          onVipTap: _vipSheet,
+        ),
+        VerifiedSingerBanner(
+          isVerifiedSinger: isVerifiedSinger,
+          detail: activeFamilyTag,
+        ),
         const SizedBox(height: 8),
       ])),
     ]),
