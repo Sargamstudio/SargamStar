@@ -52,6 +52,7 @@ class UserProfileScreen extends StatelessWidget {
             familyName: familyName,
             avatarUrl: p['avatar_url'] as String?,
             coverUrl: p['cover_url'] as String?,
+            bio: p['bio'] as String? ?? '',
             hasActiveAvatarFrame: p['has_active_avatar_frame'] == true ||
                 p['has_active_room_level_frame'] == true,
             followers: (p['followers_count'] as num?)?.toInt() ?? 0,
