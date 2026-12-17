@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'starmaker_badge_row.dart';
 import 'verified_singer_banner.dart';
 import 'profile_bottom_sheet.dart';
@@ -26,6 +27,7 @@ class MeProfileScreen extends StatelessWidget {
     this.hasActiveAvatarFrame = false,
     this.isVerifiedSinger = false,
     this.isDeveloper = false,
+    this.isAppDeveloper = false,
     this.isOfficial = false,
     this.hasTrendingSong = false,
     this.isTopSpender = false,
@@ -46,7 +48,7 @@ class MeProfileScreen extends StatelessWidget {
   final String nickname, userUid;
   final int level, vipLevel;
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
-  final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender;
+  final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender, isAppDeveloper;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
   final String bio;
   final int followers, following, rank, gifts, selectedTab;
@@ -94,6 +96,39 @@ class MeProfileScreen extends StatelessWidget {
                   StarMakerBadgeRow(level: level, vipLevel: vipLevel, vipActive: vipActive,
                     hasFamily: hasFamily, familyName: familyName),
                   VerifiedSingerBanner(isVerifiedSinger: isVerifiedSinger, detail: verifiedDetail),
+                  if (isAppDeveloper && !isOfficial)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFD4AF37),
+                          foregroundColor: const Color(0xFF172B63),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () async {
+                          try {
+                            final response = await Supabase.instance.client.functions.invoke(
+                              'sargam-account-admin',
+                              body: {'action': 'activate_my_official'},
+                            );
+                            final data = response.data;
+                            if (!context.mounted) return;
+                            final ok = data is Map && data['success'] == true && data['official'] == true;
+                            final message = ok
+                                ? 'Official status activated. Profile is updating.'
+                                : (data is Map ? (data['error']?.toString() ?? 'Could not activate Official status.') : 'Could not activate Official status.');
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Official activation failed: $e')),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.verified, size: 17),
+                        label: const Text('Activate Official ID'),
+                      ),
+                    ),
                 ]),
               ),
               const SizedBox(height: 20),
