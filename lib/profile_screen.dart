@@ -519,7 +519,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _avatar(double radius) => CircleAvatar(
     radius: radius, backgroundColor: const Color(0xFF51435F),
-    backgroundImage: avatarUrl == null || avatarUrl!.isEmpty ? null : NetworkImage(avatarUrl!),
+    backgroundImage: avatarUrl == null || avatarUrl!.isEmpty ? null : CachedNetworkImageProvider(avatarUrl!, maxWidth: 150, maxHeight: 150),
     child: avatarUrl == null || avatarUrl!.isEmpty ? Icon(Icons.person, size: radius, color: Colors.white70) : null,
   );
 
