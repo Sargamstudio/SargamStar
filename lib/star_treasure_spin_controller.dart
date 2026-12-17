@@ -11,15 +11,6 @@ class StarTreasureSpinController {
   int winningPlanetIndex = 0;
   bool get isAnimating => animation.isAnimating;
 
-  // 8 fast steps (45ms), 8 steady steps (75ms), then 8 progressively
-  // slower steps. The durations are normalized to the 3.5s total.
-  static const List<int> _stepMs = <int>[
-    45,45,45,45,45,45,45,45,
-    75,75,75,75,75,75,75,75,
-    120,150,180,220,260,310,380,520,
-  ];
-  static const int _baseTotal = 0; // computed from the immutable step list
-
   /// Exactly 24 eighth-turns (three complete clockwise revolutions).
   /// Ease-out cubic starts quickly and decelerates continuously to a clean stop.
   double get turns => 24.0 * Curves.easeOutCubic.transform(
