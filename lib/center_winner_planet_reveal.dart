@@ -35,7 +35,7 @@ class _CenterWinnerPlanetRevealState extends State<CenterWinnerPlanetReveal>
             width:132,height:132,decoration:BoxDecoration(shape:BoxShape.circle,
               gradient:const SweepGradient(colors:[Color(0x00FFD76B),Color(0xFFFFD76B),Color(0xFFFF70C8),Color(0x00FFD76B)]),
               boxShadow:[BoxShadow(color:Color(widget.planet.color).withOpacity(.55),blurRadius:28,spreadRadius:7)]),
-            padding:12,child:Center(child:RealisticPlanetWidget(planet:widget.planet,size:104,selected:true,stake:0)))),
+            padding:const EdgeInsets.all(12),child:Center(child:RealisticPlanetWidget(planet:widget.planet,size:104,selected:true,stake:0)))),
           const SizedBox(height:5),
           Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),
             decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFFFD76B),Color(0xFFFF70C8)]),borderRadius:BorderRadius.circular(18)),
