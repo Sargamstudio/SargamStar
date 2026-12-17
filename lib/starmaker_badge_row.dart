@@ -92,27 +92,36 @@ class _VipBadge extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => _BadgeTap(
-    onTap: onTap,
-    child: Container(
-      height: StarMakerBadgeRow.badgeHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFF17130D),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFFD7B76A), width: .8),
-        boxShadow: const [BoxShadow(color: Color(0x553A2600), blurRadius: 3)],
+  Widget build(BuildContext context) {
+    final colors = switch (level) {
+      1 => const [Color(0xFFB51D2E), Color(0xFFFF7657)], // red-orange
+      2 => const [Color(0xFF607D9D), Color(0xFFD8E8F5)], // silver-blue
+      3 => const [Color(0xFF9B6A12), Color(0xFFFFE08A)], // royal gold
+      _ => const [Color(0xFF720D24), Color(0xFFFFC85A)], // crimson-gold
+    };
+    return _BadgeTap(
+      onTap: onTap,
+      child: Container(
+        height: StarMakerBadgeRow.badgeHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: colors),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: const Color(0xFFFFE4A3), width: .7),
+          boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .32), blurRadius: 3)],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(level == 4 ? Icons.workspace_premium_rounded : Icons.stars_rounded,
+            size: 11, color: Colors.white),
+          const SizedBox(width: 3),
+          Text('VIP $level', style: const TextStyle(
+            color: Colors.white, fontSize: 9.5, height: 1,
+            fontWeight: FontWeight.w900,
+          )),
+        ]),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.workspace_premium_rounded, size: 11, color: Color(0xFFFFD978)),
-        const SizedBox(width: 3),
-        Text('VIP $level', style: const TextStyle(
-          color: Color(0xFFFFD978), fontSize: 9.5, height: 1,
-          fontWeight: FontWeight.w900,
-        )),
-      ]),
-    ),
-  );
+    );
+  }
 }
 
 class _FamilyBadge extends StatelessWidget {
