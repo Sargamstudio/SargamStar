@@ -122,7 +122,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   bool _loading = true;
-  bool _sending = false;\n  String? _myAvatarUrl;\n  bool _myHasAvatarFrame = false;
+  bool _sending = false;
 
   @override
   void initState() {
