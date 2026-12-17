@@ -61,7 +61,7 @@ class MeProfileScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(children: [
-        Positioned.fill(child: _cover()),
+        Positioned(top: 0, left: 0, right: 0, height: 250, child: _cover()),
         SafeArea(child: Column(children: [
           Expanded(child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
