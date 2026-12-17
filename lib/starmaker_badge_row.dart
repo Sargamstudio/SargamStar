@@ -31,7 +31,7 @@ class StarMakerClassicBadgeRow extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _LevelBadge(level: level, onTap: onLevelTap),
+        StarMakerLevelBadge(level: level, onTap: onLevelTap),
         const SizedBox(width: spacing),
         _VipBadge(
           active: vipActive,
@@ -47,8 +47,8 @@ class StarMakerClassicBadgeRow extends StatelessWidget {
   }
 }
 
-class _LevelBadge extends StatelessWidget {
-  const _LevelBadge({required this.level, this.onTap});
+class StarMakerLevelBadge extends StatelessWidget {
+  const StarMakerLevelBadge({super.key, required this.level, this.onTap});
   final int level;
   final VoidCallback? onTap;
 
