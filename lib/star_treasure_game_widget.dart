@@ -53,7 +53,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
    setState(()=>revealVisible=false);
    await Future.delayed(const Duration(milliseconds:450));
    if(mounted)await openRound();
-  } catch(e) {if(mounted)setState(()=>{notice=e.toString();round=null;loading=false;spinning=false;settling=false;});}
+  } catch(e) {if(mounted)setState((){notice=e.toString();round=null;loading=false;spinning=false;settling=false;});}
  }
  Future<void> clearBets() async {if(round==null||spinning||settling)return;try{final b=await service.clearBets(round!['round_id'].toString());if(!mounted)return;setState((){balance=b;bets.clear();notice='इस राउंड के सभी बेट वापस कर दिए गए।';});SargamAppState.instance.updateProfile(gold:b);}catch(e){if(mounted)setState(()=>notice=e.toString());}}
  Future<void> repeatBets() async {if(previous.isEmpty||spinning||settling||seconds<=0)return;for(final entry in previous.entries){var left=entry.value;for(final c in [100,50,10,5,1]){while(left>=c&&balance>=c){final b=await service.placeBet(entry.key,c,widget.roomId);if(!mounted)return;setState((){balance=b;bets[entry.key]=(bets[entry.key]??0)+c;});left-=c;}}}if(mounted)SargamAppState.instance.updateProfile(gold:balance);}
