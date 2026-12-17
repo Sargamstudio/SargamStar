@@ -21,6 +21,7 @@ import 'services/upi_payment_service.dart';
 import 'diamond_withdraw_screen.dart';
 import 'admin_withdraw_screen.dart';
 import 'noble_store_screen.dart';
+import 'widgets/noble_identity_badge.dart';
 
 String generate16DigitSid() {
   final r = Random.secure();
@@ -48,6 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? avatarUrl;
   String? coverUrl;
   String? activeFamilyTag;
+  String? activeNobleEffect;
   int coverPresetIndex = 0;
   int level = 1, exp = 0, coins = 0, diamonds = 0, vipLevel = 0;
   int followers = 0, following = 0, userStars = 0;
@@ -180,6 +182,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final savedTags = profile?['interest_tags'];
       if (savedTags is List) tags = savedTags.map((v) => v.toString()).where((v) => v.trim().isNotEmpty).toList();
       activeFamilyTag = familyTag;
+      activeNobleEffect = nobleEffectLabels.containsKey(validNobleCode) ? validNobleCode : null;
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
       userStars = stats?['user_stars'] ?? stats?['gift_value'] ?? 0;
