@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -63,6 +64,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       (vipExpiresAt == null || vipExpiresAt!.isAfter(DateTime.now()));
   int tab = 0;
   bool busy = true;
+  StreamSubscription<List<Map<String, dynamic>>>? _profileSubscription;
   List<Map<String, dynamic>> songs = [];
   final List<Map<String, dynamic>> moments = [
     {'caption':'Aaj dil se ek naya geet ❤️', 'time':'2 hours ago', 'likes':128, 'liked':false, 'comments':<String>[], 'tone':0},
@@ -96,6 +98,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _load();
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid != null) {
+      _profileSubscription = Supabase.instance.client
+          .from('profiles').stream(primaryKey: ['id']).eq('id', uid)
+          .listen((rows) {
+        if (!mounted || rows.isEmpty) return;
+        final row = rows.first;
+        setState(() {
+          final savedName = row['display_name']?.toString().trim() ?? '';
+          if (savedName.isNotEmpty) name = savedName;
+          bio = row['bio']?.toString() ?? '';
+          gender = row['gender']?.toString() ?? gender;
+          age = (row['age'] as num?)?.toInt();
+          avatarUrl = row['avatar_url']?.toString();
+          coverUrl = row['cover_url']?.toString();
+          coverPresetIndex = (row['cover_preset_index'] as num?)?.toInt() ?? 0;
+          final savedTags = row['interest_tags'];
+          if (savedTags is List) {
+            tags = savedTags.map((v) => v.toString())
+                .where((v) => v.trim().isNotEmpty).toList();
+          }
+          vipLevel = (row['vip_level'] as num?)?.toInt() ?? 0;
+          final expiryRaw = row['vip_expires_at']?.toString();
+          vipExpiresAt = expiryRaw == null || expiryRaw.isEmpty
+              ? null : DateTime.tryParse(expiryRaw);
+          isDeveloper = row['is_developer'] == true;
+          isOfficial = row['is_official'] == true;
+          hasTrendingSong = row['has_trending_song'] == true;
+          isTopSpender = row['is_top_spender'] == true;
+          hasActiveAvatarFrame = row['has_active_avatar_frame'] == true ||
+              row['has_active_room_level_frame'] == true;
+        });
+      }, onError: (Object error) {
+        debugPrint('SargamStar profile realtime stream: $error');
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _profileSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
