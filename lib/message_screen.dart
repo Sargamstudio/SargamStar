@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'widgets/sargam_ad_banner.dart';
 import 'services/direct_message_service.dart';
 import 'sargam_social_messaging_addons.dart';
@@ -76,7 +77,7 @@ class _MessageScreenState extends State<MessageScreen> {
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
           leading: Stack(children: [
             CircleAvatar(radius: 25, backgroundColor: chat.color,
-              backgroundImage: (chat.avatarUrl?.trim().isNotEmpty ?? false) ? NetworkImage(chat.avatarUrl!.trim()) : null,
+              backgroundImage: (chat.avatarUrl?.trim().isNotEmpty ?? false) ? CachedNetworkImageProvider(chat.avatarUrl!.trim(), maxWidth: 150, maxHeight: 150) : null,
               child: (chat.avatarUrl?.trim().isNotEmpty ?? false) ? null : Text(chat.initial, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w900))),
             if (chat.online) const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 6, backgroundColor: Colors.white, child: CircleAvatar(radius: 4, backgroundColor: Color(0xFF35B779)))),
           ]),
@@ -156,7 +157,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     final avatar = CircleAvatar(
       radius: radius,
       backgroundColor: widget.color,
-      backgroundImage: cleanUrl.isEmpty ? null : NetworkImage(cleanUrl),
+      backgroundImage: cleanUrl.isEmpty ? null : CachedNetworkImageProvider(cleanUrl, maxWidth: 150, maxHeight: 150),
       child: cleanUrl.isEmpty ? Text(initial.isEmpty ? 'S' : initial[0].toUpperCase(),
         style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w900)) : null,
     );
@@ -323,7 +324,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     body: Column(children: [
       Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _messages.isEmpty
         ? const Center(child: Text('No messages yet. Say hello!'))
-        : ListView.builder(padding: const EdgeInsets.all(14), itemCount: _messages.length, itemBuilder: (_, i) {
+        : ListView.builder(padding: const EdgeInsets.all(14), cacheExtent: 500, itemCount: _messages.length, itemBuilder: (_, i) {
             final message = _messages[i];
             final mine = message['mine'] == true;
             final bubble = Container(
