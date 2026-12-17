@@ -6,11 +6,12 @@ import 'star_treasure_profit_engine.dart';
 class CenterWinnerPlanetReveal extends StatefulWidget {
   const CenterWinnerPlanetReveal({
     super.key, required this.planet, required this.multiplier,
-    required this.wonCoins, required this.visible,
+    required this.wonCoins, required this.visible, required this.orbitOffset,
   });
   final TreasurePlanet planet;
   final int multiplier, wonCoins;
   final bool visible;
+  final Offset orbitOffset;
 
   @override
   State<CenterWinnerPlanetReveal> createState() => _CenterWinnerPlanetRevealState();
@@ -29,7 +30,9 @@ class _CenterWinnerPlanetRevealState extends State<CenterWinnerPlanetReveal>
   @override Widget build(BuildContext context) => IgnorePointer(
     child: AnimatedBuilder(animation:_a,builder:(context,child){
       final t=Curves.easeOutBack.transform(_a.value);
-      return Opacity(opacity:_a.value.clamp(0.0,1.0),child:Transform.scale(
+      return Opacity(opacity:_a.value.clamp(0.0,1.0),child:Transform.translate(
+       offset:Offset.lerp(widget.orbitOffset,Offset.zero,t)!,
+       child:Transform.scale(
         scale:.82+.38*t,child:Column(mainAxisSize:MainAxisSize.min,children:[
           Transform.rotate(angle:_a.value*math.pi*.18,child:Container(
             width:132,height:132,decoration:BoxDecoration(shape:BoxShape.circle,
@@ -41,6 +44,6 @@ class _CenterWinnerPlanetRevealState extends State<CenterWinnerPlanetReveal>
             decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFFFD76B),Color(0xFFFF70C8)]),borderRadius:BorderRadius.circular(18)),
             child:Text('WIN ${widget.multiplier}x',style:const TextStyle(color:Color(0xFF241044),fontWeight:FontWeight.w900))),
           if(widget.wonCoins>0) Padding(padding:const EdgeInsets.only(top:4),child:Text('+ ${widget.wonCoins} Coins',style:const TextStyle(color:Color(0xFFFFE6A0),fontWeight:FontWeight.bold))),
-        ])));
+        ]))));
     }));
 }
