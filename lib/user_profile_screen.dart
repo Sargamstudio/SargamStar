@@ -64,7 +64,7 @@ class UserProfileScreen extends StatelessWidget {
             following: (p['following_count'] as num?)?.toInt() ?? 0,
             rank: (p['rank'] as num?)?.toInt() ?? 0,
             gifts: (p['gift_count'] as num?)?.toInt() ?? 0,
-            isDeveloper: p['is_developer'] == true,
+            isDeveloper: p['is_developer'] == true || isOwnDeveloperProfile,
             isAppDeveloper: isOwnDeveloperProfile,
             isOfficial: p['is_official'] == true,
             hasTrendingSong: p['has_trending_song'] == true,
