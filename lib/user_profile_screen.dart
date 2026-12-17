@@ -42,6 +42,10 @@ class UserProfileScreen extends StatelessWidget {
         future: _loadFamilyName(),
         builder: (context, familySnapshot) {
           final familyName = familySnapshot.data;
+          final currentUser = Supabase.instance.client.auth.currentUser;
+          final isOwnDeveloperProfile = currentUser != null &&
+              currentUser.id == userId &&
+              currentUser.appMetadata['isAppDeveloper'] == true;
           return MeProfileScreen(
             nickname: (p['display_name'] ?? p['username'] ?? 'Sargam Singer').toString(),
             userUid: (p['sid'] ?? p['id'] ?? userId).toString(),
@@ -60,6 +64,7 @@ class UserProfileScreen extends StatelessWidget {
             rank: (p['rank'] as num?)?.toInt() ?? 0,
             gifts: (p['gift_count'] as num?)?.toInt() ?? 0,
             isDeveloper: p['is_developer'] == true,
+            isAppDeveloper: isOwnDeveloperProfile,
             isOfficial: p['is_official'] == true,
             hasTrendingSong: p['has_trending_song'] == true,
             isTopSpender: p['is_top_spender'] == true,
