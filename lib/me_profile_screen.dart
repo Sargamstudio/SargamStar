@@ -22,6 +22,7 @@ class MeProfileScreen extends StatelessWidget {
     this.familyThumbnailUrl,
     this.avatarUrl,
     this.coverUrl,
+    this.bio = '',
     this.hasActiveAvatarFrame = false,
     this.isVerifiedSinger = false,
     this.isDeveloper = false,
@@ -47,6 +48,7 @@ class MeProfileScreen extends StatelessWidget {
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
   final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
+  final String bio;
   final int followers, following, rank, gifts, selectedTab;
   final VoidCallback? onEditNickname, onEditAvatar, onFamilyTap, onSing;
   final ValueChanged<String>? onAction;
