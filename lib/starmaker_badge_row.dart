@@ -54,22 +54,24 @@ class _LevelBadge extends StatelessWidget {
 
   List<Color> _colors(int value) {
     if (value < 10) {
-      return const [Color(0xFF20BFA5), Color(0xFF087F68)];
+      return const [Color(0xFF1DB954), Color(0xFF0E8A7D)];
     }
     if (value < 20) {
-      return const [Color(0xFF56C8FF), Color(0xFF1455B8)];
+      return const [Color(0xFF397FE8), Color(0xFF1745A5)];
     }
     if (value < 30) {
-      return const [Color(0xFFB46BFF), Color(0xFF5426A8)];
+      return const [Color(0xFF9B55E8), Color(0xFF5426A8)];
     }
     if (value < 40) {
-      return const [Color(0xFFFF58B7), Color(0xFFB51E82)];
+      return const [Color(0xFFEF55A5), Color(0xFFB51E82)];
     }
     if (value < 50) {
       return const [Color(0xFFFF684F), Color(0xFFB92827)];
     }
-    if (value < 60) return const [Color(0xFFB85D3B), Color(0xFFE08E6D)];
-    return const [Color(0xFFFFE08A), Color(0xFFB98524), Color(0xFFFFF0B8)];
+    if (value < 60) {
+      return const [Color(0xFFB85D3B), Color(0xFF8C3B2B)];
+    }
+    return const [Color(0xFFFFE08A), Color(0xFFB98524)];
   }
 
   @override
@@ -78,63 +80,49 @@ class _LevelBadge extends StatelessWidget {
     final palette = _colors(value);
     return _BadgeTap(
       onTap: onTap,
-      child: SizedBox(
-        width: 43,
-        height: 22,
-        child: Stack(
-          clipBehavior: Clip.none,
+      child: Container(
+        height: 17,
+        padding: const EdgeInsets.only(left: 4, right: 7),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: palette,
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(8.5),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: .55),
+            width: .55,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Positioned(
-              left: 10,
-              right: 0,
-              top: 1,
-              child: Container(
-                height: 17,
-                padding: const EdgeInsets.only(left: 14, right: 8),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: palette,
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
+            SizedBox(
+              width: 11,
+              height: 11,
+              child: Icon(
+                Icons.auto_awesome,
+                size: 11,
+                color: Colors.white,
+                shadows: [
+                  Shadow(
+                    color: palette.last.withValues(alpha: .8),
+                    blurRadius: 2,
                   ),
-                  borderRadius: BorderRadius.circular(8.5),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .65),
-                    width: .65,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: palette.first.withValues(alpha: .32),
-                      blurRadius: 3,
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: Text(
-                    '$value',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      height: 1,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+                ],
               ),
             ),
-            Positioned(
-              left: 0,
-              top: 0,
-              child: CustomPaint(
-                size: const Size(22, 22),
-                painter: _DiamondPainter(
-                  palette: palette,
-                  tier: value < 10 ? 0 :
-                      value < 20 ? 1 :
-                      value < 30 ? 2 :
-                      value < 40 ? 3 :
-                      value < 50 ? 4 : 5,
-                ),
+            const SizedBox(width: 4),
+            Text(
+              '$value',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10.5,
+                height: 1,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],
@@ -142,121 +130,6 @@ class _LevelBadge extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DiamondPainter extends CustomPainter {
-  const _DiamondPainter({required this.palette, required this.tier});
-  final List<Color> palette;
-  final int tier;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final path = Path();
-
-    switch (tier) {
-      case 3:
-        path
-          ..moveTo(w * .12, h * .28)
-          ..lineTo(w * .30, h * .10)
-          ..lineTo(w * .50, h * .25)
-          ..lineTo(w * .70, h * .10)
-          ..lineTo(w * .88, h * .28)
-          ..lineTo(w * .50, h * .98)
-          ..close();
-        break;
-      case 4:
-        path
-          ..moveTo(w * .50, h * .02)
-          ..lineTo(w * .91, h * .20)
-          ..lineTo(w * .88, h * .65)
-          ..lineTo(w * .50, h * .98)
-          ..lineTo(w * .12, h * .65)
-          ..lineTo(w * .09, h * .20)
-          ..close();
-        break;
-      case 5:
-        path
-          ..moveTo(w * .02, h * .28)
-          ..lineTo(w * .20, h * .16)
-          ..lineTo(w * .34, h * .02)
-          ..lineTo(w * .66, h * .02)
-          ..lineTo(w * .80, h * .16)
-          ..lineTo(w * .98, h * .28)
-          ..lineTo(w * .82, h * .54)
-          ..lineTo(w * .50, h * .98)
-          ..lineTo(w * .18, h * .54)
-          ..close();
-        break;
-      default:
-        path
-          ..moveTo(w * .25, h * .08)
-          ..lineTo(w * .75, h * .08)
-          ..lineTo(w * .98, h * .38)
-          ..lineTo(w * .50, h * .96)
-          ..lineTo(w * .02, h * .38)
-          ..close();
-    }
-
-    canvas.drawShadow(path, palette.last.withValues(alpha: .65), 2, true);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = LinearGradient(
-          colors: palette,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(Offset.zero & size),
-    );
-
-    final center = Offset(w * .5, h * .36);
-    final points = [
-      Offset(w * .25, h * .08),
-      Offset(w * .75, h * .08),
-      Offset(w * .98, h * .38),
-      Offset(w * .50, h * .96),
-      Offset(w * .02, h * .38),
-    ];
-    final facetPaint = Paint();
-    for (var i = 0; i < points.length; i++) {
-      final next = points[(i + 1) % points.length];
-      final facet = Path()
-        ..moveTo(points[i].dx, points[i].dy)
-        ..lineTo(next.dx, next.dy)
-        ..lineTo(center.dx, center.dy)
-        ..close();
-      facetPaint.color = i.isEven
-          ? Colors.white.withValues(alpha: .48)
-          : palette.last.withValues(alpha: .42);
-      canvas.drawPath(facet, facetPaint);
-    }
-
-    final lines = Paint()
-      ..color = Colors.white.withValues(alpha: .88)
-      ..strokeWidth = .55
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(path, lines);
-    canvas.drawLine(points[0], points[3], lines);
-    canvas.drawLine(points[1], points[3], lines);
-    if (tier >= 2) canvas.drawLine(points[4], points[2], lines);
-    if (tier == 5) {
-      canvas.drawCircle(
-        Offset(w * .5, h * .27),
-        1.15,
-        Paint()..color = Colors.white,
-      );
-    }
-    canvas.drawCircle(
-      Offset(w * .37, h * .19),
-      1,
-      Paint()..color = Colors.white,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _DiamondPainter oldDelegate) =>
-      oldDelegate.tier != tier || oldDelegate.palette != palette;
 }
 
 class _VipBadge extends StatelessWidget {
