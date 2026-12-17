@@ -202,19 +202,25 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     if (_followBusy) return;
     final uid = Supabase.instance.client.auth.currentUser?.id;
     if (uid == null || uid == widget.userId) return;
-    setState(() => _followBusy = true);
+    final previous = _isFollowing;
+    final next = !previous;
+    // Paint the follow state immediately; revert only if the server write fails.
+    setState(() { _isFollowing = next; _followBusy = true; });
     try {
       final table = Supabase.instance.client.from('singer_follows');
-      if (_isFollowing) {
-        await table.delete().eq('follower_id', uid).eq('following_id', widget.userId);
-      } else {
+      if (next) {
         await table.upsert({'follower_id': uid, 'following_id': widget.userId},
           onConflict: 'follower_id,following_id', ignoreDuplicates: true);
+      } else {
+        await table.delete().eq('follower_id', uid).eq('following_id', widget.userId);
       }
       await _loadHeaderState();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Follow update failed: $e')));
+      if (mounted) {
+        setState(() => _isFollowing = previous);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Follow update failed: $e')));
+      }
     } finally {
       if (mounted) setState(() => _followBusy = false);
     }
