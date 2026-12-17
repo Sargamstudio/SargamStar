@@ -44,7 +44,7 @@ class _GalaxyCoverBackgroundState extends State<GalaxyCoverBackground>
     return SizedBox(
       height: widget.height,
       width: double.infinity,
-      child: AnimatedBuilder(
+      child: RepaintBoundary(child: AnimatedBuilder(
         animation: _controller,
         builder: (_, __) => CustomPaint(
           painter: _GalaxyPainter(_controller.value),
@@ -61,7 +61,7 @@ class _GalaxyCoverBackgroundState extends State<GalaxyCoverBackground>
               )),
           ]),
         ),
-      ),
+      )),
     );
   }
 }
