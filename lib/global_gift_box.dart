@@ -84,7 +84,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    setState((){
     gold=(w?['coin_balance'] as num?)?.toInt()??0;
     silver=(w?['silver_coin_balance'] as num?)?.toInt()??0;
-    founder=c.auth.currentUser?.appMetadata['isAppDeveloper'] == true || c.auth.currentUser?.appMetadata['isAppDeveloper']?.toString().toLowerCase() == 'true';
+    founder=c.auth.currentUser?.appMetadata['isAppDeveloper'] == true || c.auth.currentUser?.appMetadata['isAppDeveloper']?.toString().toLowerCase() == 'true' || c.auth.currentUser?.appMetadata['isFounder'] == true || c.auth.currentUser?.appMetadata['isFounder']?.toString().toLowerCase() == 'true';
     baggage={for(final row in bag) row['gift_code'].toString():(row['item_count'] as num).toInt()};
     loading=false;
    });
@@ -146,7 +146,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
  @override Widget build(BuildContext context){
   final gifts=_visibleGifts;
   final pages=(gifts.length/8).ceil().clamp(1,99).toInt();
-  return SafeArea(child:SizedBox(height:(MediaQuery.of(context).size.height*.42).clamp(300.0,330.0).toDouble(),
+  return SafeArea(child:SizedBox(height:(MediaQuery.of(context).size.height*.64).clamp(430.0,650.0).toDouble(),
    child:Padding(padding:const EdgeInsets.fromLTRB(13,10,13,10),child:Column(children:[
     Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(5))),
     const SizedBox(height:5),
@@ -166,7 +166,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
        Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
         avatar:CircleAvatar(radius:9,backgroundImage:(r['avatar_url'] as String?)?.isNotEmpty==true?NetworkImage(r['avatar_url'] as String):null,
          child:(r['avatar_url'] as String?)?.isNotEmpty==true?null:const Icon(Icons.person,size:12)),
-        label:Text(r['display_name'].toString(),style:const TextStyle(fontSize:9)),
+        label:Text((r['seat_number'] as num?)?.toInt()==0?'Host':'Seat ${r['seat_number']}',style:const TextStyle(fontSize:9)),
         selected:selectedRecipientIds.contains(r['user_id'].toString()),
         onSelected:(v)=>setState(() {if(v)selectedRecipientIds.add(r['user_id'].toString());else selectedRecipientIds.remove(r['user_id'].toString());}),
         selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),labelStyle:const TextStyle(color:Colors.white))),
