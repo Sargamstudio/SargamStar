@@ -159,14 +159,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
     setState(() {
       sid = savedSid!;
-      name = (metadata['display_name'] ?? metadata['full_name'] ?? metadata['name']) as String? ??
-          profile?['display_name'] as String? ??
+      // Prefer the canonical database value; auth metadata may be stale.
+      name = (profile?['display_name'] as String?) ??
+          (metadata['display_name'] ?? metadata['full_name'] ?? metadata['name']) as String? ??
           (sessionMatchesUser && UserSession.instance.userName.isNotEmpty
               ? UserSession.instance.userName
               : 'Sargam Singer');
       bio = profile?['bio'] as String? ?? bio;
       avatarUrl = profile?['avatar_url'] as String? ?? UserSession.instance.avatarUrl;
       coverUrl = profile?['cover_url'] as String?;
+      coverPresetIndex = (profile?['cover_preset_index'] as num?)?.toInt() ?? 0;
+      final savedTags = profile?['interest_tags'];
+      if (savedTags is List) tags = savedTags.map((v) => v.toString()).where((v) => v.trim().isNotEmpty).toList();
       activeFamilyTag = familyTag;
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
@@ -334,10 +338,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 10),
           Row(children: List.generate(presets.length, (i) => Expanded(child: GestureDetector(
             onTap: () {
-              setState(() { coverPresetIndex = i; coverUrl = null; });
-              refresh(() {});
-              Navigator.pop(c);
-              _notice('Background cover updated.');
+              () async {
+                try {
+                  await ProfileService().saveProfilePreferences(coverPresetIndex: i);
+                  if (!mounted) return;
+                  setState(() { coverPresetIndex = i; coverUrl = null; });
+                  refresh(() {});
+                  Navigator.pop(c);
+                  _notice('Background cover saved.');
+                } catch (e) { if (mounted) _notice('Cover save failed: $e'); }
+              }();
             },
             child: Container(
               height: 76,
@@ -394,6 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       try {
         await ProfileService().saveProfileDetails(
           displayName: n.text.trim(), bio: b.text.trim(), gender: 'Prefer not to say', age: null,
+          coverPresetIndex: coverPresetIndex, interestTags: tags,
         );
         if (mounted) setState(() { name = n.text.trim(); bio = b.text.trim(); });
         _notice('Profile updated');
@@ -438,11 +449,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('Add'))],
     ));
-    if (value != null && value.isNotEmpty && mounted) setState(() => tags.add(value));
+    if (value != null && value.isNotEmpty && mounted) {
+      final updated = [...tags, value];
+      try {
+        await ProfileService().saveProfilePreferences(interestTags: updated);
+        if (mounted) setState(() => tags = updated);
+      } catch (e) { if (mounted) _notice('Tag save failed: $e'); }
+    }
     controller.dispose();
   }
 
-  final List<String> tags = ['Singing', 'Music', 'Sensitive, Romantic'];
+  List<String> tags = ['Singing', 'Music', 'Sensitive, Romantic'];
 
   Widget _progress(double value) => ClipRRect(
     borderRadius: BorderRadius.circular(20),
