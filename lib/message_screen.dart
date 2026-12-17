@@ -5,6 +5,8 @@ import 'services/direct_message_service.dart';
 import 'sargam_social_messaging_addons.dart';
 import 'services/notification_service.dart';
 import 'community_screens.dart';
+import 'user_profile_screen.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _msgPink = Color(0xFFFF4D7D);
 const _msgInk = Color(0xFF242432);
@@ -33,7 +35,7 @@ class _MessageScreenState extends State<MessageScreen> {
         _chats = rows.map((r) {
           final name = r['name'] as String? ?? 'Sargam Singer';
           final color = Color(0xFFFFD0DC + (name.hashCode.abs() % 3) * 0x000A0A0A);
-          return _ChatDemo(r['user_id'] as String, name, r['last'] as String? ?? '', r['time'] as String? ?? '', name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color, r['unread'] as int? ?? 0, false);
+          return _ChatDemo(r['user_id'] as String, name, r['last'] as String? ?? '', r['time'] as String? ?? '', name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color, r['unread'] as int? ?? 0, false, r['avatar_url'] as String?, (r['vip_level'] as num?)?.toInt() ?? 0, r['has_active_avatar_frame'] == true);
         }).toList();
         _loadingChats = false;
       });
@@ -81,7 +83,7 @@ class _MessageScreenState extends State<MessageScreen> {
             Expanded(child: Text(chat.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _msgMuted, fontSize: 11))),
             if (chat.unread > 0) Container(width: 18, height: 18, alignment: Alignment.center, decoration: const BoxDecoration(color: _msgPink, shape: BoxShape.circle), child: Text('${chat.unread}', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
           ])),
-          onTap: () => _open(_DirectChatPage(userId: chat.userId, name: chat.name, initial: chat.initial, color: chat.color)),
+          onTap: () => _open(DirectChatScreen(userId: chat.userId, name: chat.name, initial: chat.initial, color: chat.color, avatarUrl: chat.avatarUrl, vipLevel: chat.vipLevel, hasActiveAvatarFrame: chat.hasActiveAvatarFrame)),
         );
       },
     )),
@@ -102,20 +104,20 @@ class _Shortcut extends StatelessWidget {
   )));
 }
 
-class _DirectChatPage extends StatefulWidget {
-  const _DirectChatPage({required this.userId, required this.name, required this.initial, required this.color});
+class DirectChatScreen extends StatefulWidget {
+  const DirectChatScreen({super.key, required this.userId, required this.name, required this.initial, required this.color, this.avatarUrl, this.vipLevel = 0, this.hasActiveAvatarFrame = false});
   final String userId, name, initial;
   final Color color;
   @override
-  State<_DirectChatPage> createState() => _DirectChatPageState();
+  State<DirectChatScreen> createState() => _DirectChatScreenState();
 }
-class _DirectChatPageState extends State<_DirectChatPage> {
+class _DirectChatScreenState extends State<DirectChatScreen> {
   final DirectMessageService _service = DirectMessageService();
   final TextEditingController _controller = TextEditingController();
   List<Map<String, dynamic>> _messages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   bool _loading = true;
-  bool _sending = false;
+  bool _sending = false;\n  String? _myAvatarUrl;\n  bool _myHasAvatarFrame = false;
 
   @override
   void initState() {
@@ -129,6 +131,53 @@ class _DirectChatPageState extends State<_DirectChatPage> {
   }
   @override
   void dispose() { _subscription?.cancel(); _controller.dispose(); super.dispose(); }
+
+  Future<void> _loadMyAvatar() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final row = await Supabase.instance.client.from('profiles')
+          .select('avatar_url,has_active_avatar_frame').eq('id', uid).maybeSingle();
+      if (!mounted || row == null) return;
+      setState(() {
+        _myAvatarUrl = row['avatar_url'] as String?;
+        _myHasAvatarFrame = row['has_active_avatar_frame'] == true;
+      });
+    } catch (_) {
+      // Keep the initials fallback when profile photo loading fails.
+    }
+  }
+
+  void _openUserProfile(String userId) {
+    if (userId.trim().isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => UserProfileScreen(userId: userId),
+    ));
+  }
+
+  Widget _chatAvatar({required String? url, required String initial,
+      required double radius, required bool framed, required VoidCallback onTap}) {
+    final cleanUrl = url?.trim() ?? '';
+    final avatar = CircleAvatar(
+      radius: radius,
+      backgroundColor: widget.color,
+      backgroundImage: cleanUrl.isEmpty ? null : NetworkImage(cleanUrl),
+      child: cleanUrl.isEmpty ? Text(initial.isEmpty ? 'S' : initial[0].toUpperCase(),
+        style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w900)) : null,
+    );
+    return InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
+      child: framed
+        ? Container(
+            padding: const EdgeInsets.all(2),
+            decoration: const BoxDecoration(shape: BoxShape.circle,
+              gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)])),
+            child: avatar,
+          )
+        : avatar,
+    );
+  }
 
   Future<void> _loadMessages() async {
     try {
@@ -157,14 +206,50 @@ class _DirectChatPageState extends State<_DirectChatPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7F7FB),
-    appBar: AppBar(backgroundColor: Colors.white, title: Row(children: [CircleAvatar(backgroundColor: widget.color, child: Text(widget.initial, style: const TextStyle(color: _msgInk))), const SizedBox(width: 9), Text(widget.name, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w800, fontSize: 15))])),
+    appBar: AppBar(backgroundColor: Colors.white, title: InkWell(
+      onTap: () => _openUserProfile(widget.userId),
+      borderRadius: BorderRadius.circular(24),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 18,
+          framed: widget.hasActiveAvatarFrame, onTap: () => _openUserProfile(widget.userId)),
+        const SizedBox(width: 9),
+        Flexible(child: Text(widget.name, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w800, fontSize: 15))),
+        if (widget.vipLevel > 0) ...[
+          const SizedBox(width: 5),
+          const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFB52E), size: 16),
+        ],
+      ]),
+    )),
     body: Column(children: [
       Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _messages.isEmpty
         ? const Center(child: Text('No messages yet. Say hello!'))
         : ListView.builder(padding: const EdgeInsets.all(14), itemCount: _messages.length, itemBuilder: (_, i) {
             final message = _messages[i];
             final mine = message['mine'] == true;
-            return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12), constraints: const BoxConstraints(maxWidth: 270), decoration: BoxDecoration(color: mine ? const Color(0xFFFFE7EE) : Colors.white, borderRadius: BorderRadius.circular(14)), child: Text(message['body'] as String? ?? '', style: const TextStyle(color: _msgInk, fontSize: 12))));
+            final bubble = Container(
+              padding: const EdgeInsets.all(12),
+              constraints: const BoxConstraints(maxWidth: 270),
+              decoration: BoxDecoration(color: mine ? const Color(0xFFFFE7EE) : Colors.white,
+                borderRadius: BorderRadius.circular(14)),
+              child: Text(message['body'] as String? ?? '',
+                style: const TextStyle(color: _msgInk, fontSize: 12)),
+            );
+            if (mine) {
+              return Align(alignment: Alignment.centerRight,
+                child: Padding(padding: const EdgeInsets.only(bottom: 9), child: bubble));
+            }
+            return Align(alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                  _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 16,
+                    framed: widget.hasActiveAvatarFrame, onTap: () => _openUserProfile(widget.userId)),
+                  const SizedBox(width: 7),
+                  Flexible(child: bubble),
+                ]),
+              ),
+            );
           })),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
         Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: 'Type a message...', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
