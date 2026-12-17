@@ -20,6 +20,7 @@ import 'daily_task_screen.dart';
 import 'services/upi_payment_service.dart';
 import 'diamond_withdraw_screen.dart';
 import 'admin_withdraw_screen.dart';
+import 'noble_store_screen.dart';
 
 String generate16DigitSid() {
   final r = Random.secure();
@@ -763,6 +764,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         initialCoins: coins,
         onBalanceChanged: (value) => setState(() => coins = value),
       )))),
+      _gridItem('NOBLE', Icons.workspace_premium_rounded, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleStoreScreen()))),
     ]),
     const SizedBox(height: 4),
     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
