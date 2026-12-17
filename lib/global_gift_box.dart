@@ -172,11 +172,15 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
         selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),labelStyle:const TextStyle(color:Colors.white))),
      ])),
     const SizedBox(height:4),
-    SizedBox(height:34,child:ListView(scrollDirection:Axis.horizontal,children:[
-     for(var i=0;i<_giftTabs.length;i++)Padding(padding:const EdgeInsets.only(right:7),
-      child:ChoiceChip(label:Text(_giftTabs[i]),selected:tab==i,onSelected:(_) { setState(() { tab=i; page=0; selectedCode=null; }); if(pageController.hasClients) pageController.jumpToPage(0); },
-       selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),
-       labelStyle:TextStyle(color:tab==i?const Color(0xFFFFD700):Colors.white60,fontSize:11,fontWeight:FontWeight.w800))),
+    SizedBox(height:38,child:Row(children:[
+     for(var i=0;i<_giftTabs.length;i++)Expanded(child:InkWell(
+      onTap:(){setState((){tab=i;page=0;selectedCode=null;});if(pageController.hasClients)pageController.jumpToPage(0);},
+      child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
+       Text(_giftTabs[i],style:TextStyle(color:tab==i?const Color(0xFFFFD700):Colors.white60,fontSize:11,fontWeight:FontWeight.w800)),
+       const SizedBox(height:7),
+       Container(height:2,width:34,decoration:BoxDecoration(color:tab==i?const Color(0xFFFFD700):Colors.transparent,borderRadius:BorderRadius.circular(2))),
+      ]),
+     )),
     ])),
     const SizedBox(height:8),
     Expanded(child:loading?const Center(child:CircularProgressIndicator(color:_pink)):
@@ -214,12 +218,14 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
      Flexible(child:Text('🟡$gold  ⚪$silver',style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w800))),
      const SizedBox(width:5),
      const Text('Qty',style:TextStyle(color:Colors.white70,fontSize:9)),
-     const SizedBox(width:3),
-     for(final n in [1,10,66,99,520])Padding(padding:const EdgeInsets.only(right:2),
-      child:ChoiceChip(label:Text('$n',style:const TextStyle(fontSize:8)),selected:quantity==n,
-       onSelected:(_)=>setState(()=>quantity=n),selectedColor:const Color(0xFF8B3D91),
-       backgroundColor:const Color(0xFF292035),labelStyle:TextStyle(color:quantity==n?Colors.white:Colors.white60),
-       visualDensity:VisualDensity.compact,materialTapTargetSize:MaterialTapTargetSize.shrinkWrap)),
+     const SizedBox(width:4),
+     DropdownButton<int>(
+      value:quantity,isDense:true,dropdownColor:const Color(0xFF292035),
+      underline:const SizedBox.shrink(),
+      style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800),
+      items:[1,10,66,99,520].map((n)=>DropdownMenuItem<int>(value:n,child:Text('$n'))).toList(),
+      onChanged:(n){if(n!=null)setState(()=>quantity=n);},
+     ),
      const Spacer(),
      InkWell(onTap:selectedCode==null||sending||_selectedRecipientIds.isEmpty?null:()=>_send(_catalog.firstWhere((g)=>g.code==selectedCode)),
       borderRadius:BorderRadius.circular(18),
