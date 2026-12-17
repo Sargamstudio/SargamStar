@@ -43,7 +43,7 @@ class GiftComboBanner extends StatelessWidget {
               backgroundImage: senderAvatarUrl != null && senderAvatarUrl!.isNotEmpty
                   ? NetworkImage(senderAvatarUrl!) : null,
               child: senderAvatarUrl == null || senderAvatarUrl!.isEmpty
-                  ? Text(sender.isEmpty ? '?' : sender.characters.first.toUpperCase(),
+                  ? Text(sender.isEmpty ? '?' : sender.substring(0, 1).toUpperCase(),
                       style: const TextStyle(fontSize: 10, color: Colors.white)) : null,
             ),
             const SizedBox(width: 6),
