@@ -97,10 +97,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
   Padding(
    padding:const EdgeInsets.fromLTRB(12,8,12,4),
    child:Row(children:[
-    ShaderMask(
-     shaderCallback:(bounds)=>const LinearGradient(colors:[Color(0xFFFFF1B0),Color(0xFFFFC247),Color(0xFFFF72B7)]).createShader(bounds),
-     child:const Icon(Icons.auto_awesome,size:27,color:Colors.white),
-    ),
+    const CustomPaint(size:Size(30,30),painter:_TreasureEmblemPainter()),
     const SizedBox(width:7),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('STAR TREASURE',style:TextStyle(color:Color(0xFFFFD76B),fontWeight:FontWeight.w900,fontSize:14,letterSpacing:.8)),
@@ -131,7 +128,56 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
   Wrap(alignment:WrapAlignment.center,spacing:7,runSpacing:5,children:[...StarTreasureProfitEngine.chips.map((v)=>ChoiceChip(label:Text(v.toString()),selected:chip==v,onSelected:spinning||settling?null:(_)=>setState(()=>chip=v),selectedColor:const Color(0xFFFFD76B),backgroundColor:Colors.white12)),ActionChip(avatar:const Icon(Icons.edit,color:Color(0xFFFFD76B),size:15),label:Text('Custom: $chip',style:const TextStyle(color:Colors.white)),backgroundColor:const Color(0xFF4C286B),onPressed:spinning||settling?null:chooseCustomAmount)]),
   Row(children:[TextButton(onPressed:clearBets,child:const Text('Clear')),TextButton(onPressed:repeatBets,child:const Text('Repeat')),const Spacer(),Text('Bet: '+bets.values.fold<int>(0,(a,b)=>a+b).toString(),style:const TextStyle(color:Colors.white70,fontSize:10))]),
   if(notice!=null)Padding(padding:const EdgeInsets.all(4),child:Text(notice!,textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE6A0),fontSize:10))),
-  const Padding(padding:EdgeInsets.all(4),child:Text('सर्वर पर स्वतंत्र रैंडम नतीजा। नो-विन संभावना लागू है; एक राउंड में लाभ की गारंटी नहीं।',textAlign:TextAlign.center,style:TextStyle(color:Colors.white38,fontSize:7))),
+  const Padding(padding:EdgeInsets.all(4),child:Text('Published odds: 5x 16% each • 10x 8% • 15x 5.33% • 25x 3.2% • 50x 1.6% • No win 17.87%. Approx. 80% theoretical return; no guaranteed profit per round.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white38,fontSize:7))),
  ])));
 }
 
+
+
+class _TreasureEmblemPainter extends CustomPainter {
+  const _TreasureEmblemPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final outer = Path();
+    for (var i = 0; i < 10; i++) {
+      final angle = -math.pi / 2 + i * math.pi / 5;
+      final radius = i.isEven ? size.width * .48 : size.width * .22;
+      final point = center + Offset(math.cos(angle), math.sin(angle)) * radius;
+      if (i == 0) {
+        outer.moveTo(point.dx, point.dy);
+      } else {
+        outer.lineTo(point.dx, point.dy);
+      }
+    }
+    outer.close();
+    canvas.drawShadow(outer, const Color(0xFFFFA33D), 5, true);
+    canvas.drawPath(
+      outer,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFF5B5), Color(0xFFFFC247), Color(0xFFFF72B7), Color(0xFF9C3D9E)],
+        ).createShader(Offset.zero & size),
+    );
+    final gem = Path()
+      ..moveTo(center.dx, size.height * .19)
+      ..lineTo(size.width * .78, center.dy)
+      ..lineTo(center.dx, size.height * .82)
+      ..lineTo(size.width * .22, center.dy)
+      ..close();
+    canvas.drawPath(gem, Paint()..color = const Color(0xFFFFF2B0));
+    final facet = Paint()
+      ..color = const Color(0xFFFF8DCE)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8;
+    canvas.drawLine(Offset(center.dx, size.height * .19), Offset(center.dx, size.height * .82), facet);
+    canvas.drawLine(Offset(size.width * .22, center.dy), Offset(size.width * .78, center.dy), facet);
+    canvas.drawCircle(Offset(size.width * .34, size.height * .25), 1.1, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TreasureEmblemPainter oldDelegate) => false;
+}
