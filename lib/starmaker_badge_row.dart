@@ -79,6 +79,7 @@ class _LevelBadge extends StatelessWidget {
     return _BadgeTap(
       onTap: onTap,
       child: SizedBox(
+        width: 43,
         height: 22,
         child: Stack(
           clipBehavior: Clip.none,
@@ -288,8 +289,8 @@ class _VipBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(8.5),
           border: Border.all(
             color: active
-                ? const Color(0xFFFFE5A3)
-                : Colors.white.withValues(alpha: .75),
+                ? const Color(0xFFFFD166)
+                : Colors.white.withValues(alpha: .22),
             width: 1,
           ),
           boxShadow: active
@@ -371,10 +372,8 @@ class _FamilyBadge extends StatelessWidget {
     final palette = emojiColors.isEmpty
         ? const [Color(0xFF3A86FF), Color(0xFF8338EC)]
         : emojiColors;
-    final hasLeadingEmoji = _FamilyEmojiColors.hasLeadingEmoji(name);
-
-    return Container(
-      height: 17,
+        return Container(
+      height: 18,
       constraints: const BoxConstraints(maxWidth: 125),
       padding: const EdgeInsets.symmetric(horizontal: 7),
       decoration: BoxDecoration(
