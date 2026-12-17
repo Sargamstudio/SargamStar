@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'entry_effect_painters.dart';
+import 'noble_entry_video_player.dart';
 
 class PartyRoomEntryOverlay extends StatefulWidget {
   const PartyRoomEntryOverlay({super.key, required this.roomId});
@@ -44,7 +45,7 @@ class _PartyRoomEntryOverlayState extends State<PartyRoomEntryOverlay> {
           lastId = id;
           setState(() => current = Map<String, dynamic>.from(row));
           timer?.cancel();
-          timer = Timer(const Duration(seconds: 4), () {
+          timer = Timer(const Duration(seconds: 8), () {
             if (mounted) setState(() => current = null);
           });
         },
@@ -69,16 +70,24 @@ class _PartyRoomEntryOverlayState extends State<PartyRoomEntryOverlay> {
     final name = event['display_name']?.toString() ?? 'Singer';
     final avatar = event['avatar_url']?.toString() ?? '';
     final vip = (event['vip_level'] as num?)?.toInt() ?? 0;
+    final useVideo = code == 'celestial_dragon' ||
+        code == 'fire_dragon' || code == 'cyber_mecha';
 
     return Positioned.fill(
       child: IgnorePointer(
         child: Stack(
           fit: StackFit.expand,
           children: [
-            NobleEntryEffectPlayer(
-              key: ValueKey('noble-' + (event['id']?.toString() ?? '')),
-              effectId: code,
-            ),
+            if (useVideo)
+              NobleEntryVideoPlayer(
+                key: ValueKey('noble-video-' + (event['id']?.toString() ?? '')),
+                effectCode: code,
+              )
+            else
+              NobleEntryEffectPlayer(
+                key: ValueKey('noble-' + (event['id']?.toString() ?? '')),
+                effectId: code,
+              ),
             Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
@@ -120,6 +129,25 @@ class _PartyRoomEntryOverlayState extends State<PartyRoomEntryOverlay> {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xEEFFF0C2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.chat_bubble, size: 14, color: Color(0xFF7B2637)),
+                            SizedBox(width: 5),
+                            Text('Joined!', style: TextStyle(
+                              color: Color(0xFF7B2637),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            )),
                           ],
                         ),
                       ),
