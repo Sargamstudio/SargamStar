@@ -10,20 +10,21 @@ class _SargamGift {
   final bool silver;
 }
 const _catalog=< _SargamGift>[
- _SargamGift('lollipop','Lollipop','🍭',10,silver:true),
- _SargamGift('red_rose','Red Rose','🌹',20,silver:true),
- _SargamGift('heart_beat','Mic / Cheer','🎤',50,silver:true),
- _SargamGift('starlight','Pearl','🦪',100,silver:true),
- _SargamGift('golden_mic','Heart Balloon','🎈',1,category:'Popular'),
- _SargamGift('love_letter','Love Letter','💌',5,category:'Popular'),
- _SargamGift('perfume','Perfume','🧴',19,category:'Popular'),
- _SargamGift('teddy_bear','Teddy Bear','🧸',50,category:'Lucky'),
- _SargamGift('diamond_ring','Diamond Ring','💍',99,category:'Lucky'),
- _SargamGift('angel_wings','Angel Wings','👼',299,category:'Luxury'),
- _SargamGift('sports_car','Sports Car','🏎️',999,category:'VIP'),
- _SargamGift('royal_castle','Royal Castle','🏰',2999,category:'VIP'),
+ _SargamGift('red_rose','Red Rose','🌹',1,category:'Hot'),
+ _SargamGift('heart','Heart','💗',2,category:'Hot'),
+ _SargamGift('golden_mic','Golden Mic','🎤',5,category:'Hot'),
+ _SargamGift('lollipop','Lollipop','🍭',10,category:'Hot'),
+ _SargamGift('teddy_bear','Cute Teddy','🧸',50,category:'Classic'),
+ _SargamGift('rose_bouquet','Rose Bouquet','💐',99,category:'Classic'),
+ _SargamGift('love_perfume','Love Perfume','🧴',199,category:'Classic'),
+ _SargamGift('sports_car','Sports Car','🏎️',500,category:'Luxury'),
+ _SargamGift('love_yacht','Luxury Yacht','🛥️',1000,category:'Luxury'),
+ _SargamGift('love_ferris_wheel','Love Ferris Wheel','🎡',2000,category:'Luxury'),
+ _SargamGift('royal_castle','Royal Castle','🏰',5000,category:'Lucky'),
+ _SargamGift('golden_dragon','Golden Dragon','🐉',8000,category:'Lucky'),
+ _SargamGift('galaxy_phoenix','Galaxy Phoenix','🦅',10000,category:'Lucky'),
 ];
-const _giftTabs=['Popular','Lucky','Luxury','VIP','Baggage'];
+const _giftTabs=['Hot','Classic','Luxury','Lucky','Baggage'];
 const _golden=Color(0xFFFFD36B),_pink=Color(0xFFFF5C91);
 
 Future<void> showStarMakerGiftBox(BuildContext context,{
@@ -37,7 +38,7 @@ Future<void> showStarMakerGiftBox(BuildContext context,{
  if(Supabase.instance.client.auth.currentUser==null){
   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please sign in to send gifts.')));return;
  }
- await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF1A1025),
+ await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xEB1A1625),
   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
   builder:(_)=>_StarMakerGiftSheet(parentContext:context,recipientIds:ids,
    recipientNames:recipientNames??[recipientName],roomId:roomId,contextType:contextType,contextId:contextId,roomMode:roomMode,availableRecipients:availableRecipients));
@@ -175,7 +176,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
      for(var i=0;i<_giftTabs.length;i++)Padding(padding:const EdgeInsets.only(right:7),
       child:ChoiceChip(label:Text(_giftTabs[i]),selected:tab==i,onSelected:(_) { setState(() { tab=i; page=0; selectedCode=null; }); if(pageController.hasClients) pageController.jumpToPage(0); },
        selectedColor:const Color(0xFF8B3D91),backgroundColor:const Color(0xFF292035),
-       labelStyle:TextStyle(color:tab==i?Colors.white:Colors.white60,fontSize:11,fontWeight:FontWeight.w800))),
+       labelStyle:TextStyle(color:tab==i?const Color(0xFFFFD700):Colors.white60,fontSize:11,fontWeight:FontWeight.w800))),
     ])),
     const SizedBox(height:8),
     Expanded(child:loading?const Center(child:CircularProgressIndicator(color:_pink)):
@@ -194,7 +195,7 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
          final g=pageGifts[i];final active=selectedCode==g.code;final price=g.price*quantity;
          return InkWell(onTap:()=>setState(()=>selectedCode=g.code),borderRadius:BorderRadius.circular(13),
           child:Container(decoration:BoxDecoration(color:const Color(0xFF242139),borderRadius:BorderRadius.circular(13),
-           border:Border.all(color:active?_pink:Colors.white12,width:active?2:1)),
+           border:Border.all(color:active?const Color(0xFFFFD700):Colors.white12,width:active?2:1),boxShadow:active?[BoxShadow(color:const Color(0x99FFD700),blurRadius:14,spreadRadius:1)]:const []),
            padding:const EdgeInsets.all(5),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
             Text(g.emoji,style:const TextStyle(fontSize:22)),const SizedBox(height:3),
             Text(g.name,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
