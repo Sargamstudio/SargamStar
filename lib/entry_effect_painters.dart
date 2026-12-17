@@ -1,5 +1,6 @@
 import 'dart:math' as m;
 import 'package:flutter/material.dart';
+import 'noble_entry_video_player.dart';
 
 const nobleEffectTitles={'celestial_dragon':'Celestial Golden Dragon','cosmic_rocket':'Cosmic Rocket','cyber_mecha':'Cyber Mecha Titan','cyber_phoenix':'Quantum Cyber Phoenix'};
 class NobleEntryEffectPlayer extends StatefulWidget{
@@ -10,8 +11,13 @@ class _NobleEntryEffectPlayerState extends State<NobleEntryEffectPlayer> with Si
  late final c=AnimationController(vsync:this,duration:const Duration(seconds:4))..forward();
  @override void initState(){super.initState();c.addStatusListener((s){if(s==AnimationStatus.completed)widget.onFinished?.call();});}
  @override void dispose(){c.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>IgnorePointer(child:AnimatedBuilder(animation:c,builder:(_,__)=>CustomPaint(
- painter:switch(widget.effectId){'cosmic_rocket'=>CosmicRocketPainter(c.value),'cyber_mecha'=>CyberMechaPainter(c.value),'cyber_phoenix'=>CyberPhoenixPainter(c.value),_=>DragonFirePainter(c.value)},child:const SizedBox.expand())));
+ @override Widget build(BuildContext context){
+  if(widget.effectId=='celestial_dragon'||widget.effectId=='fire_dragon'||widget.effectId=='cyber_mecha'){
+   return IgnorePointer(child:NobleEntryVideoPlayer(effectCode:widget.effectId));
+  }
+  return IgnorePointer(child:AnimatedBuilder(animation:c,builder:(_,__)=>CustomPaint(
+   painter:switch(widget.effectId){'cosmic_rocket'=>CosmicRocketPainter(c.value),'cyber_phoenix'=>CyberPhoenixPainter(c.value),_=>DragonFirePainter(c.value)},child:const SizedBox.expand())));
+ }
 }
 abstract class NoblePainter extends CustomPainter{
  NoblePainter(this.t);final double t;double get a=>t*m.pi*2;
