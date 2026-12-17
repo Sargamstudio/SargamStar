@@ -35,7 +35,7 @@ class StarTreasureSpinController {
       cursor += duration;
       completed++;
     }
-    return 24.0 + winningPlanetIndex / 8.0;
+    return 24.0;
   }
 
   double get rotationRadians =>
@@ -43,7 +43,7 @@ class StarTreasureSpinController {
       2 * math.pi;
 
   Future<void> play(int index) async {
-    winningPlanetIndex = index.clamp(0, 7);
+    winningPlanetIndex = index.clamp(0, 7).toInt();
     animation.duration = const Duration(milliseconds: 3500);
     await animation.forward(from: 0);
   }
