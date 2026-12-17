@@ -52,35 +52,54 @@ class _LevelBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = level.clamp(1, 99);
-    final tier = value < 10 ? 0 : value < 20 ? 1 : value < 30 ? 2 :
-        value < 40 ? 3 : value < 50 ? 4 : value < 60 ? 5 : 6;
-    const gradients = <List<Color>>[
-      [Color(0xFF147A48), Color(0xFF43C77A)], // 1–9
-      [Color(0xFF145B9D), Color(0xFF55B5F2)], // 10–19
-      [Color(0xFF59319B), Color(0xFFAE78EA)], // 20–29
-      [Color(0xFF9B286D), Color(0xFFE65CA5)], // 30–39
-      [Color(0xFF9D3D24), Color(0xFFFF8950)], // 40–49
-      [Color(0xFF795323), Color(0xFFD9B36A)], // 50–59
-      [Color(0xFF8A6415), Color(0xFFFFE08A)], // 60+
-    ];
+    // Every level gets its own hue, while the metallic rim and glow keep the
+    // compact circular medal visually consistent with the classic profile.
+    final hue = ((value - 1) * 137.508) % 360;
+    final base = HSLColor.fromAHSL(1, hue, .78, .39).toColor();
+    final bright = HSLColor.fromAHSL(1, hue, .88, .66).toColor();
+    final deep = HSLColor.fromAHSL(1, hue, .82, .24).toColor();
+
     return _BadgeTap(
       onTap: onTap,
       child: Container(
-        height: StarMakerBadgeRow.badgeHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        width: 25,
+        height: 25,
+        padding: const EdgeInsets.all(1.4),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: gradients[tier]),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: Colors.white.withValues(alpha: .72), width: .6),
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFF4C8), Color(0xFFB78B37), Color(0xFFFFE9A0)],
+          ),
+          boxShadow: [
+            BoxShadow(color: base.withValues(alpha: .42), blurRadius: 4, spreadRadius: .3),
+          ],
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.stars_rounded, size: 11, color: Colors.white),
-          const SizedBox(width: 3),
-          Text('$value', style: const TextStyle(
-            color: Colors.white, fontSize: 10, height: 1,
-            fontWeight: FontWeight.w900,
-          )),
-        ]),
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [bright, base, deep],
+            ),
+            border: Border.all(color: Colors.white.withValues(alpha: .9), width: .7),
+          ),
+          child: Center(
+            child: Text(
+              '$value',
+              maxLines: 1,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9.5,
+                height: 1,
+                fontWeight: FontWeight.w900,
+                shadows: [Shadow(color: Colors.black45, blurRadius: 2, offset: Offset(0, 1))],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
