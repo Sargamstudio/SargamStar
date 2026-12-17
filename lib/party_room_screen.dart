@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'widgets/sargam_ad_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/party_service.dart';
+import 'services/party_room_entry_manager.dart';
 import 'services/song_catalog_service.dart';
 import 'party_room_song_picker.dart';
 import 'party_room_game_sheet.dart';
@@ -54,6 +56,7 @@ class PartyDiscoveryScreen extends StatefulWidget {
 
 class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
   int _tab = 0;
+  final TapThrottle _roomNavigationThrottle = TapThrottle();
   final PartyService _service = PartyService();
   final List<PartyRoomInfo> _rooms = [];
   bool _loadingRooms = true;
@@ -211,6 +214,7 @@ class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
   }
 
   void _openRoom(PartyRoomInfo room) {
+    if (!_roomNavigationThrottle.tryAcquire()) return;
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivePartyRoomScreen(room: room)));
   }
 
@@ -361,7 +365,7 @@ class _LiveEqualizerBadgeState extends State<_LiveEqualizerBadge> with SingleTic
   @override
   void dispose() { _controller.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => RepaintBoundary(child: AnimatedBuilder(
     animation: _controller,
     builder: (_, __) {
       final t = _controller.value;
@@ -377,7 +381,7 @@ class _LiveEqualizerBadgeState extends State<_LiveEqualizerBadge> with SingleTic
         ]),
       );
     },
-  );
+  ));
 }
 
 class LivePartyRoomScreen extends StatefulWidget {
@@ -389,6 +393,8 @@ class LivePartyRoomScreen extends StatefulWidget {
 
 class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   late final List<_PartySeat?> _seats;
+  final PartyRoomEntryManager _entryManager = PartyRoomEntryManager();
+  bool _roomJoinSucceeded = false;
   _PartySeat? _ownerSeat;
   final TextEditingController _chatController = TextEditingController();
   final PartyService _partyService = PartyService();
@@ -564,9 +570,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _roomExp = 0;
     _seats = List<_PartySeat?>.filled(8, null);
     _giftAnimationQueue.addListener(_onGiftQueueChanged);
-    _connectRoom();
-    _loadHostAvatar();
-    _loadGuardianAngel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_entryManager.start(
+        connect: () async {
+          unawaited(_loadHostAvatar());
+          unawaited(_loadGuardianAngel());
+          await _connectRoom();
+        },
+        afterLayout: _startEntryEffects,
+      ));
+    });
     _guardianAngelTick = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); });
   }
 
@@ -670,7 +684,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                       leading: SizedBox(width: 48, child: Stack(clipBehavior: Clip.none, children: [
                         CircleAvatar(radius: 22, backgroundColor: const Color(0xFF42334D),
-                          backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                          backgroundImage: avatar != null && avatar.isNotEmpty ? CachedNetworkImageProvider(avatar, maxWidth: 100, maxHeight: 100) : null,
                           child: avatar == null || avatar.isEmpty
                             ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))
@@ -723,29 +737,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final isOfficialStaff = staffRole == 'app_developer' || staffRole == 'co_founder';
       // Public rooms are free to join; wallet charges must never block entry.
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: false, hostUserId: widget.room.hostUserId);
-      try { await publishNobleEntryOnRoomJoin(roomId: widget.room.dbId); } catch (_) { /* Entry effects must never block room join. */ }
+      _roomJoinSucceeded = true;
       await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
-      // VIP entry is driven by the active Supabase profile, never client metadata.
-      unawaited(() async {
-        try {
-          final profile = await Supabase.instance.client.from('profiles')
-              .select('display_name,avatar_url,vip_level,vip_expires_at')
-              .eq('id', userId).maybeSingle();
-          final vip = (profile?['vip_level'] as num?)?.toInt() ?? 0;
-          final expiry = DateTime.tryParse(profile?['vip_expires_at']?.toString() ?? '');
-          if (vip < 1 || expiry == null || !DateTime.now().isBefore(expiry) || !mounted) return;
-          setState(() => _vipRoomEntry = {
-            'name': (profile?['display_name'] as String?)?.trim().isNotEmpty == true ? profile!['display_name'] : 'Singer',
-            'avatar': profile?['avatar_url'] as String? ?? '',
-            'level': vip.clamp(1,4),
-          });
-          _vipRoomEntryTimer?.cancel();
-          _vipRoomEntryTimer = Timer(Duration(milliseconds: vip >= 4 ? 4500 : vip == 3 ? 3500 : vip == 2 ? 3000 : 2500), () {
-            if (mounted) setState(() => _vipRoomEntry = null);
-          });
-        } catch (_) {}
-      }());
       // Take a server-backed event-ID baseline after joining. Comparing event
       // timestamps to the phone clock can silently discard real gifts when
       // the device clock differs from the database clock.
@@ -989,16 +983,44 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           )));
         });
       }, onError: (Object error) { if (mounted) _info('Live chat update failed: ' + error.toString()); });
-      try {
-        await _voiceService.connect(widget.room.dbId);
-      } catch (voiceError) {
+      unawaited(_voiceService.connect(widget.room.dbId).catchError((Object voiceError) {
         if (mounted) _info('Voice is not configured yet: ' + voiceError.toString());
-      }
+      }));
     } catch (e) { if (mounted) _info('Could not join party room: ' + e.toString()); }
+  }
+
+
+  Future<void> _startEntryEffects() async {
+    if (!mounted || !_roomJoinSucceeded) return;
+    // Effects are intentionally started after the room's first layout and
+    // never hold up the room controls or audio connection.
+    unawaited(publishNobleEntryOnRoomJoin(roomId: widget.room.dbId).catchError((_) {}));
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final profile = await Supabase.instance.client.from('profiles')
+          .select('display_name,avatar_url,vip_level,vip_expires_at')
+          .eq('id', userId).maybeSingle();
+      final vip = (profile?['vip_level'] as num?)?.toInt() ?? 0;
+      final expiry = DateTime.tryParse(profile?['vip_expires_at']?.toString() ?? '');
+      if (vip < 1 || expiry == null || !DateTime.now().isBefore(expiry) || !mounted) return;
+      setState(() => _vipRoomEntry = {
+        'name': (profile?['display_name'] as String?)?.trim().isNotEmpty == true
+            ? profile!['display_name'] : 'Singer',
+        'avatar': profile?['avatar_url'] as String? ?? '',
+        'level': vip.clamp(1, 4),
+      });
+      _vipRoomEntryTimer?.cancel();
+      _vipRoomEntryTimer = Timer(
+        Duration(milliseconds: vip >= 4 ? 4500 : vip == 3 ? 3500 : vip == 2 ? 3000 : 2500),
+        () { if (mounted) setState(() => _vipRoomEntry = null); },
+      );
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _entryManager.dispose();
     _messageSubscription?.cancel();
     _songSubscription?.cancel();
     _seatSubscription?.cancel();
@@ -1044,7 +1066,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     }
 
     final enable = !_micOn;
-    setState(() => _micBusy = true);
+    final previousMicOn = _micOn;
+    setState(() {
+      _micBusy = true;
+      _micOn = enable;
+      if (_isMultiMode && _selectedSeat >= 0 && _seats[_selectedSeat] != null) {
+        _seats[_selectedSeat] = _seats[_selectedSeat]!.copyWith(muted: !enable);
+      }
+    });
     _info(enable ? 'Connecting microphone to LiveKit…' : 'Turning microphone off…');
     try {
       if (enable) {
@@ -1070,6 +1099,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       _info(enable ? 'Live microphone is on.' : 'Your microphone is muted.');
     } catch (e) {
+      if (mounted) setState(() {
+        _micOn = previousMicOn;
+        if (_isMultiMode && _selectedSeat >= 0 && _seats[_selectedSeat] != null) {
+          _seats[_selectedSeat] = _seats[_selectedSeat]!.copyWith(muted: !previousMicOn);
+        }
+      });
       if (mounted) _info('Microphone error: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _micBusy = false);
@@ -1502,7 +1537,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Container(decoration: BoxDecoration(
       gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
       image: imageUrl == null || imageUrl.isEmpty ? null : DecorationImage(
-        image: NetworkImage(imageUrl), fit: BoxFit.cover,
+        image: CachedNetworkImageProvider(imageUrl, maxWidth: 150, maxHeight: 150), fit: BoxFit.cover,
         colorFilter: const ColorFilter.mode(Colors.black38, BlendMode.darken),
       ),
     ));
@@ -1566,12 +1601,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             padding: const EdgeInsets.all(4),
             child: CircleAvatar(
               backgroundColor: const Color(0xFF49365F),
-              backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
+              backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
               child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
             ),
           ),
           if (hasFrame)
-            Image.network(frame, width: 82, height: 82, fit: BoxFit.contain,
+            CachedNetworkImage(imageUrl: frame, width: 82, height: 82, fit: BoxFit.contain, memCacheWidth: 164, memCacheHeight: 164,
               errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           const Positioned(right: 0, bottom: 1, child: CircleAvatar(radius: 11,
             backgroundColor: Color(0xFFFFC928), child: Icon(Icons.star, color: Colors.white, size: 14))),
@@ -2222,11 +2257,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           ),
         ),
       if (_giftAnimationQueue.active case final activeGift?)
-        Positioned.fill(child: GiftAnimationOverlay(
+        Positioned.fill(child: RepaintBoundary(child: GiftAnimationOverlay(
           key: ValueKey<String>(activeGift.id),
           event: activeGift,
           onFinished: () => _giftAnimationQueue.complete(activeGift.id),
-        )),
+        ))),
 
       if (_showFinalScoreCard)
         Positioned.fill(child: _FinalSongScoreOverlay(
