@@ -6,7 +6,7 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const uuid = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
-const codes = ["lollipop","red_rose","starlight","heart_beat","love_letter","perfume","teddy_bear","golden_mic","diamond_ring","fireworks","royal_crown","love_yacht","sports_car","private_jet","angel_wings","royal_castle","dragon_throne","galaxy_planet","sargam_universe"];
+const codes = ["red_rose","heart","golden_mic","lollipop","teddy_bear","rose_bouquet","love_perfume","sports_car","love_yacht","love_ferris_wheel","royal_castle","golden_dragon","galaxy_phoenix"];
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const headers = { ...cors, "Content-Type": "application/json" };
