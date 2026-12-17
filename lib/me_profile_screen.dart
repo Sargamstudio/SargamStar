@@ -28,6 +28,7 @@ class MeProfileScreen extends StatelessWidget {
     this.isVerifiedSinger = false,
     this.isDeveloper = false,
     this.isAppDeveloper = false,
+    this.isOwnProfile = false,
     this.isOfficial = false,
     this.hasTrendingSong = false,
     this.isTopSpender = false,
@@ -48,7 +49,7 @@ class MeProfileScreen extends StatelessWidget {
   final String nickname, userUid;
   final int level, vipLevel;
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
-  final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender, isAppDeveloper;
+  final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender, isAppDeveloper, isOwnProfile;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
   final String bio;
   final int followers, following, rank, gifts, selectedTab;
@@ -96,7 +97,7 @@ class MeProfileScreen extends StatelessWidget {
                   StarMakerBadgeRow(level: level, vipLevel: vipLevel, vipActive: vipActive,
                     hasFamily: hasFamily, familyName: familyName),
                   VerifiedSingerBanner(isVerifiedSinger: isVerifiedSinger, detail: verifiedDetail),
-                  if (isAppDeveloper && !isOfficial)
+                  if (isOwnProfile && !isOfficial)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: FilledButton.icon(
