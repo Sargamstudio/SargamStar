@@ -94,7 +94,7 @@ class PartyService {
           return rows.where((row) {
             final seen = DateTime.tryParse(row['last_seen_at']?.toString() ?? '');
             return seen != null && !seen.isBefore(cutoff);
-          }).take(30).map((row) => Map<String, dynamic>.from(row)).toList();
+          }).map((row) => Map<String, dynamic>.from(row)).toList();
         });
   }
 
@@ -160,8 +160,8 @@ class PartyService {
 
   Future<List<Map<String, dynamic>>> loadMessages(String roomId) async {
     final rows = await _client.from('party_room_messages').select()
-        .eq('room_id', roomId).order('created_at', ascending: true).limit(30);
-    return rows.map((r) => Map<String, dynamic>.from(r)).toList();
+        .eq('room_id', roomId).order('created_at', ascending: false).limit(30);
+    return rows.reversed.map((r) => Map<String, dynamic>.from(r)).toList();
   }
 
   Stream<List<Map<String, dynamic>>> watchMessages(String roomId) {
