@@ -47,7 +47,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int followers = 0, following = 0, userStars = 0;
   bool checkedIn = false;
   bool hasActiveAvatarFrame = false;
-  bool isVerifiedSinger = false;
   DateTime? vipExpiresAt;
   bool get hasActiveVip => vipLevel >= 1 &&
       (vipExpiresAt == null || vipExpiresAt!.isAfter(DateTime.now()));
@@ -180,7 +179,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       vipExpiresAt = expiryRaw == null || expiryRaw.isEmpty ? null : DateTime.tryParse(expiryRaw);
       hasActiveAvatarFrame = profile?['has_active_avatar_frame'] == true ||
           profile?['has_active_room_level_frame'] == true;
-      isVerifiedSinger = profile?['is_verified_singer'] == true;
       exp = progress?['exp'] ?? 0;
       checkedIn = progress?['checkin'] == 1;
       songs = recordings ?? [];
@@ -1934,24 +1932,3 @@ class _MyDiamondsScreenState extends State<MyDiamondsScreen> {
   }
 }
 
-class _StarMakerLevelBadge extends StatelessWidget {
-  const _StarMakerLevelBadge({required this.level, required this.onTap});
-  final int level; final VoidCallback onTap;
-  @override Widget build(BuildContext context) {
-    final tier = (level.clamp(1, 69) - 1) ~/ 10;
-    const gradients = [[Color(0xFF087D9B),Color(0xFF31D3E8)],[Color(0xFF087C52),Color(0xFF48D69A)],[Color(0xFF173B9B),Color(0xFF5CA8FF)],[Color(0xFF612B9D),Color(0xFFC17BFF)],[Color(0xFF9D321C),Color(0xFFFF8B39)],[Color(0xFF8A6415),Color(0xFFFFD86A)],[Color(0xFF8D174D),Color(0xFFE84C91)]];
-    final colors = gradients[tier.clamp(0,6)];
-    return InkWell(onTap:onTap,borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(18),border:Border.all(color:Colors.white70),boxShadow:[BoxShadow(color:colors.last.withOpacity(.35),blurRadius:7)]),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.auto_awesome,size:13,color:Colors.white),const SizedBox(width:4),Text('LV '+level.clamp(1,69).toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))])));
-  }
-}
-class _StarMakerVipBadge extends StatelessWidget {
-  const _StarMakerVipBadge({required this.vipLevel,required this.onTap}); final int vipLevel; final VoidCallback onTap;
-  @override Widget build(BuildContext context) {
-    final colors = switch(vipLevel.clamp(1,4)){1=>const [Color(0xFFB51D2E),Color(0xFFFF7657)],2=>const [Color(0xFF607D9D),Color(0xFFD8E8F5)],3=>const [Color(0xFF9B6A12),Color(0xFFFFE08A)],_=>const [Color(0xFF720D24),Color(0xFFFFC85A)]};
-    return InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFFFE4A3)),boxShadow:[BoxShadow(color:colors.first.withOpacity(.4),blurRadius:8)]),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(vipLevel>=4?Icons.workspace_premium:Icons.stars_rounded,size:13,color:Colors.white),const SizedBox(width:4),Text('VIP '+vipLevel.toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900))])));
-  }
-}
-class _FamilyTagBadge extends StatelessWidget {
-  const _FamilyTagBadge({required this.tag}); final String tag;
-  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF512DA8),Color(0xFF9575CD)]),borderRadius:BorderRadius.circular(15),border:Border.all(color:Colors.white70)),child:Text('✦ '+tag,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800)));
-}
