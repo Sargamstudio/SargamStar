@@ -250,21 +250,46 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   }
 
   Future<void> _chatMenu(String action) async {
-    if (action == 'clear') {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return;
+    if (action == 'block') {
       final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-        title: const Text('Clear this chat?'),
-        content: const Text('This clears messages only if your account has permission.'),
+        title: const Text('Block this user?'),
+        content: const Text('They will no longer be able to send you direct messages.'),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Clear'))],
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Block'))],
       ));
-      if (ok == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Chat clearing is not enabled on this account yet.')));
+      if (ok == true) {
+        try {
+          await client.from('user_blocks').upsert({'blocker_id': uid, 'blocked_id': widget.userId},
+            onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true);
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('User blocked.')));
+        } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Block failed: $e'))); }
       }
-    } else if (action == 'block' || action == 'report') {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(action == 'block'
-          ? 'Block controls are not configured yet.' : 'Report flow is not configured yet.')));
+    } else if (action == 'report') {
+      final reason = await showDialog<String>(context: context, builder: (ctx) {
+        String selected = 'Harassment or bullying';
+        return StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('Report user'),
+          content: DropdownButtonFormField<String>(
+            value: selected,
+            items: const ['Harassment or bullying','Spam or scam','Inappropriate content','Impersonation','Other']
+              .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) { if (v != null) setDialog(() => selected = v); }),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, selected), child: const Text('Submit report'))],
+        ));
+      });
+      if (reason != null) {
+        try {
+          await client.from('content_reports').insert({'reporter_id': uid, 'reported_user_id': widget.userId,
+            'reason': reason, 'details': 'Reported from direct message screen', 'status': 'pending'});
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report submitted. Thank you.')));
+        } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Report failed: $e'))); }
+      }
+    } else if (action == 'clear') {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Per-user chat clearing is not enabled yet; no messages were deleted.')));
     }
   }
 
