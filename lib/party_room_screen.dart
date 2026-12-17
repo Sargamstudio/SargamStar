@@ -404,7 +404,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final Map<String, String> _seatAvatarUrls = <String, String>{};
   final Map<String, String> _seatNobleEffects = <String, String>{};
   final Set<String> _nobleLookupsInFlight = <String>{};
-  final Map<String, String> _seatNobleEffects = <String, String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
   String? _hostAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
