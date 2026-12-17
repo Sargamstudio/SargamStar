@@ -30,8 +30,6 @@ dependencies:
   jni: ^1.2.1
   google_mobile_ads: ^9.2.0
 
-# Let Flutter resolve the newest compatible Android plugin implementations.
-# Pinning older platform packages here can desynchronize plugin registration.
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -39,3 +37,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/entry_effects/
