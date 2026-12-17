@@ -66,7 +66,7 @@ Future<void> main() async {
   runApp(const SargamStarApp());
   if (!kIsWeb) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(MobileAds.instance.initialize());
+      unawaited(MobileAds.instance.initialize().then<void>((_) {}));
     });
   }
 }
