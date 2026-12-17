@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_state.dart';
 import 'star_treasure_3d_wheel.dart';
-import 'realistic_planet_widget.dart';
+import 'realistic_3d_planet_widget.dart';
 import 'star_treasure_profit_engine.dart';
 import 'star_treasure_spin_controller.dart';
 import 'center_winner_planet_reveal.dart';
@@ -111,7 +111,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
     Text('$balance',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
    ]),
   ),
-  if(round!=null) Padding(
+  if(round?['round_id']!=null) Padding(
    padding:const EdgeInsets.fromLTRB(10,0,10,3),
    child:HighBettorsStripWidget(
     key:ValueKey('treasure-strip-${round!['round_id']}'),
