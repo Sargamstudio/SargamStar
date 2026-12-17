@@ -148,9 +148,9 @@ class MeProfileScreen extends StatelessWidget {
   }
 
   Widget _cover() {
-    if (isDeveloper || isOfficial || hasTrendingSong || isTopSpender) {
+    if (isDeveloper || isAppDeveloper || isOfficial || hasTrendingSong || isTopSpender) {
       return RepaintBoundary(child: GalaxyCoverBackground(
-        isDeveloper: isDeveloper, isOfficial: isOfficial,
+        isDeveloper: isDeveloper || isAppDeveloper, isOfficial: isOfficial,
         hasTrendingSong: hasTrendingSong, isTopSpender: isTopSpender,
         height: 250,
       ));
