@@ -2466,7 +2466,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             const Icon(Icons.air,color:Color(0xFF7ABCE4),size:18),
             if(active)
               FutureBuilder<Map<String,dynamic>>(
-                future: Supabase.instance.client.from('profiles').select('avatar_url').eq('id',_guardianAngel!['user_id']).maybeSingle(),
+                future: Supabase.instance.client.from('profiles').select('avatar_url').eq('id',_guardianAngel!['user_id']).maybeSingle().then((row) => row ?? <String, dynamic>{}),
                 builder:(ctx,snap){final url=snap.data?['avatar_url']?.toString()??'';return CircleAvatar(radius:17,backgroundColor:const Color(0xFF322443),backgroundImage:url.isNotEmpty?NetworkImage(url):null,child:url.isEmpty?const Icon(Icons.person,color:Colors.white):null);}
               )
             else const Icon(Icons.shield_moon,color:Color(0xFF6DB9E5),size:25),
