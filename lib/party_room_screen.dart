@@ -403,6 +403,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
   final Map<String, String> _seatNobleEffects = <String, String>{};
+  final Set<String> _nobleLookupsInFlight = <String>{};
   final Map<String, String> _seatNobleEffects = <String, String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
   String? _hostAvatarUrl;
@@ -2582,15 +2583,41 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
+  Future<void> _ensureChatNobleIdentity(String userId) async {
+    if (userId.isEmpty || _seatNobleEffects.containsKey(userId) ||
+        _nobleLookupsInFlight.contains(userId)) return;
+    _nobleLookupsInFlight.add(userId);
+    try {
+      final profile = await _partyService.loadPublicProfile(userId);
+      final code = profile['active_entry_effect']?.toString();
+      if (code == null || !nobleEffectLabels.containsKey(code)) return;
+      final ownership = await Supabase.instance.client.from('noble_entry_effects')
+          .select('expires_at').eq('user_id', userId).eq('effect_code', code).maybeSingle();
+      final expiry = DateTime.tryParse(ownership?['expires_at']?.toString() ?? '');
+      if (expiry != null && expiry.isAfter(DateTime.now().toUtc()) && mounted) {
+        setState(() => _seatNobleEffects[userId] = code);
+      }
+    } catch (_) {
+      // Chat remains readable if the optional Noble identity lookup fails.
+    } finally {
+      _nobleLookupsInFlight.remove(userId);
+    }
+  }
+
   Widget _buildChat() => ClipRect(child: ListView.builder(
     reverse: true, padding: const EdgeInsets.fromLTRB(2, 4, 2, 4), itemCount: _messages.length,
     itemBuilder: (context, index) {
       final message = _messages[_messages.length - 1 - index];
-        final roleMatch = RegExp(r'^\[(Owner|Co-owner|Admin|Lead Singer)\]\s*').firstMatch(message.name);
+      final roleMatch = RegExp(r'^\\[(Owner|Co-owner|Admin|Lead Singer)\\]\\s*').firstMatch(message.name);
       final role = roleMatch?.group(1);
       final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
       final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
       final profileTap = message.userId == null ? null : () => _showUserProfile(message.userId!, fallbackName: displayName);
+      final nobleCode = message.userId == null ? null : _seatNobleEffects[message.userId!];
+      if (message.userId != null && nobleCode == null) {
+        unawaited(_ensureChatNobleIdentity(message.userId!));
+      }
+      final nobleColors = nobleEffectGradients[nobleCode];
       return Padding(padding: const EdgeInsets.only(bottom: 7),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           InkWell(onTap: profileTap, customBorder: const CircleBorder(),
@@ -2599,12 +2626,33 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 : Text(displayName.isEmpty ? '?' : displayName[0].toUpperCase(),
                   style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))),
           const SizedBox(width: 5),
-          Expanded(child: InkWell(onTap: profileTap, child: RichText(text: TextSpan(children: [
-            if (liveRole != null) TextSpan(text: '$liveRole  ',
-              style: const TextStyle(color: Color(0xFFFFC36C), fontSize: 10, fontWeight: FontWeight.w800)),
-            TextSpan(text: '$displayName: ', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
-            TextSpan(text: message.text, style: const TextStyle(color: Colors.white, fontSize: 11, height: 1.25)),
-          ])))),
+          Expanded(child: InkWell(
+            onTap: profileTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: nobleColors == null ? Colors.transparent : nobleColors.first.withOpacity(.13),
+                borderRadius: BorderRadius.circular(9),
+                border: nobleColors == null ? null : Border.all(
+                  color: nobleColors.first.withOpacity(.65), width: .8),
+                boxShadow: nobleColors == null ? const [] : [
+                  BoxShadow(color: nobleColors.first.withOpacity(.18), blurRadius: 9, spreadRadius: .2),
+                ],
+              ),
+              child: RichText(text: TextSpan(children: [
+                if (liveRole != null) TextSpan(text: '$liveRole  ',
+                  style: const TextStyle(color: Color(0xFFFFC36C), fontSize: 10, fontWeight: FontWeight.w800)),
+                TextSpan(text: '$displayName: ', style: TextStyle(
+                  color: nobleColors == null ? Colors.white : nobleColors.first,
+                  fontSize: 11, fontWeight: FontWeight.w900)),
+                if (nobleCode != null) const TextSpan(text: '✦ NOBLE  ',
+                  style: TextStyle(color: Color(0xFFFFD36B), fontSize: 8, fontWeight: FontWeight.w900)),
+                TextSpan(text: message.text, style: const TextStyle(
+                  color: Colors.white, fontSize: 11, height: 1.25)),
+              ])),
+            ),
+          )),
         ]));
     },
   ));
