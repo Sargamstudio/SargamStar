@@ -140,8 +140,8 @@ class ProfileService {
     final expiryRaw = row['vip_expires_at'];
     final expiry = expiryRaw is String ? DateTime.tryParse(expiryRaw) : null;
     if (level > 0 && expiry != null && DateTime.now().isAfter(expiry)) {
-      await _client.from('profiles').update({'vip_level': 0})
-          .eq('id', user.id);
+      // VIP expiry is derived at read time. Client sessions must never write
+      // privileged membership columns; the server remains the source of truth.
       row['vip_level'] = 0;
     }
     return row;
