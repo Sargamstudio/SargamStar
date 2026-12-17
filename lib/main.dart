@@ -149,6 +149,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   void _selectTab(int index) {
+    if (index == _selectedIndex) return;
     setState(() {
       _selectedIndex = index;
       _pages[index] ??= _pageForIndex(index);
