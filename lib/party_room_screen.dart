@@ -16,6 +16,7 @@ import 'widgets/gift_animation_queue_manager.dart';
 import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
+import 'widgets/noble_identity_badge.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -401,6 +402,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
+  final Map<String, String> _seatNobleEffects = <String, String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
   String? _hostAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
