@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:flutter/services.dart';
@@ -347,7 +348,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Text('Change Profile Photo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
           const SizedBox(height: 18),
           CircleAvatar(radius: 48, backgroundColor: const Color(0xFF51435F),
-            backgroundImage: avatarUrl == null || avatarUrl!.isEmpty ? null : NetworkImage(avatarUrl!),
+            backgroundImage: avatarUrl == null || avatarUrl!.isEmpty ? null : CachedNetworkImageProvider(avatarUrl!, maxWidth: 150, maxHeight: 150),
             child: avatarUrl == null || avatarUrl!.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 48) : null),
           const SizedBox(height: 18),
           SizedBox(width: double.infinity, child: FilledButton.icon(
@@ -529,7 +530,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     height: 380, width: double.infinity,
     decoration: BoxDecoration(
       image: coverUrl != null && coverUrl!.isNotEmpty
-        ? DecorationImage(image: NetworkImage(coverUrl!), fit: BoxFit.cover)
+        ? DecorationImage(image: CachedNetworkImageProvider(coverUrl!, maxWidth: 800, maxHeight: 1200), fit: BoxFit.cover)
         : null,
       gradient: coverUrl == null || coverUrl!.isEmpty
         ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <List<Color>>[[const Color(0xFF30283D), const Color(0xFF11111C)], [const Color(0xFF143B5A), const Color(0xFF5B9DB2)], [const Color(0xFF5A244B), const Color(0xFFD77B91)], [const Color(0xFF75512C), const Color(0xFFE2B96B)]][coverPresetIndex.clamp(0, 3).toInt()])
@@ -537,10 +538,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
     child: Stack(fit: StackFit.expand, children: [
       if (isDeveloper || isOfficial || hasTrendingSong || isTopSpender)
-        Positioned.fill(child: GalaxyCoverBackground(
+        Positioned.fill(child: RepaintBoundary(child: GalaxyCoverBackground(
           height: 380, isDeveloper: isDeveloper, isOfficial: isOfficial,
           hasTrendingSong: hasTrendingSong, isTopSpender: isTopSpender,
-        )),
+        ))),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black26, Colors.black87]))),
       SafeArea(child: Stack(children: [
         Positioned(
