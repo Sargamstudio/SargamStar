@@ -47,7 +47,7 @@ class _GalaxyCoverBackgroundState extends State<GalaxyCoverBackground>
       child: RepaintBoundary(child: AnimatedBuilder(
         animation: _controller,
         builder: (_, __) => CustomPaint(
-          painter: _GalaxyPainter(_controller.value),
+          painter: _GalaxyPainter(_controller.value, official: widget.isOfficial && !widget.isDeveloper),
           child: Stack(children: [
             if (title != null)
               Positioned(
@@ -88,8 +88,9 @@ class _GalaxyStatusPill extends StatelessWidget {
 }
 
 class _GalaxyPainter extends CustomPainter {
-  _GalaxyPainter(this.phase);
+  _GalaxyPainter(this.phase, {this.official = false});
   final double phase;
+  final bool official;
   static final List<Offset> _stars = List.generate(110, (i) {
     // Fixed pseudo-random distribution: no flicker caused by rebuilding.
     final x = ((i * 73 + 19) % 997) / 997.0;
@@ -102,7 +103,9 @@ class _GalaxyPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final base = Paint()..shader = const LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xFF03020D), Color(0xFF120836), Color(0xFF290D59), Color(0xFF091D4A)],
+      colors: official
+        ? [Color(0xFF020B20), Color(0xFF062653), Color(0xFF0B4A78), Color(0xFF101A3F)]
+        : [Color(0xFF03020D), Color(0xFF120836), Color(0xFF290D59), Color(0xFF091D4A)],
       stops: [0, .34, .68, 1],
     ).createShader(rect);
     canvas.drawRect(rect, base);
@@ -118,18 +121,18 @@ class _GalaxyPainter extends CustomPainter {
         ..blendMode = BlendMode.screen;
       canvas.drawCircle(center, radius, p);
     }
-    nebula(Offset(size.width * .48, size.height * .52), size.width * .62, const Color(0xFFB02CFF), .46);
-    nebula(Offset(size.width * .72, size.height * .30), size.width * .38, const Color(0xFF18CFF5), .32);
-    nebula(Offset(size.width * .25, size.height * .72), size.width * .42, const Color(0xFFFF3B9D), .25);
-    nebula(Offset(size.width * .56, size.height * .80), size.width * .30, const Color(0xFFFFC45A), .13);
+    nebula(Offset(size.width * .48, size.height * .52), size.width * .62, official ? const Color(0xFF167BFF) : const Color(0xFFB02CFF), .46);
+    nebula(Offset(size.width * .72, size.height * .30), size.width * .38, official ? const Color(0xFF20D9FF) : const Color(0xFF18CFF5), .32);
+    nebula(Offset(size.width * .25, size.height * .72), size.width * .42, official ? const Color(0xFFFFD45C) : const Color(0xFFFF3B9D), .25);
+    nebula(Offset(size.width * .56, size.height * .80), size.width * .30, official ? const Color(0xFFFFF0A6) : const Color(0xFFFFC45A), .13);
 
     final band = Path()
       ..moveTo(-size.width * .1, size.height * .85)
       ..cubicTo(size.width * .24, size.height * .18, size.width * .56, size.height * .12, size.width * 1.1, -size.height * .08);
     for (final entry in [
-      (const Color(0xFF8B42FF), 32.0, .18),
-      (const Color(0xFF25D8F5), 16.0, .15),
-      (const Color(0xFFFF4CBA), 7.0, .20),
+      (official ? const Color(0xFF287CFF) : const Color(0xFF8B42FF), 32.0, .18),
+      (official ? const Color(0xFF45E4FF) : const Color(0xFF25D8F5), 16.0, .15),
+      (official ? const Color(0xFFFFD76A) : const Color(0xFFFF4CBA), 7.0, .20),
     ]) {
       final p = Paint()..style = PaintingStyle.stroke..strokeWidth = entry.$2
         ..strokeCap = StrokeCap.round
@@ -145,8 +148,9 @@ class _GalaxyPainter extends CustomPainter {
       final y = point.dy * size.height;
       final twinkle = .35 + .65 * ((math.sin(phase * math.pi * 2 * (1 + i % 5) + i) + 1) / 2);
       final radius = i % 17 == 0 ? 1.8 : (i % 5 == 0 ? 1.05 : .48);
-      final color = i % 13 == 0 ? const Color(0xFFFFE6AC) :
-          (i % 3 == 0 ? const Color(0xFF9FEAFF) : Colors.white);
+      final color = official
+          ? (i % 13 == 0 ? const Color(0xFFFFD76A) : (i % 3 == 0 ? const Color(0xFF8DEBFF) : Colors.white))
+          : (i % 13 == 0 ? const Color(0xFFFFE6AC) : (i % 3 == 0 ? const Color(0xFF9FEAFF) : Colors.white));
       final glow = Paint()..color = color.withValues(alpha: .12 * twinkle)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
       canvas.drawCircle(Offset(x, y), radius * 3.4, glow);
@@ -181,5 +185,5 @@ class _GalaxyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GalaxyPainter oldDelegate) => oldDelegate.phase != phase;
+  bool shouldRepaint(covariant _GalaxyPainter oldDelegate) => oldDelegate.phase != phase || oldDelegate.official != official;
 }
