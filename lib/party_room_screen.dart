@@ -403,6 +403,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
   final Map<String, String> _seatNobleEffects = <String, String>{};
+  final Map<String, String> _seatNobleEffects = <String, String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
   String? _hostAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
@@ -2497,8 +2498,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   : null),
           )),
         const SizedBox(height: 3),
-        Text(occupied ? seat.name : 'Owner Seat', maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: NobleNameText(occupied ? seat.name : 'Owner Seat',
+            effectCode: occupied ? _seatNobleEffects[seat.userId] : null,
+            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
+          if (occupied && _seatNobleEffects.containsKey(seat.userId)) ...[
+            const SizedBox(width: 4),
+            NobleIdentityBadge(effectCode: _seatNobleEffects[seat.userId]!, compact: true),
+          ],
+        ]),
         const SizedBox(height: 9),
         Text(occupied ? 'No.0 · ${seat.role}' : 'No.0 · Available to Admin',
           style: const TextStyle(color: Colors.white60, fontSize: 10)),
@@ -2512,6 +2520,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       _SeatWidget(index: firstIndex, seat: left, size: seatSize,
         avatarUrl: left == null ? null : _seatAvatarUrls[left.userId],
+        nobleEffectCode: left == null ? null : _seatNobleEffects[left.userId],
         selected: _selectedSeat == firstIndex, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 1), onTap: () => _seatOptions(firstIndex)),
       SizedBox(width: 18, child: linked
         ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -2522,6 +2531,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             style: TextStyle(color: Colors.white24, fontSize: 10, fontWeight: FontWeight.w600))),
       _SeatWidget(index: firstIndex + 1, seat: right, size: seatSize,
         avatarUrl: right == null ? null : _seatAvatarUrls[right.userId],
+        nobleEffectCode: right == null ? null : _seatNobleEffects[right.userId],
         selected: _selectedSeat == firstIndex + 1, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 2), onTap: () => _seatOptions(firstIndex + 1)),
     ]);
   }
@@ -2541,6 +2551,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       try {
         final profile = await _partyService.loadPublicProfile(id);
         final url = profile['avatar_url'] as String? ?? '';
+        final code = profile['active_entry_effect']?.toString();
+        if (code != null && nobleEffectLabels.containsKey(code)) {
+          try {
+            final ownership = await Supabase.instance.client.from('noble_entry_effects')
+                .select('expires_at').eq('user_id', id).eq('effect_code', code).maybeSingle();
+            final expiry = DateTime.tryParse(ownership?['expires_at']?.toString() ?? '');
+            if (expiry != null && expiry.isAfter(DateTime.now().toUtc()) && mounted) {
+              setState(() => _seatNobleEffects[id] = code);
+            }
+          } catch (_) {}
+        }
         if (mounted && url.isNotEmpty) {
           setState(() => _seatAvatarUrls[id] = url);
         }
@@ -3060,6 +3081,7 @@ class _SeatWidget extends StatelessWidget {
     required this.locked,
     required this.size,
     this.avatarUrl,
+    this.nobleEffectCode,
     this.selected = false,
   });
 
@@ -3069,6 +3091,7 @@ class _SeatWidget extends StatelessWidget {
   final bool locked;
   final double size;
   final String? avatarUrl;
+  final String? nobleEffectCode;
   final bool selected;
 
   @override
@@ -3136,9 +3159,15 @@ class _SeatWidget extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           if (occupied)
-            Text(seat!.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700))
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              NobleNameText(seat!.name, effectCode: nobleEffectCode, maxLines: 1,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700)),
+              if (nobleEffectCode != null) ...[
+                const SizedBox(height: 2),
+                NobleIdentityBadge(effectCode: nobleEffectCode!, compact: true),
+              ],
+            ])
           else
             const SizedBox(height: 9),
           if (occupied)
