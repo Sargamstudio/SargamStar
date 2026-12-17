@@ -68,20 +68,43 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
  }
  Future<void> bet(TreasurePlanet p) async {if(loading||spinning||settling||seconds<=0)return;if(chip<1||chip>balance){setState(()=>notice='कृपया balance के अंदर सही bet amount चुनें।');return;}try{final amount=chip;final b=await service.placeBet(p.id,amount,widget.roomId);if(!mounted)return;setState((){balance=b;bets[p.id]=(bets[p.id]??0)+amount;notice=amount.toString()+' Gold Coins '+p.name+' plant पर लगाए गए।';});SargamAppState.instance.updateProfile(gold:b);}catch(e){if(mounted)setState(()=>notice=e.toString());}}
  Widget planet(TreasurePlanet p,int i,double side){
-  final a=-math.pi/2+i*math.pi/4;final r=side*.355;final stake=bets[p.id]??0;
-  return Positioned(left:side/2+math.cos(a)*r-50,top:side/2+math.sin(a)*r-48,
-   child:GestureDetector(onTap:()=>bet(p),child:Container(width:100,height:98,
-    decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:const Color(0xFF120A29).withOpacity(.58),
-     border:Border.all(color:winner==p.id?const Color(0xFFFFE58A):Color(p.color).withOpacity(.32),width:winner==p.id?2.5:1),
-     boxShadow:[BoxShadow(color:Color(p.color).withOpacity(.18),blurRadius:16,spreadRadius:1)]),
-    child:Center(child:RealisticPlanetWidget(planet:p,size:p.multiplier>=25?66:58,selected:winner==p.id,stake:stake)))));
+  // Planet centers orbit clockwise; the planet artwork and multiplier pill stay upright.
+  final a=-math.pi/2+i*math.pi/4+spin.rotationRadians;
+  final r=side*.355;final stake=bets[p.id]??0;
+  return Positioned(
+   left:side/2+math.cos(a)*r-50,
+   top:side/2+math.sin(a)*r-48,
+   child:AnimatedOpacity(
+    duration:const Duration(milliseconds:180),
+    opacity:revealVisible&&winner==p.id?0:1,
+    child:GestureDetector(
+     behavior:HitTestBehavior.opaque,
+     onTap:()=>bet(p),
+     child:SizedBox(
+      width:100,height:98,
+      child:Center(child:RealisticPlanetWidget(
+       planet:p,size:p.multiplier>=25?66:58,
+       selected:winner==p.id,stake:stake,
+      )),
+     ),
+    ),
+   ),
+  );
  }
  @override void dispose(){timer?.cancel();spin.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Container(decoration:const BoxDecoration(gradient:RadialGradient(colors:[Color(0xFF261154),Color(0xFF0E0725)])),child:SafeArea(child:loading&&round==null?const Center(child:CircularProgressIndicator()):round==null?Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.cloud_off,color:Color(0xFFFFD76B),size:42),const SizedBox(height:12),const Text('गेम अभी लोड नहीं हो पाया',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(notice??'इंटरनेट या लॉगिन जाँचें।',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:12)),const SizedBox(height:14),ElevatedButton(onPressed:(){setState((){loading=true;notice=null;});openRound();},child:const Text('फिर कोशिश करें'))]))):Column(children:[
   Padding(padding:const EdgeInsets.all(10),child:Row(children:[const Expanded(child:Text('✦ STAR TREASURE ✦',style:TextStyle(color:Color(0xFFFFD76B),fontWeight:FontWeight.w900))),Text('🪙 $balance',style:const TextStyle(color:Colors.white))])),
   Text(loading?'गेम तैयार हो रहा है…':'आज का राउंड #'+(round?['round_no']?.toString()??'—'),style:const TextStyle(color:Colors.white60,fontSize:10)),
   SizedBox(height:30,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(8,(i)=>Padding(padding:const EdgeInsets.all(3),child:Text(i<history.length?TreasurePlanet.byId(history[i]).emoji:'✦'))))),
-  Expanded(child:LayoutBuilder(builder:(ctx,c){final side=math.min(c.maxWidth,c.maxHeight);return Center(child:SizedBox(width:side,height:side,child:Stack(alignment:Alignment.center,children:[Positioned.fill(child:CustomPaint(painter:StarTreasure3dWheelPainter(rotation:spin.rotationRadians,progress:spinning?spin.animation.value:0))),AnimatedOpacity(opacity:revealVisible?0:1,duration:const Duration(milliseconds:180),child:Container(width:widget.compact?68:86,height:widget.compact?68:86,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFFFD76B),width:2),color:const Color(0xFF1A1035)),child:Center(child:Text(spinning?'SPIN':seconds.toString(),style:const TextStyle(color:Color(0xFFFFD76B),fontSize:22,fontWeight:FontWeight.w900))))),for(var i=0;i<8;i++)planet(TreasurePlanet.all[i],i,side),if(revealVisible&&winner!=null) CenterWinnerPlanetReveal(planet:TreasurePlanet.byId(winner!),multiplier:TreasurePlanet.byId(winner!).multiplier,wonCoins:wonCoins,visible:revealVisible)])));})),
+  Expanded(child:LayoutBuilder(builder:(ctx,c){final side=math.min(c.maxWidth,c.maxHeight);return Center(child:SizedBox(width:side,height:side,child:Stack(alignment:Alignment.center,children:[Positioned.fill(child:CustomPaint(painter:StarTreasure3dWheelPainter(rotation:spin.rotationRadians,progress:spinning?spin.animation.value:0))),AnimatedOpacity(opacity:(seconds==0||settling||spinning||revealVisible)?0:1,duration:const Duration(milliseconds:140),child:Container(width:widget.compact?68:86,height:widget.compact?68:86,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFFFD76B),width:2),color:const Color(0xFF1A1035)),child:Center(child:Text(seconds.toString(),style:const TextStyle(color:Color(0xFFFFD76B),fontSize:22,fontWeight:FontWeight.w900))))),for(var i=0;i<8;i++)planet(TreasurePlanet.all[i],i,side),if(revealVisible&&winner!=null) CenterWinnerPlanetReveal(
+ planet:TreasurePlanet.byId(winner!),
+ multiplier:TreasurePlanet.byId(winner!).multiplier,
+ wonCoins:wonCoins,visible:revealVisible,
+ orbitOffset:Offset(
+  math.cos(-math.pi/2+TreasurePlanet.all.indexWhere((p)=>p.id==winner!)*math.pi/4)*side*.355,
+  math.sin(-math.pi/2+TreasurePlanet.all.indexWhere((p)=>p.id==winner!)*math.pi/4)*side*.355,
+ ),
+)])));})),
   Wrap(alignment:WrapAlignment.center,spacing:7,runSpacing:5,children:[...StarTreasureProfitEngine.chips.map((v)=>ChoiceChip(label:Text(v.toString()),selected:chip==v,onSelected:spinning||settling?null:(_)=>setState(()=>chip=v),selectedColor:const Color(0xFFFFD76B),backgroundColor:Colors.white12)),ActionChip(avatar:const Icon(Icons.edit,color:Color(0xFFFFD76B),size:15),label:Text('Custom: $chip',style:const TextStyle(color:Colors.white)),backgroundColor:const Color(0xFF4C286B),onPressed:spinning||settling?null:chooseCustomAmount)]),
   Row(children:[TextButton(onPressed:clearBets,child:const Text('Clear')),TextButton(onPressed:repeatBets,child:const Text('Repeat')),const Spacer(),Text('Bet: '+bets.values.fold<int>(0,(a,b)=>a+b).toString(),style:const TextStyle(color:Colors.white70,fontSize:10))]),
   if(notice!=null)Padding(padding:const EdgeInsets.all(4),child:Text(notice!,textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE6A0),fontSize:10))),
