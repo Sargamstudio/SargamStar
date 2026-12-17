@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'entry_effect_painters.dart';
 import 'noble_entry_video_player.dart';
@@ -108,7 +109,7 @@ class _PartyRoomEntryOverlayState extends State<PartyRoomEntryOverlay> {
                     children: [
                       CircleAvatar(
                         radius: 21,
-                        backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar),
+                        backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 100, maxHeight: 100),
                         child: avatar.isEmpty ? const Icon(Icons.person) : null,
                       ),
                       const SizedBox(width: 10),
