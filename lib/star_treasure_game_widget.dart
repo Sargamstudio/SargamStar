@@ -8,6 +8,7 @@ import 'realistic_planet_widget.dart';
 import 'star_treasure_profit_engine.dart';
 import 'star_treasure_spin_controller.dart';
 import 'center_winner_planet_reveal.dart';
+import 'high_bettors_strip_widget.dart';
 
 class StarTreasureGameScreen extends StatelessWidget {
  const StarTreasureGameScreen({super.key});
@@ -93,9 +94,31 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
  }
  @override void dispose(){timer?.cancel();spin.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Container(decoration:const BoxDecoration(gradient:RadialGradient(colors:[Color(0xFF261154),Color(0xFF0E0725)])),child:SafeArea(child:loading&&round==null?const Center(child:CircularProgressIndicator()):round==null?Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.cloud_off,color:Color(0xFFFFD76B),size:42),const SizedBox(height:12),const Text('गेम अभी लोड नहीं हो पाया',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text(notice??'इंटरनेट या लॉगिन जाँचें।',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:12)),const SizedBox(height:14),ElevatedButton(onPressed:(){setState((){loading=true;notice=null;});openRound();},child:const Text('फिर कोशिश करें'))]))):Column(children:[
-  Padding(padding:const EdgeInsets.all(10),child:Row(children:[const Expanded(child:Text('✦ STAR TREASURE ✦',style:TextStyle(color:Color(0xFFFFD76B),fontWeight:FontWeight.w900))),Text('🪙 $balance',style:const TextStyle(color:Colors.white))])),
-  Text(loading?'गेम तैयार हो रहा है…':'आज का राउंड #'+(round?['round_no']?.toString()??'—'),style:const TextStyle(color:Colors.white60,fontSize:10)),
-  SizedBox(height:30,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(8,(i)=>Padding(padding:const EdgeInsets.all(3),child:Text(i<history.length?TreasurePlanet.byId(history[i]).emoji:'✦'))))),
+  Padding(
+   padding:const EdgeInsets.fromLTRB(12,8,12,4),
+   child:Row(children:[
+    ShaderMask(
+     shaderCallback:(bounds)=>const LinearGradient(colors:[Color(0xFFFFF1B0),Color(0xFFFFC247),Color(0xFFFF72B7)]).createShader(bounds),
+     child:const Icon(Icons.auto_awesome,size:27,color:Colors.white),
+    ),
+    const SizedBox(width:7),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('STAR TREASURE',style:TextStyle(color:Color(0xFFFFD76B),fontWeight:FontWeight.w900,fontSize:14,letterSpacing:.8)),
+     Text(loading?'Preparing round…':'Today • Round #'+(round?['round_no']?.toString()??'—'),style:const TextStyle(color:Colors.white60,fontSize:9)),
+    ])),
+    const Icon(Icons.monetization_on_rounded,color:Color(0xFFFFD76B),size:17),
+    const SizedBox(width:4),
+    Text('$balance',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
+   ]),
+  ),
+  if(round!=null) Padding(
+   padding:const EdgeInsets.fromLTRB(10,0,10,3),
+   child:HighBettorsStripWidget(
+    key:ValueKey('treasure-strip-${round!['round_id']}'),
+    client:Supabase.instance.client,
+    roundId:round!['round_id'].toString(),
+   ),
+  ),
   Expanded(child:LayoutBuilder(builder:(ctx,c){final side=math.min(c.maxWidth,c.maxHeight);return Center(child:SizedBox(width:side,height:side,child:Stack(alignment:Alignment.center,children:[Positioned.fill(child:CustomPaint(painter:StarTreasure3dWheelPainter(rotation:spin.rotationRadians,progress:spinning?spin.animation.value:0))),AnimatedOpacity(opacity:(seconds==0||settling||spinning||revealVisible)?0:1,duration:const Duration(milliseconds:140),child:Container(width:widget.compact?68:86,height:widget.compact?68:86,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFFFD76B),width:2),color:const Color(0xFF1A1035)),child:Center(child:Text(seconds.toString(),style:const TextStyle(color:Color(0xFFFFD76B),fontSize:22,fontWeight:FontWeight.w900))))),for(var i=0;i<8;i++)planet(TreasurePlanet.all[i],i,side),if(winner!=null) CenterWinnerPlanetReveal(
  planet:TreasurePlanet.byId(winner!),
  multiplier:TreasurePlanet.byId(winner!).multiplier,
