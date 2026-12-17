@@ -1,0 +1,34 @@
+alter table public.profiles add column if not exists active_entry_effect text;
+alter table public.profiles drop constraint if exists profiles_active_entry_effect_check;
+alter table public.profiles add constraint profiles_active_entry_effect_check check (active_entry_effect is null or active_entry_effect in ('celestial_dragon','cosmic_rocket','cyber_mecha','cyber_phoenix'));
+create table if not exists public.noble_entry_effects(user_id uuid not null references auth.users(id) on delete cascade,effect_code text not null check(effect_code in ('celestial_dragon','cosmic_rocket','cyber_mecha','cyber_phoenix')),purchased_at timestamptz not null default now(),is_equipped boolean not null default false,primary key(user_id,effect_code));
+alter table public.noble_entry_effects enable row level security;
+drop policy if exists "Users read own noble effects" on public.noble_entry_effects;
+create policy "Users read own noble effects" on public.noble_entry_effects for select to authenticated using((select auth.uid())=user_id);
+revoke all on public.noble_entry_effects from anon,authenticated;
+grant select on public.noble_entry_effects to authenticated;
+create table if not exists public.noble_entry_events(id bigint generated always as identity primary key,room_id uuid not null references public.party_rooms(id) on delete cascade,user_id uuid not null references auth.users(id) on delete cascade,effect_code text not null check(effect_code in ('celestial_dragon','cosmic_rocket','cyber_mecha','cyber_phoenix')),display_name text not null default 'Singer',avatar_url text not null default '',vip_level integer not null default 0 check(vip_level between 0 and 4),created_at timestamptz not null default now());
+create index if not exists noble_entry_events_room_created_idx on public.noble_entry_events(room_id,created_at desc);
+alter table public.noble_entry_events enable row level security;
+drop policy if exists "Room members read noble entries" on public.noble_entry_events;
+create policy "Room members read noble entries" on public.noble_entry_events for select to authenticated using(exists(select 1 from public.party_room_members m where m.room_id=noble_entry_events.room_id and m.user_id=(select auth.uid())));
+drop policy if exists "Room members publish own noble entry" on public.noble_entry_events;
+create policy "Room members publish own noble entry" on public.noble_entry_events for insert to authenticated with check(user_id=(select auth.uid()) and exists(select 1 from public.party_room_members m where m.room_id=noble_entry_events.room_id and m.user_id=(select auth.uid())) and exists(select 1 from public.noble_entry_effects e where e.user_id=(select auth.uid()) and e.effect_code=noble_entry_events.effect_code) and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.active_entry_effect=noble_entry_events.effect_code));
+grant select,insert on public.noble_entry_events to authenticated;
+grant usage,select on sequence public.noble_entry_events_id_seq to authenticated;
+create or replace function public.purchase_or_equip_noble_entry_effect(p_effect_code text) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_user uuid:=auth.uid();v_balance bigint;v_owned boolean;
+begin
+ if v_user is null then raise exception 'Sign in required';end if;
+ if p_effect_code not in ('celestial_dragon','cosmic_rocket','cyber_mecha','cyber_phoenix') then raise exception 'Invalid Noble effect';end if;
+ select exists(select 1 from public.noble_entry_effects where user_id=v_user and effect_code=p_effect_code) into v_owned;
+ if not v_owned then select coin_balance into v_balance from public.wallets where user_id=v_user for update;if not found then raise exception 'Wallet not found';end if;if v_balance<4000 then raise exception 'Not enough Gold Coins. Need 4,000.';end if;
+ update public.wallets set coin_balance=coin_balance-4000,updated_at=now() where user_id=v_user;
+ insert into public.noble_entry_effects(user_id,effect_code) values(v_user,p_effect_code);end if;
+ update public.noble_entry_effects set is_equipped=(effect_code=p_effect_code) where user_id=v_user;
+ update public.profiles set active_entry_effect=p_effect_code where id=v_user;
+ return jsonb_build_object('success',true,'effect_code',p_effect_code,'purchased_now',not v_owned);
+end $$;
+revoke all on function public.purchase_or_equip_noble_entry_effect(text) from public,anon;
+grant execute on function public.purchase_or_equip_noble_entry_effect(text) to authenticated;
+do $$ begin if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='noble_entry_events') then alter publication supabase_realtime add table public.noble_entry_events;end if;end $$;
