@@ -52,57 +52,131 @@ class _LevelBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = level.clamp(1, 99);
-    // Every level gets its own hue, while the metallic rim and glow keep the
-    // compact circular medal visually consistent with the classic profile.
     final hue = ((value - 1) * 137.508) % 360;
     final base = HSLColor.fromAHSL(1, hue, .78, .39).toColor();
-    final bright = HSLColor.fromAHSL(1, hue, .88, .66).toColor();
-    final deep = HSLColor.fromAHSL(1, hue, .82, .24).toColor();
+    final bright = HSLColor.fromAHSL(1, hue, .90, .70).toColor();
+    final deep = HSLColor.fromAHSL(1, hue, .84, .22).toColor();
 
     return _BadgeTap(
       onTap: onTap,
-      child: Container(
-        width: 25,
-        height: 25,
-        padding: const EdgeInsets.all(1.4),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFFFF4C8), Color(0xFFB78B37), Color(0xFFFFE9A0)],
-          ),
-          boxShadow: [
-            BoxShadow(color: base.withValues(alpha: .42), blurRadius: 4, spreadRadius: .3),
-          ],
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [bright, base, deep],
-            ),
-            border: Border.all(color: Colors.white.withValues(alpha: .9), width: .7),
-          ),
-          child: Center(
-            child: Text(
-              '$value',
-              maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 9.5,
-                height: 1,
-                fontWeight: FontWeight.w900,
-                shadows: [Shadow(color: Colors.black45, blurRadius: 2, offset: Offset(0, 1))],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 17,
+            height: 17,
+            child: CustomPaint(
+              painter: _DiamondCutLevelPainter(
+                bright: bright,
+                base: base,
+                deep: deep,
               ),
             ),
           ),
-        ),
+          const SizedBox(width: 3),
+          Text(
+            '$value',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              height: 1,
+              fontWeight: FontWeight.w900,
+              shadows: [Shadow(color: Colors.black54, blurRadius: 2)],
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _DiamondCutLevelPainter extends CustomPainter {
+  const _DiamondCutLevelPainter({
+    required this.bright,
+    required this.base,
+    required this.deep,
+  });
+
+  final Color bright;
+  final Color base;
+  final Color deep;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(w * .28, h * .04)
+      ..lineTo(w * .72, h * .04)
+      ..lineTo(w * .98, h * .30)
+      ..lineTo(w * .50, h * .98)
+      ..lineTo(w * .02, h * .30)
+      ..close();
+
+    canvas.drawShadow(path, deep.withValues(alpha: .8), 2, true);
+    canvas.drawPath(path, Paint()..shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [bright, base, deep],
+    ).createShader(Offset.zero & size));
+
+    final facetPaint = Paint()..style = PaintingStyle.fill;
+    facetPaint.color = Colors.white.withValues(alpha: .62);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .28, h * .04)
+        ..lineTo(w * .50, h * .30)
+        ..lineTo(w * .02, h * .30)
+        ..close(),
+      facetPaint,
+    );
+    facetPaint.color = bright.withValues(alpha: .9);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .28, h * .04)
+        ..lineTo(w * .72, h * .04)
+        ..lineTo(w * .50, h * .30)
+        ..close(),
+      facetPaint,
+    );
+    facetPaint.color = deep.withValues(alpha: .65);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .72, h * .04)
+        ..lineTo(w * .98, h * .30)
+        ..lineTo(w * .50, h * .30)
+        ..close(),
+      facetPaint,
+    );
+    facetPaint.color = base.withValues(alpha: .85);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .02, h * .30)
+        ..lineTo(w * .50, h * .30)
+        ..lineTo(w * .50, h * .98)
+        ..close(),
+      facetPaint,
+    );
+    facetPaint.color = deep.withValues(alpha: .9);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .50, h * .30)
+        ..lineTo(w * .98, h * .30)
+        ..lineTo(w * .50, h * .98)
+        ..close(),
+      facetPaint,
+    );
+    canvas.drawPath(path, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .65
+      ..color = Colors.white.withValues(alpha: .85));
+  }
+
+  @override
+  bool shouldRepaint(covariant _DiamondCutLevelPainter oldDelegate) =>
+      oldDelegate.bright != bright ||
+      oldDelegate.base != base ||
+      oldDelegate.deep != deep;
 }
 
 class _VipBadge extends StatelessWidget {
