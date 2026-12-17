@@ -173,8 +173,8 @@ class UserSession extends ChangeNotifier {
     final demoPhone = meta['phone_demo']?.toString();
     final method = providers.contains('facebook') ? 'Facebook'
         : ((user.phone != null || demoPhone != null) ? 'Phone' : 'Email');
-    final name = (meta['display_name'] ?? meta['full_name'] ?? meta['name'] ??
-        profile?['display_name'] ?? user.email?.split('@').first ?? 'Sargam Singer').toString();
+    final name = (profile?['display_name'] ?? meta['display_name'] ?? meta['full_name'] ?? meta['name'] ??
+        user.email?.split('@').first ?? 'Sargam Singer').toString();
     final avatar = (profile?['avatar_url'] ?? meta['avatar_url'] ?? meta['picture'])?.toString();
     final phoneValue = user.phone ?? demoPhone;
     await save(name: name, method: method,
@@ -184,11 +184,16 @@ class UserSession extends ChangeNotifier {
       phoneLink: phoneValue != null, level: int.tryParse((meta['level'] ?? (userSid == sid ? userLevel : 1)).toString()) ?? 1,
       coins: userSid == sid ? userCoins : 0, diamonds: userSid == sid ? userDiamonds : 0);
     try {
-      await Supabase.instance.client.from('profiles').upsert({
-        'id': user.id, 'sid': sid, 'display_name': name,
-        'username': 'singer' + sid.substring(10),
-        if (avatar != null) 'avatar_url': avatar,
-      }, onConflict: 'id');
+      if (profile == null) {
+        await Supabase.instance.client.from('profiles').insert({
+          'id': user.id, 'sid': sid, 'display_name': name,
+          'username': 'singer' + sid.substring(10),
+          if (avatar != null && avatar.trim().isNotEmpty) 'avatar_url': avatar,
+        });
+      } else if ((profile['sid']?.toString().isNotEmpty ?? false) == false) {
+        await Supabase.instance.client.from('profiles').update({'sid': sid})
+            .eq('id', user.id);
+      }
     } catch (_) {}
   }
 
@@ -263,16 +268,19 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           .eq('id', user.id).maybeSingle();
       sid = (sid == null || sid.length != 16) ? (existing == null ? null : existing['sid']?.toString()) : sid;
       sid ??= generate16DigitSid();
-      final displayName = (user.userMetadata?['display_name'] ??
-          user.userMetadata?['full_name'] ?? existing?['display_name'] ??
-          user.email?.split('@').first ?? 'Singer').toString();
+      final displayName = (existing?['display_name'] ?? user.userMetadata?['display_name'] ??
+          user.userMetadata?['full_name'] ?? user.email?.split('@').first ?? 'Singer').toString();
       if (user.userMetadata?['sid']?.toString() != sid || user.userMetadata?['level'] == null) {
-        await client.auth.updateUser(UserAttributes(data: {'sid': sid, 'level': 1, 'display_name': displayName}));
+        await client.auth.updateUser(UserAttributes(data: {'sid': sid, 'level': 1}));
       }
-      await client.from('profiles').upsert({
-        'id': user.id, 'sid': sid, 'display_name': displayName,
-        'username': 'singer' + sid.substring(10),
-      }, onConflict: 'id');
+      if (existing == null) {
+        await client.from('profiles').insert({
+          'id': user.id, 'sid': sid, 'display_name': displayName,
+          'username': 'singer' + sid.substring(10),
+        });
+      } else if ((existing['sid']?.toString().isNotEmpty ?? false) == false) {
+        await client.from('profiles').update({'sid': sid}).eq('id', user.id);
+      }
     } catch (_) {
       _identityCheckStarted = false;
     }
