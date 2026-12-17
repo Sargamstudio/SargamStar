@@ -22,6 +22,7 @@ import 'diamond_withdraw_screen.dart';
 import 'admin_withdraw_screen.dart';
 import 'noble_store_screen.dart';
 import 'widgets/noble_identity_badge.dart';
+import 'widgets/galaxy_cover_background.dart';
 
 String generate16DigitSid() {
   final r = Random.secure();
@@ -55,6 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int followers = 0, following = 0, userStars = 0;
   bool checkedIn = false;
   bool hasActiveAvatarFrame = false;
+  bool isDeveloper = false, isOfficial = false, hasTrendingSong = false, isTopSpender = false;
   DateTime? vipExpiresAt;
   bool get hasActiveVip => vipLevel >= 1 &&
       (vipExpiresAt == null || vipExpiresAt!.isAfter(DateTime.now()));
@@ -218,6 +220,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       vipLevel = (profile?['vip_level'] as num?)?.toInt() ?? 0;
       final expiryRaw = profile?['vip_expires_at']?.toString();
       vipExpiresAt = expiryRaw == null || expiryRaw.isEmpty ? null : DateTime.tryParse(expiryRaw);
+      isDeveloper = profile?['is_developer'] == true;
+      isOfficial = profile?['is_official'] == true;
+      hasTrendingSong = profile?['has_trending_song'] == true;
+      isTopSpender = profile?['is_top_spender'] == true;
       hasActiveAvatarFrame = profile?['has_active_avatar_frame'] == true ||
           profile?['has_active_room_level_frame'] == true;
       exp = progress?['exp'] ?? 0;
@@ -530,6 +536,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : null,
     ),
     child: Stack(fit: StackFit.expand, children: [
+      if (isDeveloper || isOfficial || hasTrendingSong || isTopSpender)
+        Positioned.fill(child: GalaxyCoverBackground(
+          height: 380, isDeveloper: isDeveloper, isOfficial: isOfficial,
+          hasTrendingSong: hasTrendingSong, isTopSpender: isTopSpender,
+        )),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black26, Colors.black87]))),
       SafeArea(child: Stack(children: [
         Positioned(
