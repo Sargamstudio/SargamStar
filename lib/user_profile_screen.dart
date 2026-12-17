@@ -43,10 +43,11 @@ class UserProfileScreen extends StatelessWidget {
         builder: (context, familySnapshot) {
           final familyName = familySnapshot.data;
           final currentUser = Supabase.instance.client.auth.currentUser;
-          final isOwnDeveloperProfile = currentUser != null &&
-              currentUser.id == userId &&
+          final isOwnProfile = currentUser != null && currentUser.id == userId;
+          final isOwnDeveloperProfile = isOwnProfile &&
               currentUser.appMetadata['isAppDeveloper'] == true;
           return MeProfileScreen(
+            isOwnProfile: isOwnProfile,
             nickname: (p['display_name'] ?? p['username'] ?? 'Sargam Singer').toString(),
             userUid: (p['sid'] ?? p['id'] ?? userId).toString(),
             level: (p['level'] as num?)?.toInt() ?? 1,
