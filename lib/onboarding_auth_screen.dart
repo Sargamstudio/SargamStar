@@ -157,44 +157,85 @@ class UserSession extends ChangeNotifier {
   Future<void> loadFromSupabaseUser(User user) async {
     final meta = user.userMetadata ?? <String, dynamic>{};
     Map<String, dynamic>? profile;
+    var profileReadSucceeded = false;
     try {
       profile = await Supabase.instance.client.from('profiles')
           .select('sid,display_name,avatar_url').eq('id', user.id).maybeSingle()
           .timeout(const Duration(seconds: 4));
-    } catch (_) {}
+      profileReadSucceeded = true;
+    } catch (error) {
+      debugPrint('SargamStar: profile read deferred; preserving local identity: $error');
+    }
+
     final metadataSid = (meta['sid'] ?? '').toString();
     final profileSid = (profile?['sid'] ?? '').toString();
     bool isValidSid(String value) =>
         value.length == 16 && value.codeUnits.every((unit) => unit >= 48 && unit <= 57);
-    final sid = isValidSid(metadataSid)
-        ? metadataSid
-        : (isValidSid(profileSid) ? profileSid : generate16DigitSid());
+    final sid = isValidSid(profileSid)
+        ? profileSid
+        : (isValidSid(metadataSid) ? metadataSid : generate16DigitSid());
+
     final providers = (user.identities ?? []).map((e) => e.provider.toLowerCase()).toSet();
     final demoPhone = meta['phone_demo']?.toString();
     final method = providers.contains('facebook') ? 'Facebook'
         : ((user.phone != null || demoPhone != null) ? 'Phone' : 'Email');
-    final name = (profile?['display_name'] ?? meta['display_name'] ?? meta['full_name'] ?? meta['name'] ??
-        user.email?.split('@').first ?? 'Sargam Singer').toString();
-    final avatar = (profile?['avatar_url'] ?? meta['avatar_url'] ?? meta['picture'])?.toString();
+
+    // Existing database values are authoritative. Auth metadata is only a
+    // first-login fallback; a transient profile read failure must not reset
+    // the locally restored name or avatar.
+    final sameLocalAccount = isLoggedIn && userSid == sid;
+    final dbName = profile?['display_name']?.toString().trim() ?? '';
+    final localName = sameLocalAccount ? userName.trim() : '';
+    final authName = (meta['display_name'] ?? meta['full_name'] ?? meta['name'] ??
+        user.email?.split('@').first ?? 'Sargam Singer').toString().trim();
+    final name = dbName.isNotEmpty
+        ? dbName
+        : (profileReadSucceeded && profile == null
+            ? (authName.isNotEmpty ? authName : 'Sargam Singer')
+            : (localName.isNotEmpty ? localName : 'Sargam Singer'));
+
+    final dbAvatar = profile?['avatar_url']?.toString().trim() ?? '';
+    final localAvatar = sameLocalAccount ? avatarUrl?.trim() ?? '' : '';
+    final authAvatar = (meta['avatar_url'] ?? meta['picture'])?.toString().trim() ?? '';
+    final avatar = dbAvatar.isNotEmpty
+        ? dbAvatar
+        : (profileReadSucceeded && profile == null
+            ? (authAvatar.isNotEmpty ? authAvatar : null)
+            : (localAvatar.isNotEmpty ? localAvatar : null));
+
     final phoneValue = user.phone ?? demoPhone;
     await save(name: name, method: method,
       contact: phoneValue != null ? maskPhone(phoneValue) : (user.email ?? 'Facebook account'),
       sid: sid, avatar: avatar, phone: phoneValue, emailAddress: user.email,
       facebook: providers.contains('facebook'), emailLink: user.email != null,
-      phoneLink: phoneValue != null, level: int.tryParse((meta['level'] ?? (userSid == sid ? userLevel : 1)).toString()) ?? 1,
-      coins: userSid == sid ? userCoins : 0, diamonds: userSid == sid ? userDiamonds : 0);
-    try {
-      if (profile == null) {
+      phoneLink: phoneValue != null,
+      level: int.tryParse((meta['level'] ?? (sameLocalAccount ? userLevel : 1)).toString()) ?? 1,
+      coins: sameLocalAccount ? userCoins : 0,
+      diamonds: sameLocalAccount ? userDiamonds : 0);
+
+    // Create only a genuinely missing profile. Never "repair" existing user
+    // content from provider metadata during login or refresh.
+    if (profileReadSucceeded && profile == null) {
+      try {
         await Supabase.instance.client.from('profiles').insert({
-          'id': user.id, 'sid': sid, 'display_name': name,
+          'id': user.id,
+          'sid': sid,
+          'display_name': name,
           'username': 'singer' + sid.substring(10),
           if (avatar != null && avatar.trim().isNotEmpty) 'avatar_url': avatar,
         });
-      } else if ((profile['sid']?.toString().isNotEmpty ?? false) == false) {
+      } catch (error) {
+        debugPrint('SargamStar: first profile creation deferred: $error');
+      }
+    } else if (profileReadSucceeded &&
+        (profile?['sid']?.toString().isNotEmpty ?? false) == false) {
+      try {
         await Supabase.instance.client.from('profiles').update({'sid': sid})
             .eq('id', user.id);
+      } catch (error) {
+        debugPrint('SargamStar: SID backfill deferred: $error');
       }
-    } catch (_) {}
+    }
   }
 
   void updateWalletBalances({int? goldCoins, int? silverCoinBalance}) {
