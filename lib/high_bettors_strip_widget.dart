@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'star_treasure_profit_engine.dart';
@@ -27,8 +28,18 @@ class HighBettorsStripWidget extends StatefulWidget {
 
 class _HighBettorsStripWidgetState extends State<HighBettorsStripWidget> {
   late Future<_StripData> _future;
+  Timer? _refreshTimer;
   @override
-  void initState() { super.initState(); _future = _load(); }
+  void initState() {
+    super.initState();
+    _future = _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (mounted) setState(() => _future = _load());
+    });
+  }
+  @override
+  void dispose() { _refreshTimer?.cancel(); super.dispose(); }
+
   @override
   void didUpdateWidget(covariant HighBettorsStripWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
