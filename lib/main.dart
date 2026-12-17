@@ -46,9 +46,6 @@ Future<void> main() async {
   // LiveKit initializes WebRTC lazily on first Room use with default settings;
   // this avoids touching the JNI-backed voice stack while opening Signup/Login.
   WidgetsFlutterBinding.ensureInitialized();
-  if (!kIsWeb) {
-    await MobileAds.instance.initialize();
-  }
   await SargamAppState.instance.initialize();
 
   // Supabase client initialization is also completed before the widget tree.
@@ -67,6 +64,11 @@ Future<void> main() async {
   }
 
   runApp(const SargamStarApp());
+  if (!kIsWeb) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(MobileAds.instance.initialize());
+    });
+  }
 }
 
 class SargamStarApp extends StatelessWidget {
