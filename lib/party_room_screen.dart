@@ -2024,6 +2024,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _showOnlineViewers() async {
+    final visibleUsers = activeUsers.take(30).toList(growable: false);
     await showModalBottomSheet<void>(context: context, isScrollControlled: true,
       backgroundColor: _partyPanel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
@@ -2033,8 +2034,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             const Expanded(child: Text('Online Members', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
             Text('${activeUsers.length}', style: const TextStyle(color: Colors.white60)),
           ])),
-          Expanded(child: ListView.builder(itemCount: activeUsers.length, itemBuilder: (ctx, index) {
-            final user = activeUsers[index];
+          Expanded(child: ListView.builder(itemCount: visibleUsers.length, itemBuilder: (ctx, index) {
+            final user = visibleUsers[index];
             final id = user['user_id']?.toString() ?? '';
             final role = _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member');
             return FutureBuilder<Map<String, dynamic>>(
