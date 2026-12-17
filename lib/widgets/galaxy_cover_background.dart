@@ -101,12 +101,12 @@ class _GalaxyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final base = Paint()..shader = const LinearGradient(
+    final base = Paint()..shader = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
       colors: official
-        ? [Color(0xFF020B20), Color(0xFF062653), Color(0xFF0B4A78), Color(0xFF101A3F)]
-        : [Color(0xFF03020D), Color(0xFF120836), Color(0xFF290D59), Color(0xFF091D4A)],
-      stops: [0, .34, .68, 1],
+        ? const [Color(0xFF020B20), Color(0xFF062653), Color(0xFF0B4A78), Color(0xFF101A3F)]
+        : const [Color(0xFF03020D), Color(0xFF120836), Color(0xFF290D59), Color(0xFF091D4A)],
+      stops: const [0, .34, .68, 1],
     ).createShader(rect);
     canvas.drawRect(rect, base);
 
