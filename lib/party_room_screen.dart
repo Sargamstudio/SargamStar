@@ -2455,8 +2455,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Widget _buildGuardianAngelBadge() {
     final active = _hasActiveGuardianAngel;
-    return InkWell(onTap:_openGuardianAngel,borderRadius:BorderRadius.circular(22),
-      child: Container(width:66,height:62,padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
+    return GestureDetector(behavior:HitTestBehavior.opaque,onTap:_openGuardianAngel,
+      child: Container(width:72,height:68,padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
         decoration:BoxDecoration(
           gradient:const LinearGradient(colors:[Color(0xFFFFE9A6),Color(0xFFB77A1A),Color(0xFF79C8E9)]),
           borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xFFFFF1BD),width:1.4),
@@ -2574,7 +2574,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       ]))),
     Positioned(top: 157, right: 20, child: Text('ID: ${widget.room.id}',
       style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.5))),
-    Positioned(top: 63, right: 17, child: InkWell(onTap: _showSongSelectionSheet,
+    Positioned(top: 82, right: 17, child: InkWell(onTap: _showSongSelectionSheet,
       borderRadius: BorderRadius.circular(24),
       child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(color: const Color(0xAA292637), borderRadius: BorderRadius.circular(25),
