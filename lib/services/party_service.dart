@@ -272,12 +272,24 @@ class PartyService {
     String? backgroundTheme,
     String? backgroundUrl,
   }) async {
-    await _client.rpc('update_party_room_settings', params: {
+    final result = await _client.rpc('update_party_room_settings', params: {
       'p_room_id': roomId,
       if (roomName != null) 'p_room_name': roomName,
       if (backgroundTheme != null) 'p_background_theme': backgroundTheme,
       if (backgroundUrl != null) 'p_background_url': backgroundUrl,
     });
+    if (result is! Map || result['success'] != true) {
+      throw StateError('Room settings save could not be confirmed.');
+    }
+    final saved = await _client.from('party_rooms')
+        .select('room_name,room_background_theme,room_background_url')
+        .eq('id', roomId).single();
+    if (roomName != null && saved['room_name'] != roomName.trim()) {
+      throw StateError('Room name did not persist in the database.');
+    }
+    if (backgroundTheme != null && saved['room_background_theme'] != backgroundTheme) {
+      throw StateError('Room background did not persist in the database.');
+    }
   }
 
   Future<List<Map<String, dynamic>>> loadRoomMembers(String roomId) async {
