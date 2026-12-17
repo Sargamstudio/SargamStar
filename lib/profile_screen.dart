@@ -39,6 +39,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String name = 'Sargam Singer';
   String sid = '';
   String bio = 'Music is my passion';
+  String gender = 'Prefer not to say';
+  int? age;
   String? avatarUrl;
   String? coverUrl;
   String? activeFamilyTag;
@@ -166,6 +168,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ? UserSession.instance.userName
               : 'Sargam Singer');
       bio = profile?['bio'] as String? ?? bio;
+      gender = profile?['gender'] as String? ?? gender;
+      age = (profile?['age'] as num?)?.toInt();
       avatarUrl = profile?['avatar_url'] as String? ?? UserSession.instance.avatarUrl;
       coverUrl = profile?['cover_url'] as String?;
       coverPresetIndex = (profile?['cover_preset_index'] as num?)?.toInt() ?? 0;
@@ -403,7 +407,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (ok == true) {
       try {
         await ProfileService().saveProfileDetails(
-          displayName: n.text.trim(), bio: b.text.trim(), gender: 'Prefer not to say', age: null,
+          displayName: n.text.trim(), bio: b.text.trim(), gender: gender, age: age,
           coverPresetIndex: coverPresetIndex, interestTags: tags,
         );
         if (mounted) setState(() { name = n.text.trim(); bio = b.text.trim(); });
