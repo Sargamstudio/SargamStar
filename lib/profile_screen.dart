@@ -136,6 +136,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     recordings = results[3] as List<Map<String, dynamic>>?;
     familyTag = results[4] as String?;
 
+    // Load the currently equipped Noble entry effect only while its purchase is valid.
+    String? validNobleCode;
+    if (authUserAtLoad != null) {
+      try {
+        final nobleRows = await client
+            .from('noble_entry_effects')
+            .select('effect_code,is_equipped,expires_at')
+            .eq('user_id', authUserAtLoad.id);
+        final now = DateTime.now().toUtc();
+        for (final row in nobleRows) {
+          final expiry = DateTime.tryParse(row['expires_at']?.toString() ?? '');
+          final code = row['effect_code']?.toString();
+          if (row['is_equipped'] == true &&
+              expiry != null &&
+              expiry.isAfter(now) &&
+              code != null &&
+              nobleEffectLabels.containsKey(code)) {
+            validNobleCode = code;
+            break;
+          }
+        }
+      } catch (_) {
+        // Keep the profile usable if Noble effect data is unavailable.
+      }
+    }
+
     final authUser = Supabase.instance.client.auth.currentUser;
     final metadata = authUser?.userMetadata ?? const <String, dynamic>{};
     final metadataSid = metadata['sid']?.toString();
