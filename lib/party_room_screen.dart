@@ -442,6 +442,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Map<String, dynamic>? _activePartySong;
   bool _micOn = false;
   bool _micBusy = false;
+  bool _seatActionBusy = false;
   String _selectedVoiceEffect = 'original';
   bool _roomLocked = false;
   bool _roomIsLocked = false;
@@ -1196,17 +1197,32 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   );
 
   Future<void> _takeSeat(int index) async {
+    if (_seatActionBusy) return;
     final current = _seats[index];
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (current != null) {
       if (current.userId == userId) {
+        final previousSelected = _selectedSeat;
+        setState(() {
+          _seatActionBusy = true;
+          _seats[index] = null;
+          _selectedSeat = -1;
+          _micOn = false;
+        });
         try {
           await _voiceService.setMicrophoneEnabled(false);
           await _voiceService.disconnect();
           await _partyService.leaveSeat(widget.room.dbId);
-          if (mounted) setState(() { _selectedSeat = -1; _micOn = false; });
           _addSystemMessage('You left mic seat ${index + 1}.');
-        } catch (e) { _info('Could not leave mic seat: ${e.toString()}'); }
+        } catch (e) {
+          if (mounted) setState(() {
+            _seats[index] = current;
+            _selectedSeat = previousSelected;
+          });
+          _info('Could not leave mic seat: ${e.toString()}');
+        } finally {
+          if (mounted) setState(() => _seatActionBusy = false);
+        }
       } else {
         _info('${current.name} is already on this seat.');
       }
@@ -1216,17 +1232,29 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _info(_lockedSeatNumbers.contains(index + 1) ? 'This seat is locked by room staff.' : 'Room seats are locked by the host.');
       return;
     }
+    final previousSelected = _selectedSeat;
+    setState(() {
+      _seatActionBusy = true;
+      _seats[index] = _PartySeat(name: 'You', host: false, muted: true, userId: userId ?? '');
+      _selectedSeat = index;
+      _micOn = false;
+    });
     try {
       await _partyService.joinSeat(widget.room.dbId, index + 1);
       if (!mounted) return;
-      setState(() { _selectedSeat = index; _micOn = false; });
       _addSystemMessage('You joined mic seat ${index + 1}.');
     } catch (e) {
+      if (mounted) setState(() {
+        _seats[index] = null;
+        _selectedSeat = previousSelected;
+      });
       _info('This mic seat is no longer available: ${e.toString()}');
       try {
         final rows = await _partyService.loadSeats(widget.room.dbId);
         if (mounted) setState(() => _applySeatRows(rows));
       } catch (_) {}
+    } finally {
+      if (mounted) setState(() => _seatActionBusy = false);
     }
   }
 
