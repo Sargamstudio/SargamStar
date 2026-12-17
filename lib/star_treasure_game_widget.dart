@@ -6,6 +6,8 @@ import 'app_state.dart';
 import 'star_treasure_3d_wheel.dart';
 import 'realistic_planet_widget.dart';
 import 'star_treasure_profit_engine.dart';
+import 'star_treasure_spin_controller.dart';
+import 'center_winner_planet_reveal.dart';
 
 class StarTreasureGameScreen extends StatelessWidget {
  const StarTreasureGameScreen({super.key});
@@ -17,14 +19,42 @@ class StarTreasureGameWidget extends StatefulWidget {
  @override State<StarTreasureGameWidget> createState()=>_StarTreasureGameWidgetState();
 }
 class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with SingleTickerProviderStateMixin {
- late final StarTreasureService service; late final AnimationController spin; Timer? timer;
+ late final StarTreasureService service; late final StarTreasureSpinController spin; Timer? timer;
  Map<String,dynamic>? round; final Map<String,int> bets={}; Map<String,int> previous={}; final List<String> history=[];
- int balance=0,chip=10,seconds=15; bool loading=true,spinning=false,settling=false; String? notice,winner;
- @override void initState(){super.initState();round={'round_no':'—','closes_at':DateTime.now().toUtc().add(const Duration(seconds:15)).toIso8601String()};service=StarTreasureService(Supabase.instance.client);spin=AnimationController(vsync:this,duration:const Duration(seconds:3));spin.addListener((){if(mounted)setState((){});});openRound();timer=Timer.periodic(const Duration(milliseconds:250),(_)=>tick());}
+ int balance=0,chip=10,seconds=15; bool loading=true,spinning=false,settling=false,revealVisible=false; int wonCoins=0; String? notice,winner;
+ @override void initState(){super.initState();round={'round_no':'—','closes_at':DateTime.now().toUtc().add(const Duration(seconds:15)).toIso8601String()};service=StarTreasureService(Supabase.instance.client);spin=StarTreasureSpinController(vsync:this);spin.animation.addListener((){if(mounted)setState((){});});openRound();timer=Timer.periodic(const Duration(milliseconds:250),(_)=>tick());}
  int get remaining {final d=DateTime.tryParse(round?['closes_at']?.toString()??'');return d==null?15:d.difference(DateTime.now().toUtc()).inSeconds.clamp(0,15);}
  Future<void> openRound() async {try{final values=await Future.wait<Object?>([service.getRound().timeout(const Duration(seconds:6)),service.loadBalance().timeout(const Duration(seconds:6))]).timeout(const Duration(seconds:7));final r=Map<String,dynamic>.from(values[0] as Map);final b=values[1] as int;if(!mounted)return;setState((){round=r;balance=b;seconds=remaining;loading=false;spinning=false;settling=false;winner=null;bets.clear();notice=null;});}catch(e){if(mounted)setState((){round=null;notice='गेम सर्वर से जवाब नहीं मिला। इंटरनेट जाँचकर फिर कोशिश करें।';loading=false;spinning=false;settling=false;});}}
  void tick(){if(!mounted||round==null||loading||settling)return;final n=remaining;if(n!=seconds)setState(()=>seconds=n);if(n==0&&!spinning)spinRound();}
- Future<void> spinRound() async {if(spinning||settling||round==null)return;setState(()=>spinning=true);await spin.forward(from:0);if(!mounted)return;setState(()=>settling=true);try{final result=await service.settle(round!['round_id'].toString());winner=result['winning_planet']?.toString();previous=Map<String,int>.from(bets);final b=await service.loadBalance();final win=winner==null?0:StarTreasureProfitEngine.payout(bets[winner]??0,winner!);if(!mounted)return;setState((){balance=b;notice=win>0?'बधाई हो! आपको $win Gold Coins मिले।':winner==null?'इस राउंड में कोई जीत नहीं।':'अगली बार किस्मत आज़माएँ!';if(winner!=null){history.insert(0,winner!);if(history.length>8)history.removeLast();}});SargamAppState.instance.updateProfile(gold:b);await Future.delayed(const Duration(seconds:3));if(mounted)await openRound();}catch(e){if(mounted)setState((){notice=e.toString();round=null;loading=false;});}}
+ Future<void> spinRound() async {
+  if(spinning||settling||round==null)return;
+  setState(()=>settling=true);
+  try {
+   // Settle on the trusted server before animating; its result and wallet credit
+   // are authoritative and cannot be changed by the client animation.
+   final result=await service.settle(round!['round_id'].toString());
+   winner=result['winning_planet']?.toString();
+   final index=winner==null?0:math.max(0,TreasurePlanet.all.indexWhere((p)=>p.id==winner));
+   previous=Map<String,int>.from(bets);
+   final b=await service.loadBalance();
+   wonCoins=winner==null?0:StarTreasureProfitEngine.payout(bets[winner]??0,winner!);
+   if(!mounted)return;
+   setState((){balance=b;spinning=true;settling=false;});
+   await spin.play(index);
+   if(!mounted)return;
+   setState((){
+    spinning=false;revealVisible=winner!=null;
+    notice=wonCoins>0?'बधाई हो! आपको $wonCoins Gold Coins मिले।':winner==null?'इस राउंड में कोई जीत नहीं।':'अगली बार किस्मत आज़माएँ!';
+    if(winner!=null){history.insert(0,winner!);if(history.length>8)history.removeLast();}
+   });
+   SargamAppState.instance.updateProfile(gold:b);
+   await Future.delayed(const Duration(milliseconds:3500));
+   if(!mounted)return;
+   setState(()=>revealVisible=false);
+   await Future.delayed(const Duration(milliseconds:450));
+   if(mounted)await openRound();
+  } catch(e) {if(mounted)setState(()=>{notice=e.toString();round=null;loading=false;spinning=false;settling=false;});}
+ }
  Future<void> clearBets() async {if(round==null||spinning||settling)return;try{final b=await service.clearBets(round!['round_id'].toString());if(!mounted)return;setState((){balance=b;bets.clear();notice='इस राउंड के सभी बेट वापस कर दिए गए।';});SargamAppState.instance.updateProfile(gold:b);}catch(e){if(mounted)setState(()=>notice=e.toString());}}
  Future<void> repeatBets() async {if(previous.isEmpty||spinning||settling||seconds<=0)return;for(final entry in previous.entries){var left=entry.value;for(final c in [100,50,10,5,1]){while(left>=c&&balance>=c){final b=await service.placeBet(entry.key,c,widget.roomId);if(!mounted)return;setState((){balance=b;bets[entry.key]=(bets[entry.key]??0)+c;});left-=c;}}}if(mounted)SargamAppState.instance.updateProfile(gold:balance);}
  Future<void> chooseCustomAmount() async {
@@ -51,7 +81,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
   Padding(padding:const EdgeInsets.all(10),child:Row(children:[const Expanded(child:Text('✦ STAR TREASURE ✦',style:TextStyle(color:Color(0xFFFFD76B),fontWeight:FontWeight.w900))),Text('🪙 $balance',style:const TextStyle(color:Colors.white))])),
   Text(loading?'गेम तैयार हो रहा है…':'आज का राउंड #'+(round?['round_no']?.toString()??'—'),style:const TextStyle(color:Colors.white60,fontSize:10)),
   SizedBox(height:30,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(8,(i)=>Padding(padding:const EdgeInsets.all(3),child:Text(i<history.length?TreasurePlanet.byId(history[i]).emoji:'✦'))))),
-  Expanded(child:LayoutBuilder(builder:(ctx,c){final side=math.min(c.maxWidth,c.maxHeight);return Center(child:SizedBox(width:side,height:side,child:Stack(alignment:Alignment.center,children:[Positioned.fill(child:CustomPaint(painter:StarTreasure3dWheelPainter(rotation:spin.value*31.4,progress:spinning?spin.value:0))),Container(width:widget.compact?68:86,height:widget.compact?68:86,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFFFD76B),width:2),color:const Color(0xFF1A1035)),child:Center(child:Text(spinning?'SPIN':seconds.toString(),style:const TextStyle(color:Color(0xFFFFD76B),fontSize:22,fontWeight:FontWeight.w900)))),for(var i=0;i<8;i++)planet(TreasurePlanet.all[i],i,side)])));})),
+  Expanded(child:LayoutBuilder(builder:(ctx,c){final side=math.min(c.maxWidth,c.maxHeight);return Center(child:SizedBox(width:side,height:side,child:Stack(alignment:Alignment.center,children:[Positioned.fill(child:CustomPaint(painter:StarTreasure3dWheelPainter(rotation:spin.rotationRadians,progress:spinning?spin.animation.value:0))),AnimatedOpacity(opacity:revealVisible?0:1,duration:const Duration(milliseconds:180),child:Container(width:widget.compact?68:86,height:widget.compact?68:86,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFFFD76B),width:2),color:const Color(0xFF1A1035)),child:Center(child:Text(spinning?'SPIN':seconds.toString(),style:const TextStyle(color:Color(0xFFFFD76B),fontSize:22,fontWeight:FontWeight.w900))))),for(var i=0;i<8;i++)planet(TreasurePlanet.all[i],i,side),if(revealVisible&&winner!=null) CenterWinnerPlanetReveal(planet:TreasurePlanet.byId(winner!),multiplier:TreasurePlanet.byId(winner!).multiplier,wonCoins:wonCoins,visible:revealVisible)])));})),
   Wrap(alignment:WrapAlignment.center,spacing:7,runSpacing:5,children:[...StarTreasureProfitEngine.chips.map((v)=>ChoiceChip(label:Text(v.toString()),selected:chip==v,onSelected:spinning||settling?null:(_)=>setState(()=>chip=v),selectedColor:const Color(0xFFFFD76B),backgroundColor:Colors.white12)),ActionChip(avatar:const Icon(Icons.edit,color:Color(0xFFFFD76B),size:15),label:Text('Custom: $chip',style:const TextStyle(color:Colors.white)),backgroundColor:const Color(0xFF4C286B),onPressed:spinning||settling?null:chooseCustomAmount)]),
   Row(children:[TextButton(onPressed:clearBets,child:const Text('Clear')),TextButton(onPressed:repeatBets,child:const Text('Repeat')),const Spacer(),Text('Bet: '+bets.values.fold<int>(0,(a,b)=>a+b).toString(),style:const TextStyle(color:Colors.white70,fontSize:10))]),
   if(notice!=null)Padding(padding:const EdgeInsets.all(4),child:Text(notice!,textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE6A0),fontSize:10))),
