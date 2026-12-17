@@ -17,6 +17,9 @@ import 'family_system_screen.dart';
 import 'me_games_section.dart';
 import 'starmaker_badge_row.dart';
 import 'daily_task_screen.dart';
+import 'services/upi_payment_service.dart';
+import 'diamond_withdraw_screen.dart';
+import 'admin_withdraw_screen.dart';
 
 String generate16DigitSid() {
   final r = Random.secure();
@@ -441,7 +444,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _levelSheet() => _sheet('User Level & EXP',
       'Level ' + level.toString() + ' • ' + exp.toString() + ' / 2000 EXP to reach the next level.',
       child: _progress(exp / 2000));
-  Future<void> _vipSheet() => _sheet('VIP Privileges', 'VIP status and paid privileges are account-dependent. Your current VIP membership is not connected to this profile yet.');
+  Future<void> _vipSheet() async { await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RechargeCoinsScreen(initialCoins: coins, onBalanceChanged: (value) => setState(() => coins = value)))); await _load(); }
   Future<void> _wealthSheet() => _sheet('Wealth Level', 'Your wealth level is calculated from verified gift transactions. Current wallet: ' + diamonds.toString() + ' diamonds.');
   Future<void> _familySheet() async { await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen())); }
   Future<void> _applicationsSheet() => _sheet('Applications', 'Pending friend and family applications will appear here when request services are connected.');
@@ -1457,7 +1460,32 @@ class SettingsScreen extends StatelessWidget {
               balance: userDiamonds.toString() + ' Diamonds',
               onTap: () => _openDiamonds(context),
             ),
+            const Divider(height: 1, indent: 70, endIndent: 14),
+            _walletRow(
+              context: context,
+              icon: Icons.account_balance_wallet_rounded,
+              color: const Color(0xFF209B72),
+              title: 'Diamond Cash Withdrawal',
+              balance: '10,000 Diamonds = ₹1,000 • Request & history',
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+                builder: (_) => const DiamondWithdrawScreen())),
+            ),
           ]),
+        ),
+        FutureBuilder<int>(
+          future: Supabase.instance.client.rpc('founder_pending_diamond_withdrawal_count')
+              .then((value) => (value as num).toInt()),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) return const SizedBox.shrink();
+            return Card(color: Colors.white, child: ListTile(
+              leading: const Icon(Icons.admin_panel_settings_outlined, color: _coral),
+              title: const Text('Founder Withdrawal Dashboard', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+              subtitle: Text(snapshot.data.toString() + ' pending requests'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+                builder: (_) => const AdminWithdrawScreen())),
+            ));
+          },
         ),
         _group('CREATOR TOOLS', [
           _item(context, Icons.library_music_rounded,
@@ -1565,247 +1593,144 @@ class _CoinPack {
 }
 
 class RechargeCoinsScreen extends StatefulWidget {
-  const RechargeCoinsScreen({
-    super.key,
-    required this.initialCoins,
-    required this.onBalanceChanged,
-  });
-
+  const RechargeCoinsScreen({super.key, required this.initialCoins, required this.onBalanceChanged});
   final int initialCoins;
   final ValueChanged<int> onBalanceChanged;
-
   @override
   State<RechargeCoinsScreen> createState() => _RechargeCoinsScreenState();
 }
 
 class _RechargeCoinsScreenState extends State<RechargeCoinsScreen> {
-  static const Color _gold = Color(0xFFFFC928);
-  static const Color _coral = Color(0xFFFF5A65);
-
-  final List<_CoinPack> _packs = const [
-    _CoinPack(coins: 60, bonus: 0, price: 80),
-    _CoinPack(coins: 200, bonus: 10, price: 250, badge: '+10 Bonus'),
-    _CoinPack(coins: 500, bonus: 35, price: 600, badge: '+35 Bonus'),
-    _CoinPack(coins: 1000, bonus: 100, price: 1150, badge: '+100 Bonus • HOT'),
-    _CoinPack(coins: 2500, bonus: 300, price: 2800, badge: '+300 Bonus • BEST'),
-    _CoinPack(coins: 5000, bonus: 750, price: 5500, badge: '+750 Bonus • VIP'),
+  static const _coral = Color(0xFFFF5A79);
+  static const _gold = Color(0xFFFFC928);
+  final _coinPacks = const <({int coins, int price, String label})>[
+    (coins: 100, price: 100, label: 'Starter'),
+    (coins: 550, price: 500, label: 'Popular'),
+    (coins: 1200, price: 1000, label: 'Best Value'),
   ];
-
+  final _vipPacks = const <({int level, int price, String label})>[
+    (level: 1, price: 199, label: 'VIP 1'),
+    (level: 2, price: 499, label: 'VIP 2'),
+    (level: 3, price: 999, label: 'VIP 3'),
+    (level: 4, price: 1999, label: 'VIP 4'),
+  ];
   late int _balance;
+  bool _vipMode = false;
   int _selected = 1;
-  late final Razorpay _razorpay;
-  String? _pendingTransactionId;
   bool _processing = false;
-
   @override
-  void initState() {
-    super.initState();
-    _balance = widget.initialCoins;
-    _razorpay = Razorpay();
-    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
-  }
+  void initState() { super.initState(); _balance = widget.initialCoins; }
 
-  @override
-  void dispose() {
-    _razorpay.clear();
-    super.dispose();
-  }
-
-  void _showPaymentMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _recharge() async {
+  Future<void> _purchase({required String type, required int price}) async {
     if (_processing) return;
     if (kIsWeb) {
-      _showPaymentMessage('Secure Razorpay checkout is available in the Android app. Please use Android to recharge.');
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Razorpay checkout is available in the Android app.')));
       return;
     }
-    final pack = _packs[_selected];
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please sign in first.'))); return; }
     setState(() => _processing = true);
     try {
-      final response = await Supabase.instance.client.functions.invoke(
-        'sargam-recharge',
-        body: {'action': 'create_order', 'amount_rupees': pack.price},
-      );
-      final data = Map<String, dynamic>.from(response.data as Map);
-      if (response.status < 200 || response.status >= 300 || data['success'] != true) {
-        throw StateError((data['error'] ?? 'Could not start secure payment.').toString());
-      }
-      _pendingTransactionId = data['transaction_id']?.toString();
-      _razorpay.open({
-        'key': data['key_id'],
-        'amount': data['amount'],
-        'currency': 'INR',
-        'name': 'SargamStar',
-        'description': 'Coin recharge • ' + (data['total_coins'] ?? (pack.coins + pack.bonus)).toString() + ' Coins',
-        'order_id': data['order_id'],
-        'prefill': {'email': Supabase.instance.client.auth.currentUser?.email ?? ''},
-        'theme': {'color': '#FF5A65'},
-      });
-    } catch (e) {
-      setState(() => _processing = false);
-      _showPaymentMessage(e.toString().replaceFirst('Exception: ', '').replaceFirst('Bad state: ', ''));
-    }
-  }
-
-  Future<void> _handlePaymentSuccess(PaymentSuccessResponse payment) async {
-    final transactionId = _pendingTransactionId;
-    if (transactionId == null || payment.orderId == null || payment.paymentId == null || payment.signature == null) {
-      setState(() => _processing = false);
-      _showPaymentMessage('Payment verification details are missing. Contact support before retrying.');
-      return;
-    }
-    try {
-      final response = await Supabase.instance.client.functions.invoke(
-        'sargam-recharge',
-        body: {
-          'action': 'verify_payment',
-          'transaction_id': transactionId,
-          'razorpay_order_id': payment.orderId,
-          'razorpay_payment_id': payment.paymentId,
-          'razorpay_signature': payment.signature,
-        },
-      );
-      final data = Map<String, dynamic>.from(response.data as Map);
-      if (response.status < 200 || response.status >= 300 || data['success'] != true) {
-        throw StateError((data['error'] ?? 'Payment verification failed.').toString());
-      }
-      final newBalance = (data['coin_balance'] as num).toInt();
+      final service = UpiPaymentService.instance;
+      final payment = type == 'vip'
+        ? await service.buyVip(rupees: price, userName: UserSession.instance.userName,
+            email: user.email ?? '', phone: UserSession.instance.phoneNumber ?? '')
+        : await service.buyCoins(rupees: price, userName: UserSession.instance.userName,
+            email: user.email ?? '', phone: UserSession.instance.phoneNumber ?? '');
       if (!mounted) return;
-      setState(() { _balance = newBalance; _processing = false; _pendingTransactionId = null; });
-      widget.onBalanceChanged(newBalance);
+      if (type == 'coins') {
+        final wallet = await Supabase.instance.client.from('wallets')
+          .select('coin_balance').eq('user_id', user.id).maybeSingle();
+        final updated = (wallet?['coin_balance'] as num?)?.toInt() ?? _balance;
+        setState(() => _balance = updated);
+        widget.onBalanceChanged(updated);
+      }
       await showDialog<void>(context: context, builder: (c) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: Colors.green, size: 42),
-        title: const Text('Recharge Successful!'),
-        content: Text('Added ' + (data['coins_added'] ?? 0).toString() + ' Coins to your SargamStar wallet.'),
+        icon: const Icon(Icons.check_circle, color: Colors.green, size: 44),
+        title: Text(type == 'vip' ? 'VIP ' + payment.vipLevelActivated.toString() + ' Activated!' : 'Recharge Successful!'),
+        content: Text(type == 'vip'
+          ? 'VIP ' + payment.vipLevelActivated.toString() + ' is active for 30 days. Receipt: ' + payment.receipt
+          : payment.coinsAdded.toString() + ' coins were credited. Receipt: ' + payment.receipt),
         actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))],
       ));
     } catch (e) {
-      if (mounted) setState(() => _processing = false);
-      _showPaymentMessage(e.toString().replaceFirst('Bad state: ', ''));
-    }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.toString().replaceFirst('Bad state: ', '')),
+        duration: const Duration(seconds: 6),
+      ));
+    } finally { if (mounted) setState(() => _processing = false); }
   }
 
-  void _handlePaymentError(PaymentFailureResponse response) {
-    if (mounted) setState(() => _processing = false);
-    _showPaymentMessage(response.message ?? 'Payment was cancelled or failed. No coins were added.');
-  }
-
-  void _handleExternalWallet(ExternalWalletResponse response) {
-    if (mounted) setState(() => _processing = false);
-    _showPaymentMessage('External wallet selected: ' + (response.walletName ?? 'wallet'));
-  }
-
-  Widget _packCard(_CoinPack pack, int index) {
-    final selected = _selected == index;
-    return InkWell(
-      onTap: () => setState(() => _selected = index),
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: selected ? _coral : const Color(0xFFEAE7E8), width: selected ? 2 : 1),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 8, offset: const Offset(0, 3))],
-        ),
-        child: Stack(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(11, 35, 10, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Icon(Icons.monetization_on_rounded, color: _gold, size: 25),
-              const SizedBox(height: 5),
-              Text(pack.coins.toString() + ' Coins', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF29252C))),
-              if (pack.bonus > 0) Text('+ ' + pack.bonus.toString() + ' Coins Free', style: const TextStyle(fontSize: 10, color: Color(0xFF1B9C70), fontWeight: FontWeight.w800)),
-              const SizedBox(height: 7),
-              Text('₹' + pack.price.toString(), style: const TextStyle(fontSize: 17, color: Color(0xFFCE8D00), fontWeight: FontWeight.w900)),
-            ]),
-          ),
-          if (pack.badge.isNotEmpty)
-            Positioned(
-              top: 8,
-              right: 7,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [_coral, Color(0xFFFF9B45)]),
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Text(pack.badge, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
-              ),
-            ),
-          if (selected)
-            const Positioned(right: 7, bottom: 7, child: Icon(Icons.check_circle, color: _coral, size: 18)),
-        ]),
-      ),
-    );
+  Widget _packCard({required String title, required String subtitle, required int price,
+    required bool selected, required VoidCallback onTap, required IconData icon}) {
+    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(15), child: Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: selected ? _coral : const Color(0xFFEAE7E8), width: selected ? 2 : 1)),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: _gold, size: 27), const SizedBox(height: 8),
+        Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+        Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        const SizedBox(height: 8),
+        Text('₹' + price.toString(), style: const TextStyle(fontSize: 18, color: Color(0xFFCE8D00), fontWeight: FontWeight.w900)),
+      ]),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final pack = _packs[_selected];
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F9),
-      appBar: AppBar(
-        title: const Text('Recharge / My Coins', style: TextStyle(fontWeight: FontWeight.w900)),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF25232B),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Recharge & VIP', style: TextStyle(fontWeight: FontWeight.w900)),
+        backgroundColor: Colors.white, foregroundColor: const Color(0xFF25232B)),
       body: SafeArea(child: Column(children: [
-        Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE17A), Color(0xFFE8A900), Color(0xFFB87500)]),
-              boxShadow: [BoxShadow(color: _gold.withOpacity(.24), blurRadius: 15, offset: const Offset(0, 6))],
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('My Coins Balance', style: TextStyle(color: Color(0xFF654400), fontSize: 13, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              Row(children: [
-                const Icon(Icons.monetization_on_rounded, color: Colors.white, size: 32),
-                const SizedBox(width: 9),
-                Text(_balance.toString() + ' Coins', style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
-              ]),
-            ]),
-          ),
-          const SizedBox(height: 20),
-          const Text('Choose a Coin Pack', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF25232B))),
-          const SizedBox(height: 11),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _packs.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.13),
-            itemBuilder: (context, index) => _packCard(_packs[index], index),
-          ),
-          const SizedBox(height: 10),
-          const Text('Secure Razorpay checkout. Coins are credited only after the server verifies a captured payment.', style: TextStyle(color: Colors.black45, fontSize: 10, height: 1.35)),
-        ]))),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-          child: SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                gradient: const LinearGradient(colors: [Color(0xFFFFD65C), Color(0xFFFF8A45), Color(0xFFFF5A65)]),
-              ),
-              child: ElevatedButton(
-                onPressed: _processing ? null : _recharge,
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                child: _processing ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('Recharge Now • ₹' + pack.price.toString(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-              ),
-            ),
-          ),
-        ),
+        Padding(padding: const EdgeInsets.fromLTRB(14,14,14,8), child: Container(
+          width: double.infinity, padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(colors: [Color(0xFFFFE17A), Color(0xFFE8A900), Color(0xFFB87500)])),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('My Coins Balance', style: TextStyle(color: Color(0xFF654400), fontWeight: FontWeight.w800)),
+            Text(_balance.toString() + ' Coins', style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
+          ]),
+        )),
+        Padding(padding: const EdgeInsets.symmetric(horizontal:14, vertical:8), child: SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value:false,label:Text('Coin Recharge'),icon:Icon(Icons.monetization_on_outlined)),
+            ButtonSegment(value:true,label:Text('VIP Membership'),icon:Icon(Icons.workspace_premium_outlined)),
+          ],
+          selected: {_vipMode}, onSelectionChanged: (v) => setState(() { _vipMode = v.first; _selected = _vipMode ? 0 : 1; }),
+        )),
+        Expanded(child: GridView.builder(
+          padding: const EdgeInsets.all(14),
+          itemCount: _vipMode ? _vipPacks.length : _coinPacks.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.22),
+          itemBuilder: (context,index) {
+            if (_vipMode) {
+              final p=_vipPacks[index];
+              return _packCard(title:p.label,subtitle:'30 days • VIP badge & privileges',price:p.price,
+                selected:_selected==index,icon:Icons.workspace_premium,
+                onTap:()=>setState(()=>_selected=index));
+            }
+            final p=_coinPacks[index];
+            return _packCard(title:p.coins.toString() + ' Coins',subtitle:p.label,price:p.price,
+              selected:_selected==index,icon:Icons.monetization_on_rounded,
+              onTap:()=>setState(()=>_selected=index));
+          },
+        )),
+        Padding(padding: const EdgeInsets.fromLTRB(14,4,14,14), child: Column(children: [
+          const Text('UPI apps are shown by Razorpay checkout when available. Balance/VIP is updated only after server-side payment verification.',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.black45,fontSize:10)),
+          const SizedBox(height:8),
+          SizedBox(width:double.infinity,height:52,child:FilledButton(
+            style:FilledButton.styleFrom(backgroundColor:_coral),
+            onPressed:_processing?null:()=>_purchase(
+              type:_vipMode?'vip':'coins',
+              price:_vipMode?_vipPacks[_selected].price:_coinPacks[_selected].price),
+            child:_processing?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):
+              Text(_vipMode?'Buy VIP • ₹' + _vipPacks[_selected].price.toString():'Recharge • ₹' + _coinPacks[_selected].price.toString(),
+                style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
+          )),
+        ])),
       ])),
     );
   }
