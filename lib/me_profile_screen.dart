@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'starmaker_badge_row.dart';
 import 'verified_singer_banner.dart';
 import 'profile_bottom_sheet.dart';
+import 'widgets/galaxy_cover_background.dart';
 
 /// Reusable 2020–2021-style Me screen. Connect these properties to the signed-in
 /// account/profile service; it deliberately contains no Firebase dependency.
@@ -22,6 +23,10 @@ class MeProfileScreen extends StatelessWidget {
     this.coverUrl,
     this.hasActiveAvatarFrame = false,
     this.isVerifiedSinger = false,
+    this.isDeveloper = false,
+    this.isOfficial = false,
+    this.hasTrendingSong = false,
+    this.isTopSpender = false,
     this.verifiedDetail,
     this.followers = 0,
     this.following = 0,
@@ -39,6 +44,7 @@ class MeProfileScreen extends StatelessWidget {
   final String nickname, userUid;
   final int level, vipLevel;
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
+  final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
   final int followers, following, rank, gifts, selectedTab;
   final VoidCallback? onEditNickname, onEditAvatar, onFamilyTap, onSing;
@@ -103,6 +109,13 @@ class MeProfileScreen extends StatelessWidget {
   }
 
   Widget _cover() {
+    if (isDeveloper || isOfficial || hasTrendingSong || isTopSpender) {
+      return GalaxyCoverBackground(
+        isDeveloper: isDeveloper, isOfficial: isOfficial,
+        hasTrendingSong: hasTrendingSong, isTopSpender: isTopSpender,
+        height: 250,
+      );
+    }
     final url = coverUrl?.trim() ?? '';
     if (url.isNotEmpty) return Image.network(url, fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => _coverFallback());
