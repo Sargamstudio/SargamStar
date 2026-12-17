@@ -54,13 +54,13 @@ class _CenterWinnerPlanetRevealState extends State<CenterWinnerPlanetReveal>
         child: AnimatedBuilder(
           animation: _a,
           builder: (context, child) {
-            final t = Curves.easeOutBack.transform(_a.value);
+            final t = Curves.elasticOut.transform(_a.value);
             return Opacity(
               opacity: _a.value.clamp(0.0, 1.0),
               child: Transform.translate(
                 offset: Offset.lerp(widget.orbitOffset, Offset.zero, t)!,
                 child: Transform.scale(
-                  scale: .82 + .38 * t,
+                  scale: .6 + 1.4 * t,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -71,9 +71,7 @@ class _CenterWinnerPlanetRevealState extends State<CenterWinnerPlanetReveal>
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Transform.rotate(
-                            angle: _a.value * math.pi * .18,
-                            child: Container(
+                          Container(
                               width: 132,
                               height: 132,
                               decoration: BoxDecoration(
@@ -104,12 +102,11 @@ class _CenterWinnerPlanetRevealState extends State<CenterWinnerPlanetReveal>
                               child: Center(
                                 child: RealisticPlanetWidget(
                                   planet: widget.planet,
-                                  size: 104,
+                                  size: 58,
                                   selected: true,
                                   stake: 0,
                                 ),
                               ),
-                            ),
                           ),
                           const SizedBox(height: 5),
                           Container(
