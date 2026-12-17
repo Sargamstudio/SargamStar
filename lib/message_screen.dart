@@ -75,7 +75,9 @@ class _MessageScreenState extends State<MessageScreen> {
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
           leading: Stack(children: [
-            CircleAvatar(radius: 25, backgroundColor: chat.color, child: Text(chat.initial, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w900))),
+            CircleAvatar(radius: 25, backgroundColor: chat.color,
+              backgroundImage: (chat.avatarUrl?.trim().isNotEmpty ?? false) ? NetworkImage(chat.avatarUrl!.trim()) : null,
+              child: (chat.avatarUrl?.trim().isNotEmpty ?? false) ? null : Text(chat.initial, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w900))),
             if (chat.online) const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 6, backgroundColor: Colors.white, child: CircleAvatar(radius: 4, backgroundColor: Color(0xFF35B779)))),
           ]),
           title: Row(children: [Expanded(child: Text(chat.name, style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w800, fontSize: 13))), Text(chat.time, style: const TextStyle(color: _msgMuted, fontSize: 10))]),
