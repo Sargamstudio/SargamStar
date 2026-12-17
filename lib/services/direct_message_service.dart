@@ -66,7 +66,11 @@ class DirectMessageService {
     if (clean.isEmpty || clean.length > 2000) {
       throw const FormatException('Message must be 1–2000 characters.');
     }
-    final blocked = await _client.from('user_blocks').select('blocker_id')\n        .or('and(blocker_id.eq.$_uid,blocked_id.eq.$otherUserId),and(blocker_id.eq.$otherUserId,blocked_id.eq.$_uid)')\n        .limit(1);\n    if (blocked.isNotEmpty) throw StateError('Messaging is unavailable because one user has blocked the other.');\n    await _client.from('direct_messages').insert({
+    final blocked = await _client.from('user_blocks').select('blocker_id')
+        .or('and(blocker_id.eq.$_uid,blocked_id.eq.$otherUserId),and(blocker_id.eq.$otherUserId,blocked_id.eq.$_uid)')
+        .limit(1);
+    if (blocked.isNotEmpty) throw StateError('Messaging is unavailable because one user has blocked the other.');
+    await _client.from('direct_messages').insert({
       'sender_id': _uid,
       'recipient_id': otherUserId,
       'body': clean,
