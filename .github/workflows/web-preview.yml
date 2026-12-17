@@ -1,4 +1,5 @@
 name: SargamStar Web Preview
+# Keep the web preview build running for profile UI updates.
 
 on:
   push:
