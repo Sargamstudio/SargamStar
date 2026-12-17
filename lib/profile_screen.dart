@@ -16,7 +16,6 @@ import 'services/recording_cloud_service.dart';
 import 'family_system_screen.dart';
 import 'me_games_section.dart';
 import 'starmaker_badge_row.dart';
-import 'verified_singer_banner.dart';
 import 'daily_task_screen.dart';
 
 String generate16DigitSid() {
@@ -565,10 +564,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           familyName: activeFamilyTag,
           onLevelTap: _levelSheet,
           onVipTap: _vipSheet,
-        ),
-        VerifiedSingerBanner(
-          isVerifiedSinger: isVerifiedSinger,
-          detail: activeFamilyTag,
         ),
         const SizedBox(height: 8),
       ])),
