@@ -15,6 +15,7 @@ import 'widgets/gift_animation_overlay.dart';
 import 'widgets/gift_animation_queue_manager.dart';
 import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
+import 'party_room_entry_overlay.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -713,6 +714,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final isOfficialStaff = staffRole == 'app_developer' || staffRole == 'co_founder';
       // Public rooms are free to join; wallet charges must never block entry.
       await _partyService.joinRoom(widget.room.dbId, activateRoomGuard: false, hostUserId: widget.room.hostUserId);
+      try { await publishNobleEntryOnRoomJoin(roomId: widget.room.dbId); } catch (_) { /* Entry effects must never block room join. */ }
       await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
       // VIP entry is driven by the active Supabase profile, never client metadata.
@@ -2108,6 +2110,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel)),
     child: Scaffold(backgroundColor: _partyBg, body: Stack(children: [
       Positioned.fill(child: _buildRoomBackground()),
+      PartyRoomEntryOverlay(roomId: widget.room.dbId),
       SafeArea(child: Column(children: [
         _buildHeader(),
         Expanded(child: _roomMinimized
