@@ -135,22 +135,6 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   @override
   void dispose() { _subscription?.cancel(); _controller.dispose(); super.dispose(); }
 
-  Future<void> _loadMyAvatar() async {
-    final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (uid == null) return;
-    try {
-      final row = await Supabase.instance.client.from('profiles')
-          .select('avatar_url,has_active_avatar_frame').eq('id', uid).maybeSingle();
-      if (!mounted || row == null) return;
-      setState(() {
-        _myAvatarUrl = row['avatar_url'] as String?;
-        _myHasAvatarFrame = row['has_active_avatar_frame'] == true;
-      });
-    } catch (_) {
-      // Keep the initials fallback when profile photo loading fails.
-    }
-  }
-
   void _openUserProfile(String userId) {
     if (userId.trim().isEmpty) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
