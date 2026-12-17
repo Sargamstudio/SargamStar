@@ -417,6 +417,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _floatingGiftBanner;
   final GiftAnimationQueueManager _giftAnimationQueue = GiftAnimationQueueManager();
   Map<String, dynamic>? _angelWingEntry;
+  StreamSubscription<List<Map<String, dynamic>>>? _guardianAngelSubscription;
+  Map<String, dynamic>? _guardianAngel;
+  Timer? _guardianAngelTick;
+  final TextEditingController _guardianBidController = TextEditingController(text: '200');
   Map<String, dynamic>? _vipRoomEntry;
   Timer? _vipRoomEntryTimer;
   String? _activeGame;
@@ -562,6 +566,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _giftAnimationQueue.addListener(_onGiftQueueChanged);
     _connectRoom();
     _loadHostAvatar();
+    _loadGuardianAngel();
+    _guardianAngelTick = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); });
   }
 
 
@@ -1013,6 +1019,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _seatSubscription?.cancel();
     _seatLockSubscription?.cancel();
     _memberSubscription?.cancel();
+    _guardianAngelSubscription?.cancel();
+    _guardianAngelTick?.cancel();
+    _guardianBidController.dispose();
     _roomSettingsSubscription?.cancel();
     _roomEventsSubscription?.cancel();
     _treasureSubscription?.cancel();
@@ -1631,7 +1640,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ]),
   );
 
-  Future<void> _showUserProfile(String userId, {String? fallbackName}) async {
+  Future<void> _showUserProfile(String userId, {String? fallbackName, Map<String,dynamic>? guardianAngel}) async {
     try {
       final profile = await _partyService.loadMiniProfile(userId);
       if (!mounted) return;
@@ -1732,6 +1741,30 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   Navigator.pop(dialog); _openDirectMessage(userId, name);
                 }),
               ]),
+
+              if (guardianAngel != null) ...[
+                const SizedBox(height:14),
+                Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(
+                  gradient:const LinearGradient(colors:[Color(0xFF5D4215),Color(0xFF1B4262)]),
+                  borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0xFFFFD36B)) ),
+                  child:Column(children:[
+                    Text('Current Angel Bid: ${guardianAngel['bid_amount'] ?? 200} Coins · ${_guardianTimeLeft()} left',
+                      textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFFFE7A0),fontWeight:FontWeight.w900,fontSize:12)),
+                    const SizedBox(height:8),
+                    TextField(controller:_guardianBidController,keyboardType:TextInputType.number,
+                      inputFormatters:[FilteringTextInputFormatter.digitsOnly],
+                      style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800),
+                      decoration:_partyInputDecoration('Enter more than ${guardianAngel['bid_amount']} coins')),
+                    const SizedBox(height:8),
+                    SizedBox(width:double.infinity,child:ElevatedButton(
+                      style:ElevatedButton.styleFrom(backgroundColor:const Color(0xFFFFD36B),foregroundColor:const Color(0xFF261A2B)),
+                      onPressed:() async { final value=int.tryParse(_guardianBidController.text.trim())??0;
+                        final current=(guardianAngel['bid_amount'] as num?)?.toInt()??200;
+                        if(value<=current){_info('Bid must be higher than $current coins');return;}
+                        Navigator.pop(dialog); await _placeGuardianBid(); },
+                      child:const Text('Take Over Angel',style:TextStyle(fontWeight:FontWeight.w900)))),
+                  ])),
+              ],
             ]),
           )),
         ),
@@ -2338,6 +2371,114 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ),
   );
 
+
+  Future<void> _loadGuardianAngel() async {
+    final db = Supabase.instance.client;
+    try {
+      final row = await db.from('party_room_guardian_angels').select('room_id,user_id,bid_amount,started_at,expires_at')
+          .eq('room_id', widget.room.dbId).maybeSingle();
+      if (mounted) setState(() => _guardianAngel = row);
+    } catch (_) {}
+    _guardianAngelSubscription = db.from('party_room_guardian_angels')
+      .stream(primaryKey: ['room_id']).eq('room_id', widget.room.dbId).listen((rows) {
+        if (!mounted) return;
+        setState(() => _guardianAngel = rows.isEmpty ? null : rows.first);
+      }, onError: (_) {});
+  }
+
+  bool get _hasActiveGuardianAngel {
+    final expiry = DateTime.tryParse(_guardianAngel?['expires_at']?.toString() ?? '');
+    return _guardianAngel != null && expiry != null && expiry.isAfter(DateTime.now().toUtc());
+  }
+
+  String _guardianTimeLeft() {
+    final expiry = DateTime.tryParse(_guardianAngel?['expires_at']?.toString() ?? '');
+    if (expiry == null) return '00:00';
+    final seconds = expiry.difference(DateTime.now().toUtc()).inSeconds;
+    if (seconds <= 0) return '00:00';
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    return '${hours.toString().padLeft(2,'0')}:${minutes.toString().padLeft(2,'0')}';
+  }
+
+  Future<void> _openGuardianAngel() async {
+    if (!_hasActiveGuardianAngel) {
+      _guardianBidController.text = '200';
+      await _showGuardianBidSheet();
+      return;
+    }
+    final id = _guardianAngel!['user_id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    await _showUserProfile(id, guardianAngel: Map<String,dynamic>.from(_guardianAngel!));
+  }
+
+  Future<void> _showGuardianBidSheet({Map<String,dynamic>? currentAngel}) async {
+    final currentBid = (currentAngel?['bid_amount'] as num?)?.toInt() ?? 199;
+    _guardianBidController.text = currentAngel == null ? '200' : (currentBid + 1).toString();
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      backgroundColor: const Color(0xFF171A2B),
+      builder: (sheet) => StatefulBuilder(builder: (sheet, refresh) => Padding(
+        padding: EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(sheet).viewInsets.bottom+22),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('🪽 Become Guardian Angel',style:TextStyle(color:Color(0xFFFFD978),fontSize:19,fontWeight:FontWeight.w900)),
+          const SizedBox(height:8),
+          Text(currentAngel == null ? 'Minimum starting bid: 200 Gold Coins' : 'Current Angel Bid: $currentBid Coins · Must bid higher',
+            style:const TextStyle(color:Colors.white70)),
+          const SizedBox(height:14),
+          TextField(controller:_guardianBidController,keyboardType:TextInputType.number,
+            inputFormatters:[FilteringTextInputFormatter.digitsOnly],
+            style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800),
+            decoration:_partyInputDecoration('Gold Coins')),
+          const SizedBox(height:14),
+          SizedBox(width:double.infinity,child:ElevatedButton(
+            style:ElevatedButton.styleFrom(backgroundColor:const Color(0xFFFFC857),foregroundColor:const Color(0xFF24182A)),
+            onPressed:() async { Navigator.pop(sheet); await _placeGuardianBid(); },
+            child:Text(currentAngel == null ? 'Bid 200+ Coins' : 'Take Over Angel'))),
+        ]),
+      )));
+  }
+
+  Future<void> _placeGuardianBid() async {
+    final amount = int.tryParse(_guardianBidController.text.trim());
+    if (amount == null || amount < 200) { _info('Minimum bid is 200 Gold Coins'); return; }
+    try {
+      await Supabase.instance.client.rpc('bid_guardian_angel', params:{
+        'p_room_id': widget.room.dbId, 'p_bid_amount': amount,
+      });
+      if (!mounted) return;
+      _info('Guardian Angel activated for $amount Gold Coins!');
+      await _loadGuardianAngel();
+    } catch (e) {
+      if (mounted) _info(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Widget _buildGuardianAngelBadge() {
+    final active = _hasActiveGuardianAngel;
+    return InkWell(onTap:_openGuardianAngel,borderRadius:BorderRadius.circular(22),
+      child: Container(width:66,height:62,padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
+        decoration:BoxDecoration(
+          gradient:const LinearGradient(colors:[Color(0xFFFFE9A6),Color(0xFFB77A1A),Color(0xFF79C8E9)]),
+          borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xFFFFF1BD),width:1.4),
+          boxShadow:const [BoxShadow(color:Color(0xAAFFD36B),blurRadius:13)]),
+        child:Stack(alignment:Alignment.center,clipBehavior:Clip.none,children:[
+          Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+            const Icon(Icons.air,color:Color(0xFF7ABCE4),size:18),
+            if(active)
+              FutureBuilder<Map<String,dynamic>>(
+                future: Supabase.instance.client.from('profiles').select('avatar_url').eq('id',_guardianAngel!['user_id']).maybeSingle(),
+                builder:(ctx,snap){final url=snap.data?['avatar_url']?.toString()??'';return CircleAvatar(radius:17,backgroundColor:const Color(0xFF322443),backgroundImage:url.isNotEmpty?NetworkImage(url):null,child:url.isEmpty?const Icon(Icons.person,color:Colors.white):null);}
+              )
+            else const Icon(Icons.shield_moon,color:Color(0xFF6DB9E5),size:25),
+            const Icon(Icons.air,color:Color(0xFF7ABCE4),size:18),
+          ]),
+          Positioned(top:-12,child:const Icon(Icons.workspace_premium,color:Color(0xFFFFE7A0),size:20)),
+          Positioned(bottom:-2,child:Container(padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),
+            decoration:BoxDecoration(color:const Color(0xFF17172A),borderRadius:BorderRadius.circular(8)),
+            child:Text(active?_guardianTimeLeft():'Be Angel · 200',style:const TextStyle(color:Color(0xFFFFE7A0),fontSize:8,fontWeight:FontWeight.w900)))),
+        ])));
+  }
+
   Widget _buildHeader() => SizedBox(height: 190, child: Stack(clipBehavior: Clip.none, children: [
     Positioned(left: 16, top: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Material(color: const Color(0xAA07101F), borderRadius: BorderRadius.circular(24),
@@ -2389,23 +2530,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       ),
     ])),
     Positioned(top: 9, right: 14, child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 36, height: 36, padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFD77D), width: 3),
-          boxShadow: const [BoxShadow(color: Color(0x99FFD36B), blurRadius: 12)],
-          gradient: const LinearGradient(colors: [Color(0xFFFFE6A0), Color(0xFF8E5A12)])),
-        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          CircleAvatar(
-            backgroundColor: const Color(0xFF30223B),
-            backgroundImage: _hostAvatarUrl == null ? null : NetworkImage(_hostAvatarUrl!),
-            child: _hostAvatarUrl == null
-                ? Text(widget.room.host.isEmpty ? 'H' : widget.room.host[0].toUpperCase(),
-                    style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900))
-                : null,
-          ),
-          const Positioned(top: -13, child: Icon(Icons.workspace_premium, color: Color(0xFFFFE7A0), size: 18)),
-          const Positioned(left: -10, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 16)),
-          const Positioned(right: -10, child: Icon(Icons.air, color: Color(0xFFFFD77D), size: 16)),
-        ])),
+      _buildGuardianAngelBadge(),
       const SizedBox(width: 12),
       InkWell(onTap: _showOnlineViewers, child: Row(children: [
         const Icon(Icons.visibility, color: Colors.white, size: 13), const SizedBox(width: 4),
