@@ -26,9 +26,9 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
  @override void initState(){super.initState();round={'round_no':'—','closes_at':DateTime.now().toUtc().add(const Duration(seconds:15)).toIso8601String()};service=StarTreasureService(Supabase.instance.client);spin=StarTreasureSpinController(vsync:this);spin.animation.addListener((){if(mounted)setState((){});});openRound();timer=Timer.periodic(const Duration(milliseconds:250),(_)=>tick());}
  int get remaining {final d=DateTime.tryParse(round?['closes_at']?.toString()??'');return d==null?15:d.difference(DateTime.now().toUtc()).inSeconds.clamp(0,15).toInt();}
  Future<void> openRound() async {try{final values=await Future.wait<Object?>([service.getRound().timeout(const Duration(seconds:6)),service.loadBalance().timeout(const Duration(seconds:6))]).timeout(const Duration(seconds:7));final r=Map<String,dynamic>.from(values[0] as Map);final b=values[1] as int;if(!mounted)return;setState((){round=r;balance=b;seconds=remaining;loading=false;spinning=false;settling=false;winner=null;bets.clear();notice=null;});}catch(e){if(mounted)setState((){round=null;notice='गेम सर्वर से जवाब नहीं मिला। इंटरनेट जाँचकर फिर कोशिश करें।';loading=false;spinning=false;settling=false;});}}
- void tick(){if(!mounted||round==null||loading||settling)return;final n=remaining;if(n!=seconds)setState(()=>seconds=n);if(n==0&&!spinning)spinRound();}
+ void tick(){if(!mounted||round==null||loading||settling||revealVisible)return;final n=remaining;if(n!=seconds)setState(()=>seconds=n);if(n==0&&!spinning)spinRound();}
  Future<void> spinRound() async {
-  if(spinning||settling||round==null)return;
+  if(spinning||settling||revealVisible||round==null)return;
   setState(()=>settling=true);
   try {
    // Settle on the trusted server before animating; its result and wallet credit
@@ -51,7 +51,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
    SargamAppState.instance.updateProfile(gold:b);
    await Future.delayed(const Duration(milliseconds:3500));
    if(!mounted)return;
-   setState(()=>revealVisible=false);
+   setState(()=>{revealVisible=false;settling=true;});
    await Future.delayed(const Duration(milliseconds:450));
    if(mounted)await openRound();
   } catch(e) {if(mounted)setState((){notice=e.toString();round=null;loading=false;spinning=false;settling=false;});}
