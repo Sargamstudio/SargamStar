@@ -123,11 +123,17 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   bool _loading = true;
   bool _sending = false;
+  bool _isFollowing = false;
+  bool _followsMe = false;
+  bool _followBusy = false;
+  String? _myAvatarUrl;
+  String _myInitial = 'S';
 
   @override
   void initState() {
     super.initState();
     _loadMessages();
+    _loadHeaderState();
     _subscription = _service.watchMessages(widget.userId).listen((rows) {
       if (mounted) setState(() { _messages = rows; _loading = false; });
     }, onError: (Object error) {
@@ -168,6 +174,78 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     );
   }
 
+
+  Future<void> _loadHeaderState() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final values = await Future.wait<dynamic>([
+        client.from('profiles').select('avatar_url,display_name,sid').eq('id', uid).maybeSingle(),
+        client.from('singer_follows').select('follower_id').eq('follower_id', uid).eq('following_id', widget.userId).maybeSingle(),
+        client.from('singer_follows').select('follower_id').eq('follower_id', widget.userId).eq('following_id', uid).maybeSingle(),
+      ]);
+      final me = values[0] as Map<String, dynamic>?;
+      if (!mounted) return;
+      setState(() {
+        _myAvatarUrl = me?['avatar_url'] as String?;
+        final mine = (me?['display_name'] ?? 'S').toString();
+        _myInitial = mine.isEmpty ? 'S' : mine[0].toUpperCase();
+        _isFollowing = values[1] != null;
+        _followsMe = values[2] != null;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFollow() async {
+    if (_followBusy) return;
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null || uid == widget.userId) return;
+    setState(() => _followBusy = true);
+    try {
+      final table = Supabase.instance.client.from('singer_follows');
+      if (_isFollowing) {
+        await table.delete().eq('follower_id', uid).eq('following_id', widget.userId);
+      } else {
+        await table.upsert({'follower_id': uid, 'following_id': widget.userId},
+          onConflict: 'follower_id,following_id', ignoreDuplicates: true);
+      }
+      await _loadHeaderState();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Follow update failed: $e')));
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
+  Future<void> _chatMenu(String action) async {
+    if (action == 'clear') {
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Clear this chat?'),
+        content: const Text('This clears messages only if your account has permission.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Clear'))],
+      ));
+      if (ok == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Chat clearing is not enabled on this account yet.')));
+      }
+    } else if (action == 'block' || action == 'report') {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(action == 'block'
+          ? 'Block controls are not configured yet.' : 'Report flow is not configured yet.')));
+    }
+  }
+
+  String _timeLabel(dynamic raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    final h = date.hour.toString().padLeft(2, '0');
+    final m = date.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
   Future<void> _loadMessages() async {
     try {
       final rows = await _service.loadMessages(widget.userId);
@@ -194,22 +272,54 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF7F7FB),
-    appBar: AppBar(backgroundColor: Colors.white, title: InkWell(
-      onTap: () => _openUserProfile(widget.userId),
-      borderRadius: BorderRadius.circular(24),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 18,
-          framed: widget.hasActiveAvatarFrame, onTap: () => _openUserProfile(widget.userId)),
-        const SizedBox(width: 9),
-        Flexible(child: Text(widget.name, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _msgInk, fontWeight: FontWeight.w800, fontSize: 15))),
-        if (widget.vipLevel > 0) ...[
-          const SizedBox(width: 5),
-          const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFB52E), size: 16),
-        ],
-      ]),
-    )),
+    backgroundColor: const Color(0xFFF5F6F8),
+    appBar: AppBar(
+      backgroundColor: Colors.white,
+      leading: const BackButton(color: _msgInk),
+      titleSpacing: 0,
+      title: InkWell(
+        onTap: () => _openUserProfile(widget.userId),
+        borderRadius: BorderRadius.circular(24),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 19,
+            framed: widget.hasActiveAvatarFrame, onTap: () => _openUserProfile(widget.userId)),
+          const SizedBox(width: 8),
+          Flexible(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: widget.vipLevel > 0 ? const Color(0xFFFF4B5C) : _msgInk,
+                fontWeight: FontWeight.w800, fontSize: 14)),
+            const Text('Sargam Star ID', style: TextStyle(color: _msgMuted, fontSize: 9)),
+          ])),
+        ]),
+      ),
+      actions: [
+        Padding(padding: const EdgeInsets.symmetric(vertical: 9),
+          child: OutlinedButton(
+            onPressed: _followBusy ? null : _toggleFollow,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: _isFollowing ? Colors.white : const Color(0xFFFF4B5C),
+              foregroundColor: _isFollowing ? _msgInk : Colors.white,
+              side: BorderSide(color: _isFollowing ? const Color(0xFFD9D9DE) : const Color(0xFFFF4B5C)),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 30),
+              shape: const StadiumBorder(),
+            ),
+            child: _followBusy
+              ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 1.5))
+              : Text(_isFollowing ? (_followsMe ? 'Friends' : 'Following') : '+ Follow',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+          )),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: _msgInk),
+          onSelected: _chatMenu,
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'report', child: Text('Report')),
+            PopupMenuItem(value: 'block', child: Text('Block')),
+            PopupMenuItem(value: 'clear', child: Text('Clear Chat')),
+          ],
+        ),
+      ],
+    ),
     body: Column(children: [
       Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _messages.isEmpty
         ? const Center(child: Text('No messages yet. Say hello!'))
@@ -219,20 +329,28 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
             final bubble = Container(
               padding: const EdgeInsets.all(12),
               constraints: const BoxConstraints(maxWidth: 270),
-              decoration: BoxDecoration(color: mine ? const Color(0xFFFFE7EE) : Colors.white,
+              decoration: BoxDecoration(color: mine ? const Color(0xFFFFDCE5) : Colors.white,
                 borderRadius: BorderRadius.circular(14)),
-              child: Text(message['body'] as String? ?? '',
-                style: const TextStyle(color: _msgInk, fontSize: 12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(message['body'] as String? ?? '', style: const TextStyle(color: _msgInk, fontSize: 12)),
+                const SizedBox(height: 3),
+                Text(_timeLabel(message['created_at']), style: const TextStyle(color: _msgMuted, fontSize: 8)),
+              ]),
             );
             if (mine) {
               return Align(alignment: Alignment.centerRight,
-                child: Padding(padding: const EdgeInsets.only(bottom: 9), child: bubble));
+                child: Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(
+                  mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Flexible(child: bubble), const SizedBox(width: 7),
+                    _chatAvatar(url: _myAvatarUrl, initial: _myInitial, radius: 15,
+                      framed: false, onTap: () => _openUserProfile(Supabase.instance.client.auth.currentUser?.id ?? '')),
+                  ])));
             }
             return Align(alignment: Alignment.centerLeft,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 9),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                  _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 16,
+                  _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 15,
                     framed: widget.hasActiveAvatarFrame, onTap: () => _openUserProfile(widget.userId)),
                   const SizedBox(width: 7),
                   Flexible(child: bubble),
@@ -240,9 +358,11 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
               ),
             );
           })),
-      SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
-        Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: 'Type a message...', filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
-        IconButton(onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded, color: _msgPink)),
+      SafeArea(top: false, child: Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(8, 8, 8, 8), child: Row(children: [
+        IconButton(onPressed: () { final v = _controller.text; _controller.text = '$v🙂'; }, icon: const Icon(Icons.emoji_emotions_outlined, color: _msgMuted)),
+        Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: 'Type a message...', filled: true, fillColor: const Color(0xFFF1F2F4), contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
+        IconButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo and gift sending will be connected next.'))), icon: const Icon(Icons.card_giftcard_outlined, color: _msgMuted)),
+        TextButton(onPressed: _sending ? null : _send, child: const Text('Send', style: TextStyle(color: _msgPink, fontWeight: FontWeight.w800))),
       ]))),
     ]),
   );
