@@ -54,24 +54,24 @@ class StarMakerLevelBadge extends StatelessWidget {
 
   List<Color> _colors(int value) {
     if (value < 10) {
-      return const [Color(0xFF1DB954), Color(0xFF0E8A7D)];
+      return const [Color(0xFF19B86B), Color(0xFF0D8A6A)];
     }
     if (value < 20) {
-      return const [Color(0xFF397FE8), Color(0xFF1745A5)];
+      return const [Color(0xFF2B7FFF), Color(0xFF1A4FD6)];
     }
     if (value < 30) {
-      return const [Color(0xFF9B55E8), Color(0xFF5426A8)];
+      return const [Color(0xFF8A3FFC), Color(0xFF5E17EB)];
     }
     if (value < 40) {
-      return const [Color(0xFFEF55A5), Color(0xFFB51E82)];
+      return const [Color(0xFFE62E8A), Color(0xFFB51763)];
     }
     if (value < 50) {
-      return const [Color(0xFFFF684F), Color(0xFFB92827)];
+      return const [Color(0xFFF25C2A), Color(0xFFC93416)];
     }
     if (value < 60) {
-      return const [Color(0xFFB85D3B), Color(0xFF8C3B2B)];
+      return const [Color(0xFFC46A3E), Color(0xFF8F4222)];
     }
-    return const [Color(0xFFFFE08A), Color(0xFFB98524)];
+    return const [Color(0xFFF5B82E), Color(0xFFC7820A)];
   }
 
   @override
@@ -81,7 +81,7 @@ class StarMakerLevelBadge extends StatelessWidget {
     return _BadgeTap(
       onTap: onTap,
       child: Container(
-        height: 17,
+        height: 18,
         padding: const EdgeInsets.only(left: 4, right: 7),
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -89,7 +89,7 @@ class StarMakerLevelBadge extends StatelessWidget {
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
-          borderRadius: BorderRadius.circular(8.5),
+          borderRadius: BorderRadius.circular(9),
           border: Border.all(
             color: Colors.white.withValues(alpha: .55),
             width: .55,
@@ -99,19 +99,11 @@ class StarMakerLevelBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 11,
-              height: 11,
-              child: Icon(
-                Icons.auto_awesome,
-                size: 11,
-                color: Colors.white,
-                shadows: [
-                  Shadow(
-                    color: palette.last.withValues(alpha: .8),
-                    blurRadius: 2,
-                  ),
-                ],
+            const SizedBox(
+              width: 13,
+              height: 13,
+              child: CustomPaint(
+                painter: _MiniFacetedDiamondPainter(),
               ),
             ),
             const SizedBox(width: 4),
@@ -130,6 +122,90 @@ class StarMakerLevelBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Tiny faceted crystal used by the classic level pill (never a star glyph).
+class _MiniFacetedDiamondPainter extends CustomPainter {
+  const _MiniFacetedDiamondPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final outline = Paint()
+      ..color = const Color(0xFFFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .6
+      ..strokeJoin = StrokeJoin.round;
+
+    final silhouette = Path()
+      ..moveTo(w * .18, h * .25)
+      ..lineTo(w * .36, h * .08)
+      ..lineTo(w * .66, h * .08)
+      ..lineTo(w * .84, h * .25)
+      ..lineTo(w * .50, h * .94)
+      ..close();
+
+    canvas.drawPath(
+      silhouette,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFFFFF), Color(0xFFD8F3FF), Color(0xFFA2D2FF)],
+        ).createShader(Offset.zero & size),
+    );
+
+    final facets = <Path>[
+      Path()
+        ..moveTo(w * .18, h * .25)
+        ..lineTo(w * .36, h * .08)
+        ..lineTo(w * .43, h * .25)
+        ..lineTo(w * .50, h * .94)
+        ..close(),
+      Path()
+        ..moveTo(w * .36, h * .08)
+        ..lineTo(w * .66, h * .08)
+        ..lineTo(w * .57, h * .25)
+        ..lineTo(w * .43, h * .25)
+        ..close(),
+      Path()
+        ..moveTo(w * .66, h * .08)
+        ..lineTo(w * .84, h * .25)
+        ..lineTo(w * .57, h * .25)
+        ..close(),
+      Path()
+        ..moveTo(w * .43, h * .25)
+        ..lineTo(w * .57, h * .25)
+        ..lineTo(w * .50, h * .94)
+        ..close(),
+    ];
+
+    final facetColors = [
+      const Color(0xFFFFFFFF),
+      const Color(0xFFD8F3FF),
+      const Color(0xFFA2D2FF),
+      const Color(0xFFEAF9FF),
+    ];
+    for (var i = 0; i < facets.length; i++) {
+      canvas.drawPath(facets[i], Paint()..color = facetColors[i]);
+    }
+
+    canvas.drawPath(silhouette, outline);
+    final innerLine = Paint()
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: .9)
+      ..strokeWidth = .45
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset(w * .18, h * .25), Offset(w * .84, h * .25), innerLine);
+    canvas.drawLine(Offset(w * .43, h * .25), Offset(w * .36, h * .08), innerLine);
+    canvas.drawLine(Offset(w * .57, h * .25), Offset(w * .66, h * .08), innerLine);
+    canvas.drawLine(Offset(w * .50, h * .94), Offset(w * .43, h * .25), innerLine);
+    canvas.drawLine(Offset(w * .50, h * .94), Offset(w * .57, h * .25), innerLine);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniFacetedDiamondPainter oldDelegate) => false;
 }
 
 class _VipBadge extends StatelessWidget {
