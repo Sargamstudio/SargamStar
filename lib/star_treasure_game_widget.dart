@@ -51,7 +51,7 @@ class _StarTreasureGameWidgetState extends State<StarTreasureGameWidget> with Si
    SargamAppState.instance.updateProfile(gold:b);
    await Future.delayed(const Duration(milliseconds:3500));
    if(!mounted)return;
-   setState(()=>{revealVisible=false;settling=true;});
+   setState(() { revealVisible = false; settling = true; });
    await Future.delayed(const Duration(milliseconds:450));
    if(mounted)await openRound();
   } catch(e) {if(mounted)setState((){notice=e.toString();round=null;loading=false;spinning=false;settling=false;});}
