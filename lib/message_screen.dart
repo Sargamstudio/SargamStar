@@ -129,10 +129,15 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   bool _followBusy = false;
   String? _myAvatarUrl;
   String _myInitial = 'S';
+  late String _recipientName = widget.name;
+  String? _recipientAvatarUrl;
+  late int _recipientVipLevel = widget.vipLevel;
+  StreamSubscription<List<Map<String, dynamic>>>? _recipientProfileSubscription;
 
   @override
   void initState() {
     super.initState();
+    _recipientAvatarUrl = widget.avatarUrl;
     _loadMessages();
     _loadHeaderState();
     _subscription = _service.watchMessages(widget.userId).listen((rows) {
@@ -140,9 +145,27 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     }, onError: (Object error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Live chat update failed: ' + error.toString())));
     });
+    _recipientProfileSubscription = Supabase.instance.client
+        .from('profiles').stream(primaryKey: ['id']).eq('id', widget.userId)
+        .listen((rows) {
+      if (!mounted || rows.isEmpty) return;
+      final profile = rows.first;
+      setState(() {
+        final savedName = profile['display_name']?.toString().trim() ?? '';
+        if (savedName.isNotEmpty) _recipientName = savedName;
+        final savedAvatar = profile['avatar_url']?.toString().trim() ?? '';
+        _recipientAvatarUrl = savedAvatar.isEmpty ? null : savedAvatar;
+        _recipientVipLevel = (profile['vip_level'] as num?)?.toInt() ?? 0;
+      });
+    });
   }
   @override
-  void dispose() { _subscription?.cancel(); _controller.dispose(); super.dispose(); }
+  void dispose() {
+    _subscription?.cancel();
+    _recipientProfileSubscription?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
 
   void _openUserProfile(String userId) {
     if (userId.trim().isEmpty) return;
@@ -288,12 +311,12 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
         onTap: () => _openUserProfile(widget.userId),
         borderRadius: BorderRadius.circular(24),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 19,
+          _chatAvatar(url: _recipientAvatarUrl, initial: _recipientName, radius: 19,
             framed: widget.hasActiveAvatarFrame, onTap: () => _openUserProfile(widget.userId)),
           const SizedBox(width: 8),
           Flexible(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: widget.vipLevel > 0 ? const Color(0xFFFF4B5C) : _msgInk,
+            Text(_recipientName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: _recipientVipLevel > 0 ? const Color(0xFFFF4B5C) : _msgInk,
                 fontWeight: FontWeight.w800, fontSize: 14)),
             const Text('Sargam Star ID', style: TextStyle(color: _msgMuted, fontSize: 9)),
           ])),
@@ -357,7 +380,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 9),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                  _chatAvatar(url: widget.avatarUrl, initial: widget.initial, radius: 15,
+                  _chatAvatar(url: _recipientAvatarUrl, initial: _recipientName, radius: 15,
                     framed: widget.hasActiveAvatarFrame, onTap: () => _openUserProfile(widget.userId)),
                   const SizedBox(width: 7),
                   Flexible(child: bubble),
