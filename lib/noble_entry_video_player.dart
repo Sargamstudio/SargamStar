@@ -15,6 +15,7 @@ class NobleEntryVideoPlayer extends StatefulWidget {
 class _NobleEntryVideoPlayerState extends State<NobleEntryVideoPlayer> {
   VideoPlayerController? _controller;
   bool _failed = false;
+  bool _completed = false;
 
   String get _assetPath {
     switch (widget.effectCode) {
@@ -38,19 +39,38 @@ class _NobleEntryVideoPlayerState extends State<NobleEntryVideoPlayer> {
     _controller = controller;
     try {
       await controller.initialize();
+      controller.addListener(_handlePlaybackState);
       await controller.setLooping(false);
       await controller.setVolume(0);
       if (!mounted) return;
       setState(() {});
       await controller.play();
     } catch (_) {
+      controller.removeListener(_handlePlaybackState);
+      await controller.dispose();
+      if (identical(_controller, controller)) _controller = null;
       if (mounted) setState(() => _failed = true);
     }
   }
 
+  void _handlePlaybackState() {
+    final controller = _controller;
+    if (controller == null || _completed || !controller.value.isInitialized || !controller.value.isCompleted) return;
+    _completed = true;
+    controller.removeListener(_handlePlaybackState);
+    _controller = null;
+    unawaited(controller.dispose());
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
-    _controller?.dispose();
+    final controller = _controller;
+    _controller = null;
+    if (controller != null) {
+      controller.removeListener(_handlePlaybackState);
+      unawaited(controller.dispose());
+    }
     super.dispose();
   }
 
