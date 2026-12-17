@@ -502,9 +502,18 @@ class PartyService {
   }
 
   Future<void> publishRoomAnnouncement(String roomId, String announcement) async {
+    final clean = announcement.trim();
+    if (clean.isEmpty || clean.length > 180) {
+      throw const FormatException('Announcement must be 1–180 characters.');
+    }
     await _client.rpc('update_party_room_announcement', params: {
-      'p_room_id': roomId, 'p_announcement': announcement,
+      'p_room_id': roomId, 'p_announcement': clean,
     });
+    final saved = await _client.from('party_rooms')
+        .select('room_announcement').eq('id', roomId).single();
+    if ((saved['room_announcement'] as String? ?? '') != clean) {
+      throw StateError('Room announcement did not persist in the database.');
+    }
   }
 
   Future<String> loadRoomAnnouncement(String roomId) async {
