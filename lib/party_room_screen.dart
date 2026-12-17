@@ -769,6 +769,20 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           final id = row['id']?.toString() ?? '';
           if (id.isNotEmpty) seenRoomEventIds.add(id);
         }
+        // Queue every newly received gift event in database order. A snapshot may
+        // contain several gifts; processing only the last one drops animations.
+        for (final giftEvent in newEvents.where((row) => row['event_type'] == 'gift')) {
+          final giftPayload = Map<String, dynamic>.from(giftEvent['payload'] as Map? ?? {});
+          final giftCode = giftPayload['gift_code']?.toString() ?? '';
+          const prices = {'red_rose':1,'heart':2,'golden_mic':5,'lollipop':10,
+            'teddy_bear':50,'rose_bouquet':99,'love_perfume':199,'sports_car':500,
+            'love_yacht':1000,'love_ferris_wheel':2000,'royal_castle':5000,
+            'golden_dragon':8000,'galaxy_phoenix':10000};
+          final quantity = (giftPayload['quantity'] as num?)?.toInt() ?? 1;
+          final eventId = giftEvent['id']?.toString() ?? DateTime.now().microsecondsSinceEpoch.toString();
+          _giftAnimationQueue.enqueue(GiftEvent.fromPayload(
+            giftPayload, id: eventId, fallbackPrice: prices[giftCode] ?? 1));
+        }
         final event = newEvents.last;
         final payload = Map<String, dynamic>.from(event['payload'] as Map? ?? {});
         final type = event['event_type'] as String? ?? '';
@@ -793,22 +807,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           final sender = payload['sender'] as String? ?? 'A singer';
           final receiver = payload['receiver'] as String? ?? 'a room member';
           final giftCode = payload['gift_code'] as String? ?? '';
-          const giftIcons = {
-            'lollipop': '🍭', 'red_rose': '🌹', 'heart_beat': '🎤',
-            'starlight': '🦪', 'golden_mic': '🎈', 'love_letter': '💌',
-            'perfume': '🧴', 'teddy_bear': '🧸', 'diamond_ring': '💍',
-            'royal_crown': '👑', 'love_yacht': '🛥️', 'sports_car': '🏎️',
-            'private_jet': '✈️', 'angel_wings': '👼', 'royal_castle': '🏰',
-            'dragon_throne': '🐉', 'galaxy_planet': '🪐', 'sargam_universe': '🌌',
-          };
-          final giftIcon = (payload['gift_icon'] ?? payload['emoji'] ?? giftIcons[giftCode] ?? '🎁').toString();
-          const giftPrices = {'lollipop':10,'red_rose':20,'heart_beat':50,'starlight':100,'golden_mic':1,'love_letter':5,'perfume':19,'teddy_bear':50,'diamond_ring':99,'royal_crown':999,'love_yacht':999,'sports_car':999,'private_jet':2999,'angel_wings':299,'royal_castle':2999,'dragon_throne':4999,'galaxy_planet':7999,'sargam_universe':10000};
+          const giftIcons = {'red_rose':'🌹','heart':'💗','golden_mic':'🎤','lollipop':'🍭',
+            'teddy_bear':'🧸','rose_bouquet':'💐','love_perfume':'🧴','sports_car':'🏎️',
+            'love_yacht':'🛥️','love_ferris_wheel':'🎡','royal_castle':'🏰',
+            'golden_dragon':'🐉','galaxy_phoenix':'🦅'};
+          final giftIcon = (payload['giftIcon'] ?? payload['gift_icon'] ?? payload['emoji'] ?? giftIcons[giftCode] ?? '🎁').toString();
           final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
-          final giftPrice = (payload['gift_star_value'] as num?)?.toInt() ?? (giftPrices[giftCode] ?? 10) * quantity;
           final message = '$sender sent $giftIcon ×$quantity to $receiver';
-          final eventId = event['id']?.toString() ?? DateTime.now().microsecondsSinceEpoch.toString();
-          _giftAnimationQueue.enqueue(GiftEvent.fromPayload(
-            payload, id: eventId, fallbackPrice: giftPrice));
           setState(() {
             _floatingGiftBanner = message;
           });
