@@ -1630,7 +1630,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
           ),
           if (hasFrame)
             CachedNetworkImage(imageUrl: frame, width: 82, height: 82, fit: BoxFit.contain, memCacheWidth: 164, memCacheHeight: 164,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              errorWidget: (_, __, ___) => const SizedBox.shrink()),
           const Positioned(right: 0, bottom: 1, child: CircleAvatar(radius: 11,
             backgroundColor: Color(0xFFFFC928), child: Icon(Icons.star, color: Colors.white, size: 14))),
         ])),
