@@ -1,27 +1,28 @@
 /// Exact, millisecond-based vocal timing for one unchanged lyric line.
 class VocalSyncLine {
   const VocalSyncLine({
-    required this.lineIndex,
-    required this.text,
-    required this.vocalStartMs,
-    required this.vocalEndMs,
+    required this.lineIndex, required this.text,
+    required this.vocalStartMs, required this.vocalEndMs,
     this.targetPitchLevel = 0.5,
   });
-
   final int lineIndex;
   final String text;
   final int vocalStartMs;
   final int vocalEndMs;
   final double targetPitchLevel;
 
-  bool get isValid => lineIndex >= 0 && vocalStartMs >= 0 &&
-      vocalEndMs > vocalStartMs && targetPitchLevel >= 0 && targetPitchLevel <= 1;
+  bool get isValid {
+    if (lineIndex < 0 || vocalStartMs < 0 ||
+        targetPitchLevel < 0 || targetPitchLevel > 1) return false;
+    // Preserve blank separator lines exactly without asking singers to time them.
+    if (text.trim().isEmpty) return vocalStartMs == 0 && vocalEndMs == 0;
+    return vocalEndMs > vocalStartMs;
+  }
 
   VocalSyncLine copyWith({
     int? vocalStartMs, int? vocalEndMs, double? targetPitchLevel,
   }) => VocalSyncLine(
-    lineIndex: lineIndex,
-    text: text,
+    lineIndex: lineIndex, text: text,
     vocalStartMs: vocalStartMs ?? this.vocalStartMs,
     vocalEndMs: vocalEndMs ?? this.vocalEndMs,
     targetPitchLevel: (targetPitchLevel ?? this.targetPitchLevel).clamp(0.0, 1.0).toDouble(),
