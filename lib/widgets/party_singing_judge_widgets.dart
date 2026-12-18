@@ -77,19 +77,33 @@ class _SingleJudge extends StatelessWidget{
  final int votes;final bool voted,busy;final VoidCallback onVote;
  @override Widget build(BuildContext context)=>_CrestButton(title:voted?'VOTED ✓':'VOTE',votes:votes,disabled:voted||busy,onTap:onVote);
 }
-class _CrestButton extends StatelessWidget{
+class _CrestButton extends StatelessWidget {
  const _CrestButton({required this.title,required this.votes,required this.disabled,required this.onTap});
- final String title;final int votes;final bool disabled;final VoidCallback onTap;
- @override Widget build(BuildContext context)=>GestureDetector(onTap:disabled?null:onTap,child:AnimatedScale(scale:disabled?1:.97,duration:const Duration(milliseconds:140),
-  child:Container(padding:const EdgeInsets.symmetric(horizontal:18,vertical:12),decoration:BoxDecoration(
-   gradient:const LinearGradient(colors:[Color(0xFFFFE49A),Color(0xFFB86B19),Color(0xFF7D1739)]),
-   borderRadius:BorderRadius.circular(24),border:Border.all(color:const Color(0xFFFFE6A2),width:1.5),
-   boxShadow:const [BoxShadow(color:Color(0x88FFB52E),blurRadius:14)]),
-   child:Column(mainAxisSize:MainAxisSize.min,children:[
-    ]))));
-    Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:12)),
-    Text('★ $votes',style:const TextStyle(color:Color(0xFFFFF0B8),fontWeight:FontWeight.w800,fontSize:10))
-   ])))));
+ final String title; final int votes; final bool disabled; final VoidCallback onTap;
+ @override
+ Widget build(BuildContext context) {
+  return GestureDetector(
+   onTap: disabled ? null : onTap,
+   child: AnimatedScale(
+    scale: disabled ? 1 : .97,
+    duration: const Duration(milliseconds:140),
+    child: Container(
+     padding: const EdgeInsets.symmetric(horizontal:18,vertical:12),
+     decoration: BoxDecoration(
+      gradient: const LinearGradient(colors:[Color(0xFFFFE49A),Color(0xFFB86B19),Color(0xFF7D1739)]),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color:const Color(0xFFFFE6A2),width:1.5),
+      boxShadow: const [BoxShadow(color:Color(0x88FFB52E),blurRadius:14)],
+     ),
+     child: Column(mainAxisSize:MainAxisSize.min,children:[
+      const Icon(Icons.stars_rounded,color:Color(0xFFFFF0B8),size:20),
+      Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:12)),
+      Text('★ $votes',style:const TextStyle(color:Color(0xFFFFF0B8),fontWeight:FontWeight.w800,fontSize:10)),
+     ]),
+    ),
+   ),
+  );
+ }
 }
 class _CollabJudge extends StatelessWidget{
  const _CollabJudge({required this.session,required this.voted,required this.votedFor,required this.busy,required this.onVote});
