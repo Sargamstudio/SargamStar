@@ -144,7 +144,7 @@ class SongUploadService {
     if (lrc.trim().isEmpty || offsetSeconds == 0) return lrc;
     final shift = (offsetSeconds * 1000).round();
     final stamp = RegExp(r'\[(\d{1,2}):(\d{2})(?:\.(\d{1,2}))?\]');
-    return lrc.split('\n').map((line) => stamp.replaceAllMapped(line, (m) {
+    return lrc.split('\n').map((line) => line.replaceAllMapped(stamp, (m) {
       final original = ((int.parse(m[1]!) * 60 + int.parse(m[2]!)) * 1000) +
           int.parse((m[3] ?? '0').padRight(2, '0')) * 10;
       final ms = (original + shift).clamp(0, 3599999);
