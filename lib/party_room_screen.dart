@@ -1438,7 +1438,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         onQueueSong: (song) async {
           final user = Supabase.instance.client.auth.currentUser;
           final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-          await _partyService.requestCatalogSong(widget.room.dbId, requester, song);
+          await _partyService.requestCatalogSong(widget.room.dbId, requester, song, singingMode: _selectedSingingMode);
           if (mounted) _info('Added to the Party Room singing queue.');
         },
         onSingSong: _startSoloSong,
@@ -1475,7 +1475,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _activeSingingSessionId = singingSession.sessionId;
         await Future<void>.delayed(const Duration(seconds: 4));
         if (!mounted || _activeSingingSessionId != singingSession.sessionId) return;
-        await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
+        await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true, singingMode: _selectedSingingMode);
         await Future<void>.delayed(const Duration(seconds: 5));
         await _singingSessions.advance(singingSession.sessionId);
       } else {
