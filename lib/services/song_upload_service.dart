@@ -30,6 +30,7 @@ class SongUploadService {
     required int durationSeconds,
     required String uploaderName,
     required String lyrics,
+    List<VocalSyncLine> vocalSyncLines = const [],
     Uint8List? originalAudioBytes,
     String? originalAudioFileName,
     Uint8List? coverBytes,
