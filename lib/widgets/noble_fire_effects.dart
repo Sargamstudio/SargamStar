@@ -136,7 +136,8 @@ class _NicknameFlamePainter extends CustomPainter {
       final tip = base - (3.2 + (wave+1)*2.0);
       path.lineTo(x, tip);
     }
-    path.lineTo(size.width, base)..close();
+    path.lineTo(size.width, base);
+    path.close();
     canvas.drawPath(path, Paint()
       ..shader=LinearGradient(colors: colors.reversed.toList())
         .createShader(Offset.zero & size)
