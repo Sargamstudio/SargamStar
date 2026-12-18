@@ -1643,13 +1643,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final avatar = profile['avatar_url'] as String? ?? '';
     final frame = profile['room_frame_url'] as String? ?? '';
     final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
-    final family = profile['family'] as Map<String, dynamic>?;
-    final familyName = (family?['tag'] ?? family?['name'] ?? '').toString();
+    final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
     final diamonds = (profile['diamond_balance'] as num?)?.toInt() ?? 0;
     final received = (profile['user_stars'] as num?)?.toInt() ?? 0;
     final sid = profile['sid']?.toString() ?? '';
     final roles = <Widget>[];
-    // Owner is derived only from the room host ID, never from a member-assigned role.
     if (isOwner) {
       roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8), icon: Icons.workspace_premium_rounded));
     } else if (role == 'Admin') {
@@ -1657,48 +1655,43 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     } else if (role == 'Lead Singer') {
       roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7), icon: Icons.mic_rounded));
     }
+    final photo = CircleAvatar(
+      radius: 30, backgroundColor: const Color(0xFF49365F),
+      backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
+      child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
+    );
+    final avatarVisual = isNobleTier(tier)
+        ? NobleFireAvatarFrame(tier: tier, size: 82, avatar: photo)
+        : SizedBox(width: 76, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            Container(width: 68, height: 68,
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
+                colors: [Color(0xFF55D8F4), Color(0xFF2468C7), Color(0xFF9BEAFF)])),
+              padding: const EdgeInsets.all(4), child: photo),
+            if (hasFrame)
+              CachedNetworkImage(imageUrl: frame, width: 82, height: 82, fit: BoxFit.contain,
+                memCacheWidth: 164, memCacheHeight: 164,
+                errorWidget: (_, __, ___) => const SizedBox.shrink()),
+          ]));
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFCFCFF),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFE7E8F1)),
-        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 5))],
-      ),
+      width: double.infinity, padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFFCFCFF),
+        borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE7E8F1)),
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 5))]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        SizedBox(width: 76, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          Container(
-            width: 68, height: 68,
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
-              colors: [Color(0xFF55D8F4), Color(0xFF2468C7), Color(0xFF9BEAFF)],
-            )),
-            padding: const EdgeInsets.all(4),
-            child: CircleAvatar(
-              backgroundColor: const Color(0xFF49365F),
-              backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
-              child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
-            ),
-          ),
-          if (hasFrame)
-            CachedNetworkImage(imageUrl: frame, width: 82, height: 82, fit: BoxFit.contain, memCacheWidth: 164, memCacheHeight: 164,
-              errorWidget: (_, __, ___) => const SizedBox.shrink()),
+        SizedBox(width: 82, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          avatarVisual,
           const Positioned(right: 0, bottom: 1, child: CircleAvatar(radius: 11,
             backgroundColor: Color(0xFFFFC928), child: Icon(Icons.star, color: Colors.white, size: 14))),
         ])),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          NobleFireNickname(name: name, tier: tier,
             style: const TextStyle(color: Color(0xFF171925), fontSize: 17, fontWeight: FontWeight.w900)),
-          if (sid.isNotEmpty)
-            Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF656A78), fontSize: 10, fontWeight: FontWeight.w600)),
+          if (sid.isNotEmpty) Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFF656A78), fontSize: 10, fontWeight: FontWeight.w600)),
           const SizedBox(height: 5),
           Wrap(spacing: 4, runSpacing: 4, children: [
-            ...roles,
-            _roomRoleBadge('💎 $diamonds', const Color(0xFF4564B8)),
-            if (familyName.isNotEmpty)
-              _roomRoleBadge('👥 $familyName', const Color(0xFF7141A6)),
+            ...roles, _roomRoleBadge('💎 $diamonds', const Color(0xFF4564B8)),
           ]),
           const SizedBox(height: 5),
           Row(mainAxisSize: MainAxisSize.min, children: [
