@@ -19,6 +19,7 @@ import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
 import 'widgets/noble_identity_badge.dart';
+import 'widgets/noble_fire_effects.dart';
 import 'widgets/galaxy_cover_background.dart';
 import 'models/party_singing_session.dart';
 import 'services/party_singing_session_service.dart';
@@ -412,9 +413,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
-  final Map<String, String> _seatNobleEffects = <String, String>{};
+  final Map<String, String> _seatNobleTiers = <String, String>{};
   final Set<String> _nobleLookupsInFlight = <String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
+  final Map<String, StreamSubscription<List<Map<String, dynamic>>>> _nobleProfileSubscriptions = {};
   String? _hostAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _roomEventsSubscription;
@@ -1030,6 +1032,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _seatSubscription?.cancel();
     _seatLockSubscription?.cancel();
     _memberSubscription?.cancel();
+    for (final subscription in _nobleProfileSubscriptions.values) { subscription.cancel(); }
+    _nobleProfileSubscriptions.clear();
     _guardianAngelSubscription?.cancel();
     _guardianAngelTick?.cancel();
     _guardianBidController.dispose();
@@ -2771,11 +2775,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         const SizedBox(height: 3),
         Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: NobleNameText(occupied ? seat.name : 'Owner Seat',
-            effectCode: occupied ? _seatNobleEffects[seat.userId] : null,
+            effectCode: occupied ? _seatNobleTiers[seat.userId] : null,
             style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
-          if (occupied && _seatNobleEffects.containsKey(seat.userId)) ...[
+          if (occupied && _seatNobleTiers.containsKey(seat.userId)) ...[
             const SizedBox(width: 4),
-            NobleIdentityBadge(effectCode: _seatNobleEffects[seat.userId]!, compact: true),
+            NobleIdentityBadge(effectCode: _seatNobleTiers[seat.userId]!, compact: true),
           ],
         ]),
         const SizedBox(height: 9),
@@ -2791,7 +2795,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       _SeatWidget(index: firstIndex, seat: left, size: seatSize,
         avatarUrl: left == null ? null : _seatAvatarUrls[left.userId],
-        nobleEffectCode: left == null ? null : _seatNobleEffects[left.userId],
+        nobleEffectCode: left == null ? null : _seatNobleTiers[left.userId],
         selected: _selectedSeat == firstIndex, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 1), onTap: () => _seatOptions(firstIndex)),
       SizedBox(width: 18, child: linked
         ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -2802,19 +2806,33 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             style: TextStyle(color: Colors.white24, fontSize: 10, fontWeight: FontWeight.w600))),
       _SeatWidget(index: firstIndex + 1, seat: right, size: seatSize,
         avatarUrl: right == null ? null : _seatAvatarUrls[right.userId],
-        nobleEffectCode: right == null ? null : _seatNobleEffects[right.userId],
+        nobleEffectCode: right == null ? null : _seatNobleTiers[right.userId],
         selected: _selectedSeat == firstIndex + 1, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 2), onTap: () => _seatOptions(firstIndex + 1)),
     ]);
   }
 
+  void _watchNobleProfile(String userId) {
+    if (userId.isEmpty || _nobleProfileSubscriptions.containsKey(userId)) return;
+    final subscription = Supabase.instance.client.from('profiles')
+        .stream(primaryKey: ['id']).eq('id', userId).listen((rows) {
+      if (!mounted || rows.isEmpty) return;
+      final tier = rows.first['equipped_noble_tier']?.toString() ?? 'none';
+      setState(() {
+        if (isNobleTier(tier)) {
+          _seatNobleTiers[userId] = tier;
+        } else {
+          _seatNobleTiers.remove(userId);
+        }
+      });
+    }, onError: (Object error) {
+      debugPrint('Noble profile realtime stream failed: $error');
+    });
+    _nobleProfileSubscriptions[userId] = subscription;
+  }
+
   Future<void> _loadSeatAvatars(List<Map<String, dynamic>> rows) async {
-    // Load only missing avatars, concurrently. Seat realtime updates can arrive
-    // repeatedly; the in-flight set prevents duplicate profile requests.
-    final ids = rows
-        .map((row) => row['user_id'] as String? ?? '')
-        .where((id) => id.isNotEmpty &&
-            !_seatAvatarUrls.containsKey(id) &&
-            !_seatAvatarLoadsInFlight.contains(id))
+    final ids = rows.map((row) => row['user_id'] as String? ?? '')
+        .where((id) => id.isNotEmpty && !_seatAvatarLoadsInFlight.contains(id))
         .toSet();
     if (ids.isEmpty) return;
     _seatAvatarLoadsInFlight.addAll(ids);
@@ -2822,20 +2840,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       try {
         final profile = await _partyService.loadPublicProfile(id);
         final url = profile['avatar_url'] as String? ?? '';
-        final code = profile['active_entry_effect']?.toString();
-        if (code != null && nobleEffectLabels.containsKey(code)) {
-          try {
-            final ownership = await Supabase.instance.client.from('noble_entry_effects')
-                .select('expires_at').eq('user_id', id).eq('effect_code', code).maybeSingle();
-            final expiry = DateTime.tryParse(ownership?['expires_at']?.toString() ?? '');
-            if (expiry != null && expiry.isAfter(DateTime.now().toUtc()) && mounted) {
-              setState(() => _seatNobleEffects[id] = code);
-            }
-          } catch (_) {}
-        }
-        if (mounted && url.isNotEmpty) {
-          setState(() => _seatAvatarUrls[id] = url);
-        }
+        final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
+        if (mounted) setState(() {
+          if (url.isNotEmpty) _seatAvatarUrls[id] = url;
+          if (isNobleTier(tier)) {
+            _seatNobleTiers[id] = tier;
+          } else {
+            _seatNobleTiers.remove(id);
+          }
+        });
+        _watchNobleProfile(id);
       } catch (_) {
         // Keep the initials fallback when a public avatar is unavailable.
       } finally {
@@ -2854,19 +2868,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _ensureChatNobleIdentity(String userId) async {
-    if (userId.isEmpty || _seatNobleEffects.containsKey(userId) ||
-        _nobleLookupsInFlight.contains(userId)) return;
+    if (userId.isEmpty || _nobleLookupsInFlight.contains(userId)) return;
     _nobleLookupsInFlight.add(userId);
     try {
       final profile = await _partyService.loadPublicProfile(userId);
-      final code = profile['active_entry_effect']?.toString();
-      if (code == null || !nobleEffectLabels.containsKey(code)) return;
-      final ownership = await Supabase.instance.client.from('noble_entry_effects')
-          .select('expires_at').eq('user_id', userId).eq('effect_code', code).maybeSingle();
-      final expiry = DateTime.tryParse(ownership?['expires_at']?.toString() ?? '');
-      if (expiry != null && expiry.isAfter(DateTime.now().toUtc()) && mounted) {
-        setState(() => _seatNobleEffects[userId] = code);
-      }
+      final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
+      if (mounted) setState(() {
+        if (isNobleTier(tier)) {
+          _seatNobleTiers[userId] = tier;
+        } else {
+          _seatNobleTiers.remove(userId);
+        }
+      });
+      _watchNobleProfile(userId);
     } catch (_) {
       // Chat remains readable if the optional Noble identity lookup fails.
     } finally {
@@ -2883,7 +2897,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
       final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
       final profileTap = message.userId == null ? null : () => _showUserProfile(message.userId!, fallbackName: displayName);
-      final nobleCode = message.userId == null ? null : _seatNobleEffects[message.userId!];
+      final nobleCode = message.userId == null ? null : _seatNobleTiers[message.userId!];
       if (message.userId != null && nobleCode == null) {
         unawaited(_ensureChatNobleIdentity(message.userId!));
       }
