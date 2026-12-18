@@ -259,11 +259,22 @@ class _AvatarFireFramePainter extends CustomPainter {
       .createShader(crown.getBounds()));
     c.drawPath(crown,Paint()..color=Colors.white.withOpacity(.7)
       ..style=PaintingStyle.stroke..strokeWidth=.8);
-    // A fixed budget of 12 embers; all positions are deterministic per frame.
+    // Fixed budget: eight embers orbit the ring and four wisps travel the wing edges.
     for(var i=0;i<12;i++) {
-      final a=(i/12)*math.pi*2+t*math.pi*2;
-      final r=radius+2+(i%3)*2;
-      final p=center+Offset(math.cos(a)*r,math.sin(a)*r);
+      Offset p;
+      if (i < 8) {
+        final a=(i/8)*math.pi*2+t*math.pi*2;
+        final r=radius+2+(i%3)*2;
+        p=center+Offset(math.cos(a)*r,math.sin(a)*r);
+      } else {
+        final side=i.isEven?-1.0:1.0;
+        final progress=(t*1.25+(i-8)*.24)%1.0;
+        p=center+Offset(side*radius*(.78+progress*.72),
+          -radius*(.48-progress*.45)+math.sin(t*math.pi*4+i)*2.2);
+        c.drawLine(p,p+Offset(side*3.2,-3.8),
+          Paint()..color=colors[i%colors.length].withOpacity(.72)
+            ..strokeWidth=1.1..strokeCap=StrokeCap.round);
+      }
       c.drawCircle(p,1+(i%2)*.35,Paint()..color=colors[i%colors.length].withOpacity(.9));
     }
   }
