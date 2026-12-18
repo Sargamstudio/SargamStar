@@ -3,14 +3,10 @@ import 'package:just_audio/just_audio.dart';
 import '../models/vocal_sync_line.dart';
 
 /// Millisecond lyric renderer driven by just_audio's position clock.
-/// It does not create a timer and preserves lyric text exactly.
 class SyncedLyricsSweep extends StatefulWidget {
   const SyncedLyricsSweep({
-    super.key,
-    required this.player,
-    required this.lines,
-    this.initialOffset = Duration.zero,
-    this.onOffsetChanged,
+    super.key, required this.player, required this.lines,
+    this.initialOffset = Duration.zero, this.onOffsetChanged,
   });
   final AudioPlayer player;
   final List<VocalSyncLine> lines;
@@ -65,34 +61,32 @@ class _SyncedLyricsSweepState extends State<SyncedLyricsSweep> {
           _lastActive = active;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!_scroll.hasClients || active < 0) return;
-            final target = (active * 52.0 - 90.0).clamp(0.0, _scroll.position.maxScrollExtent);
+            final target = (active * 52.0 - 90.0).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
             _scroll.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
           });
         }
         final first = widget.lines.isEmpty ? null : widget.lines.first;
         final countdown = first == null ? 0 : first.vocalStartMs - ms;
-        final countdownValue = countdown > 0 && countdown <= 3000
-          ? ((countdown + 999) ~/ 1000) : 0;
+        final countdownValue = countdown > 0 && countdown <= 3000 ? ((countdown + 999) ~/ 1000) : 0;
         return Stack(children: [
           ListView.builder(
-            controller: _scroll,
-            itemExtent: 52,
+            controller: _scroll, itemExtent: 52,
             padding: const EdgeInsets.symmetric(vertical: 60),
             itemCount: widget.lines.length,
             itemBuilder: (context, index) {
               final line = widget.lines[index];
               final isActive = index == active;
-              final progress = isActive
-                ? ((ms - line.vocalStartMs) / (line.vocalEndMs - line.vocalStartMs)).clamp(0.0, 1.0)
-                : 0.0;
-              final color = isActive ? Colors.white : Colors.white.withValues(alpha: .34);
+              final duration = line.vocalEndMs - line.vocalStartMs;
+              final progress = isActive && duration > 0
+                ? ((ms - line.vocalStartMs) / duration).clamp(0.0, 1.0).toDouble() : 0.0;
               return Center(child: SizedBox(
-                height: 44,
-                width: double.infinity,
+                height: 44, width: double.infinity,
                 child: CustomPaint(
                   painter: _SweepTextPainter(text: line.text, progress: progress,
-                    baseColor: color, fillColor: const Color(0xFFFFD45C),
-                    fontSize: isActive ? 21 : 16, weight: isActive ? FontWeight.w900 : FontWeight.w600),
+                    baseColor: isActive ? Colors.white : Colors.white.withValues(alpha: .34),
+                    fillColor: const Color(0xFFFFD45C),
+                    fontSize: isActive ? 21 : 16,
+                    weight: isActive ? FontWeight.w900 : FontWeight.w600),
                 ),
               ));
             },
@@ -107,7 +101,7 @@ class _SyncedLyricsSweepState extends State<SyncedLyricsSweep> {
     )),
     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       _offsetButton('−0.1s', () => _setOffset(-100)),
-      TextButton(onPressed: () => _setOffset(0 - _offset.inMilliseconds),
+      TextButton(onPressed: () => _setOffset(-_offset.inMilliseconds),
         child: const Text('SYNC', style: TextStyle(color: Colors.white70, fontSize: 10))),
       _offsetButton('+0.1s', () => _setOffset(100)),
     ]),
@@ -124,8 +118,7 @@ class _SweepTextPainter extends CustomPainter {
     required this.baseColor, required this.fillColor, required this.fontSize, required this.weight});
   final String text;
   final double progress;
-  final Color baseColor;
-  final Color fillColor;
+  final Color baseColor, fillColor;
   final double fontSize;
   final FontWeight weight;
 
@@ -133,13 +126,10 @@ class _SweepTextPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final style = TextStyle(fontSize: fontSize, fontWeight: weight);
     final base = TextPainter(text: TextSpan(text: text, style: style.copyWith(color: baseColor)),
-      textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLines: 1, ellipsis: '…')
-      ..layout(maxWidth: size.width);
+      textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLines: 1, ellipsis: '…')..layout(maxWidth: size.width);
     final filled = TextPainter(text: TextSpan(text: text, style: style.copyWith(color: fillColor)),
-      textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLines: 1, ellipsis: '…')
-      ..layout(maxWidth: size.width);
-    final dx = (size.width - base.width) / 2;
-    final dy = (size.height - base.height) / 2;
+      textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLines: 1, ellipsis: '…')..layout(maxWidth: size.width);
+    final dx = (size.width - base.width) / 2, dy = (size.height - base.height) / 2;
     base.paint(canvas, Offset(dx, dy));
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
