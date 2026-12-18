@@ -1648,7 +1648,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final avatar = profile['avatar_url'] as String? ?? '';
     final frame = profile['room_frame_url'] as String? ?? '';
     final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
-    final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
+    final profileId = profile['id']?.toString();
+    final tier = (profileId == null ? null : _seatNobleTiers[profileId]) ??
+        profile['equipped_noble_tier']?.toString() ?? 'none';
     final diamonds = (profile['diamond_balance'] as num?)?.toInt() ?? 0;
     final received = (profile['user_stars'] as num?)?.toInt() ?? 0;
     final sid = profile['sid']?.toString() ?? '';
@@ -2839,7 +2841,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Future<void> _loadSeatAvatars(List<Map<String, dynamic>> rows) async {
     final ids = rows.map((row) => row['user_id'] as String? ?? '')
-        .where((id) => id.isNotEmpty && !_seatAvatarLoadsInFlight.contains(id))
+        .where((id) => id.isNotEmpty && !_seatAvatarLoadsInFlight.contains(id) && !_nobleProfileSubscriptions.containsKey(id))
         .toSet();
     if (ids.isEmpty) return;
     _seatAvatarLoadsInFlight.addAll(ids);
@@ -2875,7 +2877,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _ensureChatNobleIdentity(String userId) async {
-    if (userId.isEmpty || _nobleLookupsInFlight.contains(userId)) return;
+    if (userId.isEmpty || _nobleLookupsInFlight.contains(userId) ||
+        _nobleProfileSubscriptions.containsKey(userId)) return;
     _nobleLookupsInFlight.add(userId);
     try {
       final profile = await _partyService.loadPublicProfile(userId);
