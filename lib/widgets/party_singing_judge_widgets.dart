@@ -52,7 +52,7 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
  @override Widget build(BuildContext context){
   final s=widget.session,uid=widget.currentUserId;
   if(uid==s.primarySingerId||uid==s.partnerSingerId||s.status=='waiting')return const SizedBox.shrink();
-  if(s.isEnded){if(!_showResult)return const SizedBox.shrink();final winner=s.primaryVotes==s.partnerVotes?null:(s.primaryVotes>s.partnerVotes?s.primarySingerName:(s.partnerSingerName??'Partner'));return Align(alignment:Alignment.bottomCenter,child:Padding(padding:const EdgeInsets.only(bottom:188,left:18,right:18),child:AnimatedOpacity(opacity:_showResult?1:0,duration:const Duration(milliseconds:150),child:AnimatedScale(scale:_showResult?1:.92,duration:const Duration(milliseconds:150),child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xF2211930),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFFFD36A))),child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('PERFORMANCE RESULT',style:TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),Text(s.songTitle,style:const TextStyle(color:Colors.white,fontSize:11)),Text('${s.primarySingerName}: ${s.primaryVotes} votes  •  ${s.partnerSingerName??'Solo'}: ${s.partnerVotes} votes',style:const TextStyle(color:Colors.white70,fontSize:10)),if(winner!=null)Text('♛ $winner WINS',style:const TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900))]))))));}
+   if(s.isEnded){if(!_showResult)return const SizedBox.shrink();final winner=s.primaryVotes==s.partnerVotes?null:(s.primaryVotes>s.partnerVotes?s.primarySingerName:(s.partnerSingerName??'Partner'));return _buildResultCard(s,winner);}
   if(s.isCountdown){
    if(!s.isCollab||s.partnerSingerId!=null||uid==s.primarySingerId)return const SizedBox.shrink();
    return Align(alignment:Alignment.bottomRight,child:Padding(padding:const EdgeInsets.only(right:16,bottom:194),
@@ -86,7 +86,7 @@ class _CrestButton extends StatelessWidget{
    borderRadius:BorderRadius.circular(24),border:Border.all(color:const Color(0xFFFFE6A2),width:1.5),
    boxShadow:const [BoxShadow(color:Color(0x88FFB52E),blurRadius:14)]),
    child:Column(mainAxisSize:MainAxisSize.min,children:[
-    const Icon(Icons.stars_rounded,color:Color(0xFFFFF0B8),size:20),
+    ]))));
     Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:12)),
     Text('★ $votes',style:const TextStyle(color:Color(0xFFFFF0B8),fontWeight:FontWeight.w800,fontSize:10))
    ])))));
