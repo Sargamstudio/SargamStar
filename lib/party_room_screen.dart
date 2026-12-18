@@ -18,7 +18,6 @@ import 'widgets/gift_animation_queue_manager.dart';
 import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
-import 'widgets/noble_identity_badge.dart';
 import 'widgets/noble_fire_effects.dart';
 import 'widgets/galaxy_cover_background.dart';
 import 'models/party_singing_session.dart';
@@ -2108,6 +2107,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             final user = visibleUsers[index];
             final id = user['user_id']?.toString() ?? '';
             final role = _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member');
+            _watchNobleProfile(id);
             return FutureBuilder<Map<String, dynamic>>(
               future: _partyService.loadMiniProfile(id),
               builder: (ctx, snap) {
@@ -2804,7 +2804,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             style: TextStyle(color: Colors.white24, fontSize: 10, fontWeight: FontWeight.w600))),
       _SeatWidget(index: firstIndex + 1, seat: right, size: seatSize,
         avatarUrl: right == null ? null : _seatAvatarUrls[right.userId],
-        nobleEffectCode: right == null ? null : _seatNobleTiers[right.userId],
+        nobleTier: right == null ? null : _seatNobleTiers[right.userId],
         selected: _selectedSeat == firstIndex + 1, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 2), onTap: () => _seatOptions(firstIndex + 1)),
     ]);
   }
