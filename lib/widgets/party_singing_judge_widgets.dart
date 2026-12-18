@@ -32,7 +32,7 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
  Future<void> _refreshVote()async{try{final v=await widget.service.hasVoted(widget.session.sessionId);if(mounted)setState(()=>_voted=v);}catch(_){}}
  Future<void> _vote(String singer)async{
   if(_busy||_voted)return;setState(()=>_busy=true);
-  try{await widget.service.vote(widget.session.sessionId,singer);if(mounted)setState(()=>{_voted=true,_votedFor=singer});}
+  try{await widget.service.vote(widget.session.sessionId,singer);if(mounted)setState((){_voted=true;_votedFor=singer;});}
   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('Exception: ',''))));await _refreshVote();}
   finally{if(mounted)setState(()=>_busy=false);}
  }
