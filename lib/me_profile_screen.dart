@@ -7,6 +7,7 @@ import 'verified_singer_banner.dart';
 import 'profile_bottom_sheet.dart';
 import 'widgets/galaxy_cover_background.dart';
 import 'widgets/noble_fire_effects.dart';
+import 'widgets/noble_honor_badges.dart';
 
 /// Reusable 2020–2021-style Me screen. Connect these properties to the signed-in
 /// account/profile service; it deliberately contains no Firebase dependency.
@@ -26,6 +27,8 @@ class MeProfileScreen extends StatelessWidget {
     this.coverUrl,
     this.bio = '',
     this.nobleTier = 'none',
+    this.profileId = '',
+    this.honorBadges = const [],
     this.hasActiveAvatarFrame = false,
     this.isVerifiedSinger = false,
     this.isDeveloper = false,
@@ -53,7 +56,8 @@ class MeProfileScreen extends StatelessWidget {
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
   final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender, isAppDeveloper, isOwnProfile;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
-  final String bio, nobleTier;
+  final String bio, nobleTier, profileId;
+  final List<dynamic> honorBadges;
   final int followers, following, rank, gifts, selectedTab;
   final VoidCallback? onEditNickname, onEditAvatar, onFamilyTap, onSing;
   final ValueChanged<String>? onAction;
@@ -144,6 +148,13 @@ class MeProfileScreen extends StatelessWidget {
                 onAction: onAction, onTabChanged: onTabChanged, onSing: onSing,
                 selectedTab: selectedTab,
               ),
+              if (profileId.isNotEmpty)
+                NobleHonorBadges(
+                  profileId: profileId,
+                  initialBadges: honorBadges,
+                  equippedTier: nobleTier,
+                  isOwner: isOwnProfile,
+                ),
             ]),
           )),
         ])),
