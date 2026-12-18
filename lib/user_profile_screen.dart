@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'me_profile_screen.dart';
+import 'widgets/noble_fire_effects.dart';
 
 /// Public profile stays synchronized with the canonical Supabase profile row.
 class UserProfileScreen extends StatelessWidget {
