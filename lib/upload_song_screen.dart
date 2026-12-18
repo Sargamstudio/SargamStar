@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_upload_service.dart';
+import 'models/vocal_sync_line.dart';
+import 'widgets/line_by_line_sync_generator.dart';
 
 class UploadSongScreen extends StatefulWidget {
   const UploadSongScreen({super.key});
@@ -30,6 +32,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
   int? _durationSeconds;
   String _category = 'Hindi';
   bool _busy = false;
+  List<VocalSyncLine> _vocalSyncLines = const [];
   String _stage = '';
   final _categories = const ['Hindi', 'Bollywood', 'Punjabi', 'Regional Indian', 'Freestyle / Instrumental', 'Other'];
 
@@ -132,6 +135,28 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
   }
 
+  Future<void> _openVocalSyncEditor() async {
+    final lyrics = _lyrics.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+    if (lyrics.isEmpty || _audioBytes == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * .82,
+        child: LineByLineSyncGenerator(
+          player: _player,
+          lyrics: lyrics,
+          onSave: (lines) {
+            setState(() => _vocalSyncLines = lines);
+            Navigator.of(sheetContext).pop();
+            _notice('Exact vocal timings saved. They will be stored with this song.');
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _upload() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) { _notice('Upload karne ke liye pehle sign in karein.'); return; }
@@ -151,6 +176,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         durationSeconds: _durationSeconds!,
         uploaderName: _uploaderName,
         lyrics: _lyrics.text,
+        vocalSyncLines: _vocalSyncLines,
         originalAudioBytes: _originalAudioBytes,
         originalAudioFileName: _originalAudioName,
         coverBytes: _coverBytes,
@@ -233,6 +259,15 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
             decoration: _decoration('Plain Lyrics (Optional)').copyWith(hintText: 'Paste normal lyrics here. No timestamps needed — AI will align them to the original vocal after upload.'),
           ),
           const SizedBox(height: 8),
+          if (_audioBytes != null && _lyrics.text.trim().isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _openVocalSyncEditor,
+              icon: const Icon(Icons.graphic_eq_rounded),
+              label: Text(_vocalSyncLines.isEmpty
+                ? 'Mark exact vocal line timings (optional)'
+                : 'Edit synced lyric line timings'),
+              style: OutlinedButton.styleFrom(foregroundColor: _pink),
+            ),
           const Text('Plain lyrics alignment is queued automatically. Exact pitch maps require the Original Vocal track; without it, the worker can only analyze the supplied audio and may reject unreliable results.', style: TextStyle(fontSize: 11, color: Colors.black54, height: 1.4)),
           const SizedBox(height: 14),
           Container(
