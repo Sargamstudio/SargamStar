@@ -1455,7 +1455,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
       final profile = user?.userMetadata ?? const <String, dynamic>{};
       final singingSession = await _singingSessions.create(roomId: widget.room.dbId, mode: _selectedSingingMode,
-        singerName: requester, singerAvatar: profile['avatar_url'] as String?, songTitle: song.title, durationSeconds: 180);
+        singerName: requester, singerAvatar: profile['avatar_url'] as String?, songTitle: song.title, durationSeconds: song.durationSeconds);
       _activeSingingSessionId = singingSession.sessionId;
       // Request microphone access before any network await on both Solo
       // and Multi singing paths, especially on mobile browsers.
@@ -1470,6 +1470,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       }
       if (_selectedSingingMode == 'collab') {
         await Future<void>.delayed(const Duration(seconds: 9));
+        await _singingSessions.advance(singingSession.sessionId);
         if (!mounted || _activeSingingSessionId != singingSession.sessionId) return;
       }
       await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
@@ -1479,7 +1480,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _micOn = true;
       });
       _songFinishTimer?.cancel();
-      _songFinishTimer = Timer(const Duration(minutes: 3), _finishCurrentSong);
+      _songFinishTimer = Timer(Duration(seconds: song.durationSeconds), _finishCurrentSong);
       // Successful song start is intentionally silent; only errors are surfaced.
     } catch (e) {
       try {
