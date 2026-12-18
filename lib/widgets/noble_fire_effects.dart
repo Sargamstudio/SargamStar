@@ -79,9 +79,9 @@ class _NobleFireNicknameState extends State<NobleFireNickname>
             ),
           ),
           Positioned(left: 0, right: 0, top: 0, height: 10,
-            child: IgnorePointer(child: CustomPaint(
+            child: RepaintBoundary(child: IgnorePointer(child: CustomPaint(
               painter: _NicknameFlamePainter(colors, _clock.value),
-            ))),
+            )))),
         ])),
       ]),
     );
@@ -171,8 +171,8 @@ class _NobleFireAvatarFrameState extends State<NobleFireAvatarFrame>
     return SizedBox(width:widget.size,height:widget.size,
       child:AnimatedBuilder(animation:_clock,builder:(context,_)=>Stack(
         alignment:Alignment.center,clipBehavior:Clip.none,children:[
-          IgnorePointer(child:CustomPaint(size:Size.square(widget.size),
-            painter:_AvatarFireFramePainter(colors,_clock.value))),
+          RepaintBoundary(child:IgnorePointer(child:CustomPaint(size:Size.square(widget.size),
+            painter:_AvatarFireFramePainter(colors,_clock.value)))),
           SizedBox(width:widget.size*.61,height:widget.size*.61,
             child:ClipOval(child:widget.avatar)),
         ],
@@ -251,10 +251,10 @@ class _NobleMiniProfilePopupState extends State<NobleMiniProfilePopup>
     if(colors==null) return content;
     return AnimatedBuilder(animation:_clock,builder:(context,_)=>Stack(
       clipBehavior:Clip.none,children:[
-        Positioned.fill(child:IgnorePointer(child:CustomPaint(
+        Positioned.fill(child:RepaintBoundary(child:IgnorePointer(child:CustomPaint(
           painter:PopupPerimeterFirePainter(colors,_clock.value),
           child:const SizedBox.expand(),
-        ))),
+        )))),
         Padding(padding:const EdgeInsets.all(9),child:content),
       ],
     ));
