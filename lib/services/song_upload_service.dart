@@ -55,7 +55,7 @@ class SongUploadService {
     final rawLyrics = lyrics.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
     final timestamped = RegExp(r'\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]').hasMatch(rawLyrics);
     if (vocalSyncLines.isNotEmpty) {
-      final sourceLines = rawLyrics.split('\\n');
+      final sourceLines = rawLyrics.split('\n');
       if (vocalSyncLines.length != sourceLines.length ||
           vocalSyncLines.any((line) => !line.isValid) ||
           List.generate(sourceLines.length, (i) => vocalSyncLines[i].text)
