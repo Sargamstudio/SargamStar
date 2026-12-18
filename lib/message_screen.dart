@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import 'package:video_player/video_player.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'widgets/sargam_ad_banner.dart';
 import 'services/direct_message_service.dart';
+import 'utils/video_duration_check.dart';
 import 'global_gift_box.dart';
 import 'sargam_social_messaging_addons.dart';
 import 'services/notification_service.dart';
@@ -334,19 +332,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
           ? await _mediaPicker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 1))
           : await _mediaPicker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 2048);
       if (file == null) return;
-      if (video) {
-        final controller = kIsWeb
-            ? VideoPlayerController.networkUrl(Uri.parse(file.path))
-            : VideoPlayerController.file(File(file.path));
-        try {
-          await controller.initialize();
-          if (controller.value.duration > const Duration(minutes: 1)) {
-            throw StateError('Video 1 minute se chhota hona chahiye.');
-          }
-        } finally {
-          await controller.dispose();
-        }
-      }
+      if (video) await validateDirectMessageVideoDuration(file);
       setState(() => _sending = true);
       await _service.sendMediaMessage(widget.userId, file, isVideo: video);
       await _loadMessages();
