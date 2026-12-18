@@ -3,7 +3,7 @@ name: SargamStar Web Preview
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/vocal-pitch-lyrics-sync]
   workflow_dispatch:
 
 permissions:
