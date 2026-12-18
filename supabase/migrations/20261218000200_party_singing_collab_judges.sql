@@ -112,7 +112,7 @@ grant execute on function public.cast_party_singing_vote(uuid,text) to authentic
 grant execute on function public.end_party_singing_session(uuid) to authenticated;
 
 -- SECURITY DEFINER RPCs are authenticated-only, never callable by PUBLIC/anon.
-revoke all on function public.create_party_singing_session(text,text,text,text,text,int) from public, anon;
+revoke all on function public.create_party_singing_session(uuid,text,text,text,text,int) from public, anon;
 revoke all on function public.claim_party_collab_partner(uuid,text,text) from public, anon;
 revoke all on function public.advance_party_singing_session(uuid) from public, anon;
 revoke all on function public.cast_party_singing_vote(uuid,text) from public, anon;
