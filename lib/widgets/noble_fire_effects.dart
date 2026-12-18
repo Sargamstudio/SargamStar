@@ -265,6 +265,18 @@ class _AvatarFireFramePainter extends CustomPainter {
       .createShader(crown.getBounds()));
     c.drawPath(crown,Paint()..color=Colors.white.withOpacity(.7)
       ..style=PaintingStyle.stroke..strokeWidth=.8);
+    // Faceted lower gemstone crest attached to the avatar ring.
+    final gemY=center.dy+radius*1.08;
+    final gem=Path()..moveTo(center.dx,gemY-radius*.13)
+      ..lineTo(center.dx+radius*.18,gemY)
+      ..lineTo(center.dx,gemY+radius*.23)
+      ..lineTo(center.dx-radius*.18,gemY)..close();
+    c.drawPath(gem,Paint()..shader=LinearGradient(
+      begin:Alignment.topLeft,end:Alignment.bottomRight,
+      colors:[Colors.white,colors.first,colors.last],
+    ).createShader(gem.getBounds()));
+    c.drawPath(gem,Paint()..color=Colors.white.withOpacity(.85)
+      ..style=PaintingStyle.stroke..strokeWidth=.65);
     // Fixed budget: ten orbiting embers and five rising sparks (15 total).
     for(var i=0;i<15;i++) {
       Offset p;
