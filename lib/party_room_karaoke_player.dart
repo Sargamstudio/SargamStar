@@ -8,6 +8,9 @@ import 'widgets/sargam_pitch_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_catalog_service.dart';
 import 'live_voice_effect_sheet.dart';
+import 'models/vocal_sync_line.dart';
+import 'widgets/sargam_pitch_line_control.dart';
+import 'widgets/synced_lyrics_sweep.dart';
 
 /// Plays a room queue item at its server-scheduled UTC start time and follows
 /// its LRC lyrics using the actual audio playback position.
@@ -42,6 +45,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   bool _loading = true;
   bool _hasOriginalGuide = false;
   List<dynamic> _pitchMap = const [];
+  List<VocalSyncLine> _vocalLines = const [];
   String _displayLyrics = '';
   late String _voiceEffect = widget.initialVoiceEffect;
   double _voiceVolume = 1.0;
@@ -85,11 +89,16 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       final catalogSongId = widget.song['song_id']?.toString();
       if (catalogSongId != null && catalogSongId.isNotEmpty) {
         final catalog = await Supabase.instance.client.from('song_catalog')
-            .select('original_audio_path,pitch_map,auto_synced_lrc,lyrics_lrc')
+            .select('original_audio_path,pitch_map,auto_synced_lrc,lyrics_lrc,vocal_sync_lines')
             .eq('id', catalogSongId).maybeSingle();
         originalPath ??= catalog?['original_audio_path'] as String?;
         pitchData ??= catalog?['pitch_map'] as List<dynamic>?;
         if (lrcText.isEmpty) lrcText = (catalog?['auto_synced_lrc'] ?? catalog?['lyrics_lrc'] ?? '').toString().trim();
+        final rawSync = catalog?['vocal_sync_lines'];
+        if (rawSync is List) {
+          _vocalLines = rawSync.whereType<Map>().map((item) =>
+            VocalSyncLine.fromJson(Map<String, dynamic>.from(item))).toList(growable: false);
+        }
       }
       _pitchMap = pitchData ?? const [];
       if (originalPath != null && originalPath.isNotEmpty) {
@@ -221,18 +230,29 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             label: const Text('Original Vocal'),
             style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF78A5)),
           )),
-          if (_pitchMap.isNotEmpty)
-            SargamPitchBar(player: _player, pitchMap: _pitchMap),
+          if (_pitchMap.isNotEmpty || _vocalLines.isNotEmpty)
+            SargamPitchLineControl(
+              player: _player,
+              pitchMap: _pitchMap,
+              vocalLines: _vocalLines,
+            ),
           Expanded(
             child: _error != null
               ? Center(child: Text(_error!, textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 11)))
-              : TransparentSyncedLyricsWidget(
-                  player: _player,
-                  lyrics: _displayLyrics,
-                  showSyncControls: false,
-                  syncOffset: _lyricsSyncOffset,
-                ),
+              : _vocalLines.isNotEmpty
+                ? SyncedLyricsSweep(
+                    player: _player,
+                    lines: _vocalLines,
+                    initialOffset: _lyricsSyncOffset,
+                    onOffsetChanged: (value) => _lyricsSyncOffset = value,
+                  )
+                : TransparentSyncedLyricsWidget(
+                    player: _player,
+                    lyrics: _displayLyrics,
+                    showSyncControls: false,
+                    syncOffset: _lyricsSyncOffset,
+                  ),
           ),
           Align(
             alignment: Alignment.centerRight,
