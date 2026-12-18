@@ -1447,35 +1447,49 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _startSoloSong(SongCatalogItem song) async {
-    // Solo rooms have no mic seats; only Multi Room singers must claim one.
     if (_isMultiMode && _selectedSeat < 0) {
       _info('Song selected. Take an available mic seat to start singing.');
       return;
     }
+    PartySingingSession? singingSession;
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
       final profile = user?.userMetadata ?? const <String, dynamic>{};
-      final singingSession = await _singingSessions.create(roomId: widget.room.dbId, mode: _selectedSingingMode,
-        singerName: requester, singerAvatar: profile['avatar_url'] as String?, songTitle: song.title, durationSeconds: song.durationSeconds);
-      _activeSingingSessionId = singingSession.sessionId;
-      // Request microphone access before any network await on both Solo
-      // and Multi singing paths, especially on mobile browsers.
       await _voiceService.prepareSoloMicrophone();
       await _voiceService.connect(widget.room.dbId);
-      // Solo Web must use the browser-native microphone permission path.
-      // Keep the existing Multi Mode permission path unchanged.
       if (_isMultiMode) {
         await _voiceService.setMicrophoneEnabled(true);
       } else {
         await _voiceService.setSoloMicrophoneEnabled(true);
       }
+
       if (_selectedSingingMode == 'collab') {
-        await Future<void>.delayed(const Duration(seconds: 9));
-        await _singingSessions.advance(singingSession.sessionId);
+        // Countdown begins after mic setup. Queue playback is scheduled for T+9s
+        // using the room's existing five-second synchronized playback lead.
+        singingSession = await _singingSessions.create(
+          roomId: widget.room.dbId, mode: 'collab', singerName: requester,
+          singerAvatar: profile['avatar_url'] as String?,
+          songTitle: song.title, durationSeconds: song.durationSeconds,
+        );
+        _activeSingingSessionId = singingSession.sessionId;
+        await Future<void>.delayed(const Duration(seconds: 4));
         if (!mounted || _activeSingingSessionId != singingSession.sessionId) return;
+        await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
+        await Future<void>.delayed(const Duration(seconds: 5));
+        await _singingSessions.advance(singingSession.sessionId);
+      } else {
+        // The existing room player schedules its common playback start five
+        // seconds ahead. Create the voting session at that exact start instead.
+        await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
+        await Future<void>.delayed(const Duration(seconds: 5));
+        singingSession = await _singingSessions.create(
+          roomId: widget.room.dbId, mode: 'solo', singerName: requester,
+          singerAvatar: profile['avatar_url'] as String?,
+          songTitle: song.title, durationSeconds: song.durationSeconds,
+        );
+        _activeSingingSessionId = singingSession.sessionId;
       }
-      await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
       if (!mounted) return;
       setState(() {
         _activeSongTitle = song.title;
@@ -1483,8 +1497,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       });
       _songFinishTimer?.cancel();
       _songFinishTimer = Timer(Duration(seconds: song.durationSeconds), _finishCurrentSong);
-      // Successful song start is intentionally silent; only errors are surfaced.
     } catch (e) {
+      final failedSessionId = singingSession?.sessionId ?? _activeSingingSessionId;
+      _activeSingingSessionId = null;
+      if (failedSessionId != null) {
+        try { await _singingSessions.end(failedSessionId); } catch (_) {}
+      }
       try {
         if (_isMultiMode) {
           await _voiceService.setMicrophoneEnabled(false);
