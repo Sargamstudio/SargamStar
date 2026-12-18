@@ -391,7 +391,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             if (_recordingError != null)
               Padding(padding: const EdgeInsets.all(12), child: Text(_recordingError!, style: const TextStyle(color: Colors.redAccent))),
             _pitchBar(),
-            SargamPitchLineControl(player: _musicPlayer, pitchMap: widget.pitchMap, liveMidiPitch: _liveMidiPitch, height: 76),
             _recordingHeader(),
             Expanded(child: _lyricsPanel()),
             _effectBar(),
@@ -508,21 +507,12 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 4),
-        if (widget.pitchMap.isNotEmpty)
-          SargamPitchBar(player: _musicPlayer, pitchMap: widget.pitchMap, height: 76)
-        else
-          Container(
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0xCC090B14),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white10),
-            ),
-            child: const Text('Song pitch guide will appear here when pitch data is available',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: muted, fontSize: 9)),
-          ),
+        SargamPitchLineControl(
+          player: _musicPlayer,
+          pitchMap: widget.pitchMap,
+          liveMidiPitch: _liveMidiPitch,
+          height: 68,
+        ),
         const SizedBox(height: 8),
         Expanded(child: ShaderMask(
           shaderCallback: (rect) => const LinearGradient(
