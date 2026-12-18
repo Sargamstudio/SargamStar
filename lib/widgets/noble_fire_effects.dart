@@ -176,7 +176,7 @@ class _NobleFireAvatarFrameState extends State<NobleFireAvatarFrame>
         builder:(context,avatar)=>Stack(
           alignment:Alignment.center,clipBehavior:Clip.none,children:[
             RepaintBoundary(child:IgnorePointer(child:CustomPaint(size:Size.square(widget.size),
-              painter:_AvatarFireFramePainter(colors,_clock.value)))),
+              painter:_AvatarFireFramePainter(colors,_clock.value,widget.tier)))),
             avatar!,
           ],
         )),
@@ -185,8 +185,8 @@ class _NobleFireAvatarFrameState extends State<NobleFireAvatarFrame>
 }
 
 class _AvatarFireFramePainter extends CustomPainter {
-  _AvatarFireFramePainter(this.colors,this.t);
-  final List<Color> colors; final double t;
+  _AvatarFireFramePainter(this.colors,this.t,this.tier);
+  final List<Color> colors; final double t; final String tier;
   @override
   void paint(Canvas c,Size s) {
     final center=Offset(s.width/2,s.height*.55);
@@ -212,6 +212,43 @@ class _AvatarFireFramePainter extends CustomPainter {
       c.drawPath(wing,Paint()..color=Colors.white.withOpacity(.55)
         ..style=PaintingStyle.stroke..strokeWidth=.7);
       c.restore();
+    }
+    if (tier == 'noble_2') {
+      // Phoenix feather tips: three tapered ruby-gold feathers on each wing.
+      for (var side=-1; side<=1; side+=2) {
+        c.save(); c.translate(center.dx,center.dy); c.scale(side.toDouble());
+        for (var i=0;i<3;i++) {
+          final x=-radius*(.72+i*.22), y=-radius*(.42+i*.20);
+          final feather=Path()..moveTo(x,y)
+            ..quadraticBezierTo(x-radius*.30,y-radius*.48,x-radius*.10,y-radius*.82)
+            ..quadraticBezierTo(x+radius*.06,y-radius*.42,x+radius*.16,y+radius*.02)
+            ..close();
+          c.drawPath(feather,Paint()..shader=LinearGradient(colors:[Colors.white,colors[i%colors.length],colors.last]).createShader(feather.getBounds()));
+        }
+        c.restore();
+      }
+    } else if (tier == 'noble_3') {
+      // Sapphire cyber wings use crisp circuit traces and glowing node points.
+      for (var side=-1; side<=1; side+=2) {
+        final p=Path()..moveTo(center.dx+side*radius*.55,center.dy-radius*.22)
+          ..lineTo(center.dx+side*radius*1.05,center.dy-radius*.60)
+          ..lineTo(center.dx+side*radius*1.40,center.dy-radius*.32);
+        c.drawPath(p,Paint()..color=colors.first.withOpacity(.9)
+          ..style=PaintingStyle.stroke..strokeWidth=1.3);
+        c.drawCircle(Offset(center.dx+side*radius*1.40,center.dy-radius*.32),2,
+          Paint()..color=Colors.white);
+      }
+    } else if (tier == 'noble_4') {
+      // Imperial celestial frame: a violet-gold orbit and four star points.
+      c.drawArc(Rect.fromCircle(center:center,radius:radius*1.48),
+        math.pi*1.08,math.pi*.84,false,Paint()..color=colors.last.withOpacity(.9)
+          ..style=PaintingStyle.stroke..strokeWidth:1.1);
+      for (var i=0;i<4;i++) {
+        final a=-math.pi*.85+i*math.pi*.56+t*.08;
+        final p=center+Offset(math.cos(a)*radius*1.48,math.sin(a)*radius*1.48);
+        c.drawCircle(p,1.8,Paint()..color=colors.last);
+        c.drawCircle(p,3.4,Paint()..color=colors.last.withOpacity(.2));
+      }
     }
     final crown=Path()..moveTo(center.dx-radius*.55,center.dy-radius*1.0)
       ..lineTo(center.dx-radius*.38,center.dy-radius*1.36)
