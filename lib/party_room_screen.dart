@@ -1748,6 +1748,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final level = (profile['account_level'] as num?)?.toInt() ?? 1;
       final stars = (profile['user_stars'] as num?)?.toInt() ?? 0;
       final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
+      final vipExpiry = DateTime.tryParse(profile['vip_expires_at']?.toString() ?? '');
+      final vipActive = vip > 0 && (vipExpiry == null || vipExpiry.isAfter(DateTime.now().toUtc()));
       final nobleTier = profile['equipped_noble_tier']?.toString() ?? 'none';
       var isFollowing = profile['is_following'] == true;
       final isSelf = userId == Supabase.instance.client.auth.currentUser?.id;
@@ -1822,7 +1824,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   _profilePill('Lv.$level', Colors.lightBlueAccent, icon: Icons.diamond),
-                  if (vip > 0) _profilePill('VIP $vip', const Color(0xFFFFC857), icon: Icons.workspace_premium),
+                  if (vipActive) _profilePill('VIP $vip', const Color(0xFFFFC857), icon: Icons.workspace_premium),
                   if (family != null)
                     _profilePill((family['tag'] ?? family['name'] ?? 'Family').toString(),
                       Colors.purpleAccent, icon: Icons.groups),
