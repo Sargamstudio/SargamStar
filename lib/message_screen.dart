@@ -24,9 +24,20 @@ class _MessageScreenState extends State<MessageScreen> {
   final DirectMessageService _service = DirectMessageService();
   List<_ChatDemo> _chats = [];
   bool _loadingChats = true;
+  Timer? _refreshTimer;
 
   @override
-  void initState() { super.initState(); _loadChats(); }
+  void initState() {
+    super.initState();
+    _loadChats();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) => _loadChats());
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _loadChats() async {
     try {
@@ -36,7 +47,7 @@ class _MessageScreenState extends State<MessageScreen> {
         _chats = rows.map((r) {
           final name = r['name'] as String? ?? 'Sargam Singer';
           final color = Color(0xFFFFD0DC + (name.hashCode.abs() % 3) * 0x000A0A0A);
-          return _ChatDemo(r['user_id'] as String, name, r['last'] as String? ?? '', r['time'] as String? ?? '', name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color, r['unread'] as int? ?? 0, false, r['avatar_url'] as String?, (r['vip_level'] as num?)?.toInt() ?? 0, r['has_active_avatar_frame'] == true);
+          return _ChatDemo(r['user_id'] as String, name, r['last'] as String? ?? '', r['time'] as String? ?? '', name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color, r['unread'] as int? ?? 0, r['online'] == true, r['avatar_url'] as String?, (r['vip_level'] as num?)?.toInt() ?? 0, r['has_active_avatar_frame'] == true);
         }).toList();
         _loadingChats = false;
       });
