@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:just_audio/just_audio.dart';
 import '../models/vocal_sync_line.dart';
 
