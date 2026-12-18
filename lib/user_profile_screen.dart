@@ -59,6 +59,10 @@ class UserProfileScreen extends StatelessWidget {
             avatarUrl: p['avatar_url'] as String?,
             coverUrl: p['cover_url'] as String?,
             bio: p['bio'] as String? ?? '',
+            profileId: (p['id'] ?? userId).toString(),
+            honorBadges: p['profile_honor_badges'] is List
+                ? List<dynamic>.from(p['profile_honor_badges'] as List)
+                : const [],
             nobleTier: isNobleTier(p['equipped_noble_tier']?.toString())
                 ? p['equipped_noble_tier'].toString() : 'none',
             hasActiveAvatarFrame: p['has_active_avatar_frame'] == true ||
