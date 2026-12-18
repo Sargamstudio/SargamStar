@@ -53,7 +53,7 @@ class SongUploadService {
     final originalAudioPath = originalExt == null ? null : '${user.id}/original/$id.$originalExt';
     final coverPath = coverExt == null ? null : '${user.id}/covers/$id.$coverExt';
     final uploadedPaths = <String>[];
-    final rawLyrics = lyrics.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+    final rawLyrics = lyrics.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     final timestamped = RegExp(r'\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]').hasMatch(rawLyrics);
     if (vocalSyncLines.isNotEmpty) {
       final sourceLines = rawLyrics.split('\n');
