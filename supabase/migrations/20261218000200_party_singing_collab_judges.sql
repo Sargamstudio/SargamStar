@@ -54,7 +54,6 @@ begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  select * into v from public.party_singing_sessions where session_id=p_session_id for update;
  if found and not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()) then raise exception 'Room membership required'; end if;
- if found and not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()) then raise exception 'Room membership required'; end if;
  if not found or v.status<>'countdown_9s' or v.mode<>'collab' or v.partner_singer_id is not null
  or v.primary_singer_id=auth.uid() or now()>v.countdown_start_time+interval '9 seconds' then return false; end if;
  update public.party_singing_sessions set partner_singer_id=auth.uid(),partner_singer_name=coalesce(nullif(p_partner_singer_name,''),'Singer'),
@@ -66,8 +65,10 @@ create or replace function public.advance_party_singing_session(p_session_id uui
 returns text language plpgsql security definer set search_path=public as $$
 declare v public.party_singing_sessions;
 begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
  select * into v from public.party_singing_sessions where session_id=p_session_id for update;
  if not found then return 'missing'; end if;
+ if not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()) then raise exception 'Room membership required'; end if;
  if v.status='countdown_9s' and now()>=v.countdown_start_time+interval '9 seconds' then
  update public.party_singing_sessions set status='singing',singing_started_at=now(),updated_at=now() where session_id=p_session_id; return 'singing'; end if;
  if v.status='singing' and v.singing_started_at is not null and now()>=v.singing_started_at+make_interval(secs=>v.duration_seconds) then
@@ -82,6 +83,7 @@ begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  select * into v from public.party_singing_sessions where session_id=p_session_id for update;
  if not found or v.status<>'singing' then raise exception 'Voting is closed'; end if;
+ if not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()) then raise exception 'Room membership required'; end if;
  if v.singing_started_at is not null and now()>=v.singing_started_at+make_interval(secs=>v.duration_seconds) then
  update public.party_singing_sessions set status='ended',ended_at=now(),updated_at=now() where session_id=p_session_id; raise exception 'Performance ended'; end if;
  if auth.uid()=v.primary_singer_id or auth.uid()=v.partner_singer_id then raise exception 'Singers cannot vote'; end if;
@@ -98,6 +100,7 @@ end $$;
 create or replace function public.end_party_singing_session(p_session_id uuid)
 returns boolean language plpgsql security definer set search_path=public as $$
 begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
  update public.party_singing_sessions set status='ended',ended_at=coalesce(ended_at,now()),updated_at=now()
  where session_id=p_session_id and status<>'ended' and (primary_singer_id=auth.uid() or partner_singer_id=auth.uid());
  return found;
@@ -114,3 +117,12 @@ revoke all on function public.claim_party_collab_partner(uuid,text,text) from pu
 revoke all on function public.advance_party_singing_session(uuid) from public, anon;
 revoke all on function public.cast_party_singing_vote(uuid,text) from public, anon;
 revoke all on function public.end_party_singing_session(uuid) from public, anon;
+
+grant select on public.party_singing_sessions, public.party_singing_votes to authenticated;
+do $$
+begin
+ if exists(select 1 from pg_publication where pubname='supabase_realtime')
+ and not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='party_singing_sessions') then
+  alter publication supabase_realtime add table public.party_singing_sessions;
+ end if;
+end $$;
