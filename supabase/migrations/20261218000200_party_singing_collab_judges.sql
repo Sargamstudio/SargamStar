@@ -1,6 +1,6 @@
 -- Additive Party Room collab sessions and free audience voting.
 create table if not exists public.party_singing_sessions (
- session_id uuid primary key default gen_random_uuid(), room_id text not null,
+ session_id uuid primary key default gen_random_uuid(), room_id uuid not null,
  mode text not null check(mode in ('solo','collab')),
  primary_singer_id uuid not null, primary_singer_name text not null, primary_singer_avatar text,
  partner_singer_id uuid, partner_singer_name text, partner_singer_avatar text,
@@ -31,7 +31,7 @@ create policy "room members read singing votes" on public.party_singing_votes fo
 revoke insert,update,delete on public.party_singing_sessions from anon,authenticated;
 revoke insert,update,delete on public.party_singing_votes from anon,authenticated;
 
-create or replace function public.create_party_singing_session(p_room_id text,p_mode text,p_primary_singer_name text,p_primary_singer_avatar text,p_song_title text,p_duration_seconds int default 180)
+create or replace function public.create_party_singing_session(p_room_id uuid,p_mode text,p_primary_singer_name text,p_primary_singer_avatar text,p_song_title text,p_duration_seconds int default 180)
 returns public.party_singing_sessions language plpgsql security definer set search_path=public as $$
 declare v public.party_singing_sessions;
 begin
@@ -105,7 +105,7 @@ begin
  where session_id=p_session_id and status<>'ended' and (primary_singer_id=auth.uid() or partner_singer_id=auth.uid());
  return found;
 end $$;
-grant execute on function public.create_party_singing_session(text,text,text,text,text,int) to authenticated;
+grant execute on function public.create_party_singing_session(uuid,text,text,text,text,int) to authenticated;
 grant execute on function public.claim_party_collab_partner(uuid,text,text) to authenticated;
 grant execute on function public.advance_party_singing_session(uuid) to authenticated;
 grant execute on function public.cast_party_singing_vote(uuid,text) to authenticated;
