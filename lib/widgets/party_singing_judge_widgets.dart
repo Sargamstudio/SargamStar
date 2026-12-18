@@ -13,7 +13,7 @@ class PartySingingAudienceOverlay extends StatefulWidget {
 }
 class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverlay>{
  Timer? _timer,_resultTimer; int _seconds=9; bool _busy=false,_voted=false,_showResult=true; String? _votedFor;
- @override void initState(){super.initState();_refreshVote();_tick();}
+ @override void initState(){super.initState();_refreshVote();_tick();if(widget.session.isEnded){_resultTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>_showResult=false);});}}
  @override void didUpdateWidget(covariant PartySingingAudienceOverlay old){
   super.didUpdateWidget(old);
   if(old.session.sessionId!=widget.session.sessionId){_voted=false;_votedFor=null;_showResult=true;_resultTimer?.cancel();_refreshVote();}
