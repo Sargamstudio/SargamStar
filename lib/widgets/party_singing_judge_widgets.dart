@@ -40,8 +40,8 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
     child:Column(mainAxisSize:MainAxisSize.min,children:[
      const Text('PERFORMANCE RESULT',style:TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),
      Text(s.songTitle,style:const TextStyle(color:Colors.white,fontSize:11)),
-     Text(s.isCollab ? '\u0024{s.primarySingerName}: \u0024{s.primaryVotes} • \u0024{s.partnerSingerName??'Partner'}: \u0024{s.partnerVotes}' : 'Votes: \u0024{s.primaryVotes}',style:const TextStyle(color:Colors.white70,fontSize:10)),
-     if(winner!=null)Text('♛ \u0024winner WINS',style:const TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),
+      Text(s.isCollab ? (s.primarySingerName + ': ' + s.primaryVotes.toString() + ' • ' + (s.partnerSingerName ?? 'Partner') + ': ' + s.partnerVotes.toString()) : ('Votes: ' + s.primaryVotes.toString()),style:const TextStyle(color:Colors.white70,fontSize:10)),
+      if(winner!=null)Text('♛ ' + winner + ' WINS',style:const TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),
     ]))))));
  }
  void _tick(){
