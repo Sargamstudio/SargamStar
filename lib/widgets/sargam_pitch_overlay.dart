@@ -142,7 +142,7 @@ class _PitchOverlayPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
     double yForMidi(double midi) =>
-      size.height - ((midi - 36) / 48).clamp(0.0, 1.0) * size.height;
+      size.height - ((midi - 36) / 48).clamp(0.0, 1.0).toDouble() * size.height;
 
     final cyan = Paint()..color = const Color(0xFF48DFFF);
     final glow = Paint()..color = const Color(0xFF32D9FF).withValues(alpha: .30)
