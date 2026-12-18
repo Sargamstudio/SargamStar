@@ -120,4 +120,39 @@ class SongUploadService {
       rethrow;
     }
   }
+
+  Future<void> completeSync({
+    required String songId,
+    required String lrc,
+    required double offsetSeconds,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw AuthException('Please sign in to finish song sync.');
+    if (offsetSeconds < -2 || offsetSeconds > 2) {
+      throw ArgumentError('Sync offset must be between -2.0 and +2.0 seconds.');
+    }
+    final adjusted = _applyOffset(lrc, offsetSeconds);
+    await _client.from('song_catalog').update({
+      'lyrics_lrc': adjusted.isEmpty ? null : adjusted,
+      'auto_synced_lrc': adjusted.isEmpty ? null : adjusted,
+      'sync_status': 'ready',
+      'is_ready': true,
+    }).eq('id', songId).eq('uploaded_by', user.id);
+  }
+
+  String _applyOffset(String lrc, double offsetSeconds) {
+    if (lrc.trim().isEmpty || offsetSeconds == 0) return lrc;
+    final shift = (offsetSeconds * 1000).round();
+    final stamp = RegExp(r'\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,2}))?\\]');
+    return lrc.split('\\n').map((line) => stamp.replaceAllMapped(line, (m) {
+      final original = ((int.parse(m[1]!) * 60 + int.parse(m[2]!)) * 1000) +
+          int.parse((m[3] ?? '0').padRight(2, '0')) * 10;
+      final ms = (original + shift).clamp(0, 3599999);
+      final minutes = ms ~/ 60000;
+      final seconds = (ms % 60000) ~/ 1000;
+      final cs = (ms % 1000) ~/ 10;
+      return '[${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}.${cs.toString().padLeft(2, '0')}]';
+    })).join('\\n');
+  }
+
 }
