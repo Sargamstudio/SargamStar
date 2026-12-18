@@ -65,7 +65,7 @@ class _SyncedLyricsSweepState extends State<SyncedLyricsSweep> {
             _scroll.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
           });
         }
-        final first = widget.lines.isEmpty ? null : widget.lines.first;
+        final first = widget.lines.where((line) => line.text.trim().isNotEmpty).firstOrNull;
         final countdown = first == null ? 0 : first.vocalStartMs - ms;
         final countdownValue = countdown > 0 && countdown <= 3000 ? ((countdown + 999) ~/ 1000) : 0;
         return Stack(children: [
