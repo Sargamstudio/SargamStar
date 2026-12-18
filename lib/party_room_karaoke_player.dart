@@ -74,7 +74,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
 
   Future<void> _prepareAndPlay() async {
     if (!mounted) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _error = null; _pitchMap = const []; _vocalLines = const []; _displayLyrics = ''; });
     try {
       final audioPath = widget.song['audio_path'] as String?;
       if (audioPath == null || audioPath.trim().isEmpty) {
