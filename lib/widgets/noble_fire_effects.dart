@@ -242,7 +242,7 @@ class _AvatarFireFramePainter extends CustomPainter {
       // Imperial celestial frame: a violet-gold orbit and four star points.
       c.drawArc(Rect.fromCircle(center:center,radius:radius*1.48),
         math.pi*1.08,math.pi*.84,false,Paint()..color=colors.last.withOpacity(.9)
-          ..style=PaintingStyle.stroke..strokeWidth:1.1);
+          ..style=PaintingStyle.stroke..strokeWidth=1.1);
       for (var i=0;i<4;i++) {
         final a=-math.pi*.85+i*math.pi*.56+t*.08;
         final p=center+Offset(math.cos(a)*radius*1.48,math.sin(a)*radius*1.48);
