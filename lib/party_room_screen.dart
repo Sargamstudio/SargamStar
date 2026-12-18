@@ -20,6 +20,9 @@ import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
 import 'widgets/noble_identity_badge.dart';
 import 'widgets/galaxy_cover_background.dart';
+import 'models/party_singing_session.dart';
+import 'services/party_singing_session_service.dart';
+import 'widgets/party_singing_judge_widgets.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -440,6 +443,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _roomBackgroundUrl;
   final List<String> _songQueue = <String>[];
   final List<Map<String, dynamic>> _queuedPartySongs = <Map<String, dynamic>>[];
+  final PartySingingSessionService _singingSessions = PartySingingSessionService();
+  String _selectedSingingMode = 'solo';
+  String? _activeSingingSessionId;
   Map<String, dynamic>? _activePartySong;
   bool _micOn = false;
   bool _micBusy = false;
@@ -1407,6 +1413,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _showSongSelectionSheet() async {
+    final mode = await showModalBottomSheet<String>(context: context, backgroundColor: const Color(0xFF19172E),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Choose Singing Mode', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+        ListTile(leading: const Icon(Icons.mic, color: Color(0xFFFFD36A)), title: const Text('Solo', style: TextStyle(color: Colors.white)), subtitle: const Text('Single singer', style: TextStyle(color: Colors.white60)), onTap: () => Navigator.pop(ctx, 'solo')),
+        ListTile(leading: const Icon(Icons.people_alt, color: Color(0xFFFF82B0)), title: const Text('Collab', style: TextStyle(color: Colors.white)), subtitle: const Text('9-second duet join window', style: TextStyle(color: Colors.white60)), onTap: () => Navigator.pop(ctx, 'collab')),
+      ]))));
+    if (mode == null || !mounted) return;
+    _selectedSingingMode = mode;
     // Song browsing/selection must open on the first mic-button tap.
     // A mic seat is required only when starting to sing, not to browse or queue.
     await showModalBottomSheet<void>(
@@ -1438,6 +1453,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
+      final profile = user?.userMetadata ?? const <String, dynamic>{};
+      final singingSession = await _singingSessions.create(roomId: widget.room.dbId, mode: _selectedSingingMode,
+        singerName: requester, singerAvatar: profile['avatar_url'] as String?, songTitle: song.title, durationSeconds: 180);
+      _activeSingingSessionId = singingSession.sessionId;
       // Request microphone access before any network await on both Solo
       // and Multi singing paths, especially on mobile browsers.
       await _voiceService.prepareSoloMicrophone();
@@ -1448,6 +1467,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         await _voiceService.setMicrophoneEnabled(true);
       } else {
         await _voiceService.setSoloMicrophoneEnabled(true);
+      }
+      if (_selectedSingingMode == 'collab') {
+        await Future<void>.delayed(const Duration(seconds: 9));
+        if (!mounted || _activeSingingSessionId != singingSession.sessionId) return;
       }
       await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
       if (!mounted) return;
@@ -1525,6 +1548,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _finishCurrentSong() async {
     if (_activeSongTitle == null) return;
     _songFinishTimer?.cancel();
+    final sessionId = _activeSingingSessionId;
+    _activeSingingSessionId = null;
+    if (sessionId != null) { try { await _singingSessions.end(sessionId); } catch (_) {} }
     try { await _voiceService.setMicrophoneEnabled(false); } catch (_) {}
     if (!mounted) return;
     final user = Supabase.instance.client.auth.currentUser;
@@ -2244,6 +2270,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   )),
               if (!_isMultiMode)
                 Positioned(right: 14, bottom: 245, child: _buildSingButton()),
+              Positioned.fill(child: StreamBuilder<PartySingingSession?>(stream: _singingSessions.watchRoom(widget.room.dbId), builder: (context, snapshot) {
+                final session = snapshot.data; final uid = Supabase.instance.client.auth.currentUser?.id;
+                if (session == null || uid == null) return const SizedBox.shrink();
+                return PartySingingAudienceOverlay(session: session, currentUserId: uid, service: _singingSessions, onJoin: () async {
+                  await _voiceService.prepareSoloMicrophone(); await _voiceService.connect(widget.room.dbId);
+                  await _voiceService.setMicrophoneEnabled(true); if (mounted) setState(() => _micOn = true);
+                });
+              })),
               if (!_isMultiMode && _micOn && _activeSongTitle != null)
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
