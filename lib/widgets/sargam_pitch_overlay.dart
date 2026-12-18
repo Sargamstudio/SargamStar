@@ -134,7 +134,7 @@ class _PitchOverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const windowMs = 8000.0;
-    const playheadX = 0.28;
+    const playheadX = 0.50;
     final centerX = size.width * playheadX;
     final grid = Paint()..color = Colors.white.withValues(alpha: .07)..strokeWidth = 1;
     for (var i = 1; i < 6; i++) {
