@@ -190,9 +190,7 @@ class MeProfileScreen extends StatelessWidget {
         gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)]))),
       Container(width: 78, height: 78, padding: const EdgeInsets.all(3),
         decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
-        child: ClipOval(child: url.isEmpty
-          ? const ColoredBox(color: Color(0xFF51435F), child: Icon(Icons.person, color: Colors.white, size: 38))
-          : CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, memCacheWidth: 150, memCacheHeight: 150))),
+        child: ClipOval(child: photo)),
     ]));
   }
 }
