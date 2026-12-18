@@ -190,7 +190,9 @@ class _AvatarFireFramePainter extends CustomPainter {
   @override
   void paint(Canvas c,Size s) {
     final center=Offset(s.width/2,s.height*.55);
-    final radius=s.width*.30;
+    final breath=1.0+.02*(1+math.sin(t*math.pi*2));
+    final flap=math.sin(t*math.pi*2)*.105;
+    final radius=s.width*.30*breath;
     final ring=Rect.fromCircle(center:center,radius:radius);
     c.drawCircle(center,radius,Paint()..color=colors.first.withOpacity(.35)
       ..style=PaintingStyle.stroke..strokeWidth=8
@@ -200,7 +202,11 @@ class _AvatarFireFramePainter extends CustomPainter {
         .createShader(ring)
       ..style=PaintingStyle.stroke..strokeWidth=3.2..strokeCap=StrokeCap.round);
     for(var side=-1;side<=1;side+=2) {
-      c.save(); c.translate(center.dx,center.dy); c.scale(side.toDouble());
+      final wingSide=-side.toDouble();
+      c.save();
+      c.translate(center.dx+wingSide*radius*.55,center.dy-radius*.25);
+      c.rotate(wingSide*flap);
+      c.scale(side.toDouble()*breath,breath);
       final wing=Path()..moveTo(-radius*.65,-radius*.35)
         ..cubicTo(-radius*1.25,-radius*1.35,-radius*1.65,-radius*.9,-radius*1.5,-radius*.1)
         ..cubicTo(-radius*1.2,radius*.05,-radius*.9,radius*.1,-radius*.6,radius*.15)
@@ -259,16 +265,16 @@ class _AvatarFireFramePainter extends CustomPainter {
       .createShader(crown.getBounds()));
     c.drawPath(crown,Paint()..color=Colors.white.withOpacity(.7)
       ..style=PaintingStyle.stroke..strokeWidth=.8);
-    // Fixed budget: eight embers orbit the ring and four wisps travel the wing edges.
-    for(var i=0;i<12;i++) {
+    // Fixed budget: ten orbiting embers and five rising sparks (15 total).
+    for(var i=0;i<15;i++) {
       Offset p;
-      if (i < 8) {
-        final a=(i/8)*math.pi*2+t*math.pi*2;
+      if (i < 10) {
+        final a=(i/10)*math.pi*2+t*math.pi*2;
         final r=radius+2+(i%3)*2;
         p=center+Offset(math.cos(a)*r,math.sin(a)*r);
       } else {
         final side=i.isEven?-1.0:1.0;
-        final progress=(t*1.25+(i-8)*.24)%1.0;
+        final progress=(t*1.25+(i-10)*.20)%1.0;
         p=center+Offset(side*radius*(.78+progress*.72),
           -radius*(.48-progress*.45)+math.sin(t*math.pi*4+i)*2.2);
         c.drawLine(p,p+Offset(side*3.2,-3.8),
@@ -300,7 +306,7 @@ class _NobleMiniProfilePopupState extends State<NobleMiniProfilePopup>
       child:widget.child,
     );
     if(colors==null) return content;
-    return AnimatedBuilder(animation:_clock,child:content,builder:(context,card)=>Stack(
+    return Padding(padding:const EdgeInsets.all(28),child:AnimatedBuilder(animation:_clock,child:content,builder:(context,card)=>Stack(
       clipBehavior:Clip.none,children:[
         Positioned.fill(child:RepaintBoundary(child:IgnorePointer(child:CustomPaint(
           painter:PopupPerimeterFirePainter(colors,_clock.value),
@@ -308,7 +314,7 @@ class _NobleMiniProfilePopupState extends State<NobleMiniProfilePopup>
         )))),
         Padding(padding:const EdgeInsets.all(9),child:card!),
       ],
-    ));
+    )));
   }
 }
 
@@ -340,6 +346,13 @@ class PopupPerimeterFirePainter extends CustomPainter {
       else if(d<2*straightW+2*corner+straightH){final q=d-2*straightW-corner-straightH;final a=math.pi/2+q/22;p=Offset(rect.left+22+22*math.cos(a),rect.bottom-22+22*math.sin(a));n=Offset(math.cos(a),math.sin(a));}
       else if(d<2*straightW+2*corner+2*straightH){final q=d-2*straightW-2*corner-straightH;p=Offset(rect.left+1,rect.bottom-22-q);n=const Offset(-1,0);}
       else {final q=d-2*straightW-2*corner-2*straightH;final a=math.pi+q/22;p=Offset(rect.left+22+22*math.cos(a),rect.top+22+22*math.sin(a));n=Offset(math.cos(a),math.sin(a));}
+      final corners=[
+        Offset(rect.left+22,rect.top+22),
+        Offset(rect.right-22,rect.top+22),
+        Offset(rect.left+22,rect.bottom-22),
+        Offset(rect.right-22,rect.bottom-22),
+      ];
+      if (corners.every((cornerPoint)=>(p-cornerPoint).distance>42)) continue;
       final flicker=.55+.45*math.sin(i*1.7+t*math.pi*2);
       final length=3+4*flicker;
       final tangent=Offset(-n.dy,n.dx);
