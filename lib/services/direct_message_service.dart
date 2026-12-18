@@ -18,7 +18,7 @@ class DirectMessageService {
     }
     final profiles = otherIds.isEmpty
         ? <Map<String, dynamic>>[]
-        : await _client.from('profiles').select('id,display_name,username,avatar_url,vip_level,has_active_avatar_frame').inFilter('id', otherIds.toList());
+        : await _client.from('profiles').select('id,display_name,username,avatar_url,vip_level,has_active_avatar_frame,last_seen_at').inFilter('id', otherIds.toList());
     final profileMap = {for (final p in profiles) p['id'] as String: p};
     final grouped = <String, Map<String, dynamic>>{};
     for (final row in rows) {
@@ -26,11 +26,13 @@ class DirectMessageService {
       final profile = profileMap[other];
       final name = profile?['display_name'] as String? ?? profile?['username'] as String? ?? 'Sargam Singer';
       final created = DateTime.parse(row['created_at'] as String).toLocal();
+      final lastSeen = DateTime.tryParse(profile?['last_seen_at']?.toString() ?? '')?.toUtc();
+      final online = lastSeen != null && lastSeen.isAfter(DateTime.now().toUtc().subtract(const Duration(seconds: 90)));
       final time = '${created.hour.toString().padLeft(2, '0')}:${created.minute.toString().padLeft(2, '0')}';
       final unread = row['recipient_id'] == _uid && row['read_at'] == null;
       final existing = grouped[other];
       if (existing == null) {
-        grouped[other] = {'user_id': other, 'name': name, 'avatar_url': profile?['avatar_url'] as String?, 'vip_level': (profile?['vip_level'] as num?)?.toInt() ?? 0, 'has_active_avatar_frame': profile?['has_active_avatar_frame'] == true, 'last': row['body'] as String, 'time': time, 'unread': unread ? 1 : 0, 'online': false};
+        grouped[other] = {'user_id': other, 'name': name, 'avatar_url': profile?['avatar_url'] as String?, 'vip_level': (profile?['vip_level'] as num?)?.toInt() ?? 0, 'has_active_avatar_frame': profile?['has_active_avatar_frame'] == true, 'last': row['body'] as String, 'time': time, 'unread': unread ? 1 : 0, 'online': online};
       } else if (unread) {
         existing['unread'] = (existing['unread'] as int) + 1;
       }
