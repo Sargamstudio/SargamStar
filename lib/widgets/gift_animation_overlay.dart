@@ -20,9 +20,15 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   bool _showSenderIntro = true;
   bool _finished = false;
 
-  Duration get _duration => widget.event.coinPrice < 500
-      ? const Duration(milliseconds: 1900)
-      : const Duration(milliseconds: 4800);
+  // Gifts above 50 coins get a visible premium VFX sequence. Higher tiers
+  // receive a longer celebration while the 1–50 coin gifts stay lightweight.
+  Duration get _duration {
+    final price = widget.event.coinPrice;
+    if (price >= 5000) return const Duration(milliseconds: 6200);
+    if (price >= 500) return const Duration(milliseconds: 4800);
+    if (price > 50) return const Duration(milliseconds: 3000);
+    return const Duration(milliseconds: 1900);
+  }
 
   @override
   void initState() {
@@ -51,7 +57,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   Widget build(BuildContext context) {
     final e = widget.event;
     final luxury = e.coinPrice >= 500;
-    final medium = false;
+    final medium = e.coinPrice > 50 && e.coinPrice < 500;
     final size = MediaQuery.sizeOf(context);
     final seed = e.giftCode.hashCode.abs() % 997;
     return IgnorePointer(
@@ -105,13 +111,15 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
                             luxury: luxury,
                           ),
                         ),
-                        if (luxury)
+                        if (medium || luxury)
                           Positioned(
                             top: size.height * .105,
                             left: 14,
                             right: 14,
                             child: _MarqueeLabel(
-                              text: '✦  ${e.giftName}  ×${e.quantity}  •  FOR ${e.receiver.toUpperCase()}  ✦',
+                              text: luxury
+                                  ? '✦  ${e.giftName}  ×${e.quantity}  •  FOR ${e.receiver.toUpperCase()}  ✦'
+                                  : '✦  SPECIAL GIFT  •  ${e.giftName.toUpperCase()}  ×${e.quantity}  ✦',
                             ),
                           ),
                         if (luxury)
