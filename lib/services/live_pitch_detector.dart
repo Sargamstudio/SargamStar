@@ -26,8 +26,13 @@ class LivePitchDetector {
     }
     if (math.sqrt(energy / count) < minRms) return null;
 
-    final minLag = (sampleRate / maxHz).floor().clamp(2, count ~/ 2).toInt();
-    final maxLag = (sampleRate / minHz).ceil().clamp(minLag + 1, count ~/ 2).toInt();
+    final halfFrame = count ~/ 2;
+    final minLag = (sampleRate / maxHz).floor().clamp(2, halfFrame).toInt();
+    // Need at least one full candidate period inside the frame. Avoid
+    // clamp(lower > upper) for short PCM callbacks or low sample rates.
+    if (halfFrame <= minLag + 1) return null;
+    final maxLag = (sampleRate / minHz).ceil()
+        .clamp(minLag + 1, halfFrame).toInt();
     var bestLag = 0;
     var best = 0.0;
     for (var lag = minLag; lag <= maxLag; lag++) {
