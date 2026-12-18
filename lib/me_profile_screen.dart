@@ -77,7 +77,7 @@ class MeProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   isNobleTier(nobleTier)
-                      ? NobleFireAvatarFrame(tier: nobleTier, size: 104, avatar: _avatarPhoto())
+                      ? InkWell(onTap: onEditAvatar, child: NobleFireAvatarFrame(tier: nobleTier, size: 104, avatar: _avatarPhoto()))
                       : _avatar(),
                   const SizedBox(height: 13),
                   Row(mainAxisSize: MainAxisSize.min, children: [
