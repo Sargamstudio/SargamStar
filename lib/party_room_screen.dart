@@ -2126,40 +2126,221 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Future<void> _showOnlineViewers() async {
     final visibleUsers = activeUsers.take(30).toList(growable: false);
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
-      backgroundColor: _partyPanel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheet) => SafeArea(child: SizedBox(height: MediaQuery.of(sheet).size.height * .62,
-        child: Column(children: [
-          Padding(padding: const EdgeInsets.all(16), child: Row(children: [
-            const Expanded(child: Text('Online Members', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
-            Text('${activeUsers.length}', style: const TextStyle(color: Colors.white60)),
-          ])),
-          Expanded(child: ListView.builder(itemCount: visibleUsers.length, itemBuilder: (ctx, index) {
-            final user = visibleUsers[index];
-            final id = user['user_id']?.toString() ?? '';
-            final role = _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member');
-            _watchNobleProfile(id);
-            return FutureBuilder<Map<String, dynamic>>(
-              future: _partyService.loadMiniProfile(id),
-              builder: (ctx, snap) {
-                final profile = snap.data ?? <String, dynamic>{};
-                final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
-                    ? profile['display_name'] as String : (profile['username'] as String? ?? 'Singer');
-                return InkWell(
-                  onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    child: _buildRoomIdentityBanner(profile, role, isOwner: id == widget.room.hostUserId),
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Container(
+          height: MediaQuery.of(sheet).size.height * .55,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: Color(0xFFEEEEEE), width: .5)),
+                ),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Online Members (${activeUsers.length})',
+                  style: const TextStyle(
+                    color: Color(0xFF222222),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
-                );
-              },
-            );
-          })),
-        ]),
-      )),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: EdgeInsets.zero,
+                  itemCount: visibleUsers.length,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: .5,
+                    thickness: .5,
+                    color: Color(0xFFEEEEEE),
+                  ),
+                  itemBuilder: (ctx, index) {
+                    final user = visibleUsers[index];
+                    final id = user['user_id']?.toString() ?? '';
+                    final role = _memberRoles[id] ??
+                        (id == widget.room.hostUserId ? 'Owner' : 'Member');
+                    _watchNobleProfile(id);
+                    return FutureBuilder<Map<String, dynamic>>(
+                      future: _partyService.loadMiniProfile(id),
+                      builder: (ctx, snap) {
+                        final profile = snap.data ?? <String, dynamic>{};
+                        final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
+                            ? (profile['display_name'] as String).trim()
+                            : (profile['username'] as String? ?? 'Singer');
+                        final avatar = profile['avatar_url']?.toString() ?? '';
+                        final profileId = profile['id']?.toString() ?? id;
+                        final tier = _seatNobleTiers[profileId] ??
+                            profile['equipped_noble_tier']?.toString() ?? 'none';
+                        final level = (profile['account_level'] as num?)?.toInt() ?? 0;
+                        final family = profile['family'] as Map<String, dynamic>?;
+                        final familyTag = (family?['tag'] ?? family?['name'] ??
+                            profile['family_tag'] ?? '').toString().trim();
+                        final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
+                        final vipExpiry = DateTime.tryParse(
+                          profile['vip_expires_at']?.toString() ?? '',
+                        );
+                        final vipActive = vip > 0 &&
+                            (vipExpiry == null || vipExpiry.isAfter(DateTime.now().toUtc()));
+                        final compactRole = id == widget.room.hostUserId
+                            ? 'Owner'
+                            : (role == 'Co-owner' || role == 'Admin' ? role : '');
+                        final photo = CircleAvatar(
+                          radius: 18,
+                          backgroundColor: const Color(0xFFECEFF3),
+                          backgroundImage: avatar.isEmpty
+                              ? null
+                              : CachedNetworkImageProvider(
+                                  avatar, maxWidth: 96, maxHeight: 96,
+                                ),
+                          child: avatar.isEmpty
+                              ? const Icon(Icons.person, color: Color(0xFF9AA1AA), size: 20)
+                              : null,
+                        );
+                        final avatarWidget = isNobleTier(tier)
+                            ? NobleFireAvatarFrame(tier: tier, size: 42, avatar: photo)
+                            : SizedBox(
+                                width: 42,
+                                height: 42,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    photo,
+                                    if (profile['has_active_room_level_frame'] == true &&
+                                        (profile['room_frame_url']?.toString().isNotEmpty ?? false))
+                                      CachedNetworkImage(
+                                        imageUrl: profile['room_frame_url'].toString(),
+                                        width: 42,
+                                        height: 42,
+                                        fit: BoxFit.contain,
+                                        memCacheWidth: 84,
+                                        memCacheHeight: 84,
+                                        errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                                      ),
+                                  ],
+                                ),
+                              );
+                        return InkWell(
+                          onTap: () {
+                            Navigator.pop(sheet);
+                            _showUserProfile(id, fallbackName: name);
+                          },
+                          child: SizedBox(
+                            height: 50,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              child: Row(
+                                children: [
+                                  SizedBox(width: 42, height: 42, child: avatarWidget),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: NobleFireNickname(
+                                            name: name,
+                                            tier: tier,
+                                            style: TextStyle(
+                                              color: vipActive
+                                                  ? const Color(0xFFFF3B30)
+                                                  : const Color(0xFF222222),
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                            maxLines: 1,
+                                            showCrest: isNobleTier(tier),
+                                          ),
+                                        ),
+                                        if (compactRole.isNotEmpty) ...[
+                                          const SizedBox(width: 6),
+                                          _onlineMemberPill(
+                                            compactRole,
+                                            const Color(0xFF13A9B8),
+                                          ),
+                                        ],
+                                        const SizedBox(width: 4),
+                                        _onlineMemberPill(
+                                          'Lv.$level',
+                                          const Color(0xFFEAF3FF),
+                                          textColor: const Color(0xFF3974B8),
+                                          icon: Icons.diamond,
+                                        ),
+                                        if (familyTag.isNotEmpty) ...[
+                                          const SizedBox(width: 4),
+                                          _onlineMemberPill(
+                                            familyTag,
+                                            const Color(0xFFF1E8FA),
+                                            textColor: const Color(0xFF8752A5),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
+
+  Widget _onlineMemberPill(
+    String label,
+    Color background, {
+    Color textColor = Colors.white,
+    IconData? icon,
+  }) => Container(
+    height: 15,
+    padding: const EdgeInsets.symmetric(horizontal: 5),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    alignment: Alignment.center,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 9, color: textColor),
+          const SizedBox(width: 2),
+        ],
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: textColor,
+            fontSize: 9.5,
+            height: 1,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _showMiniGames() async {
     await showModalBottomSheet<void>(
