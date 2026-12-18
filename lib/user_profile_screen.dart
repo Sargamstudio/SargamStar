@@ -58,6 +58,8 @@ class UserProfileScreen extends StatelessWidget {
             avatarUrl: p['avatar_url'] as String?,
             coverUrl: p['cover_url'] as String?,
             bio: p['bio'] as String? ?? '',
+            nobleTier: isNobleTier(p['equipped_noble_tier']?.toString())
+                ? p['equipped_noble_tier'].toString() : 'none',
             hasActiveAvatarFrame: p['has_active_avatar_frame'] == true ||
                 p['has_active_room_level_frame'] == true,
             followers: (p['followers_count'] as num?)?.toInt() ?? 0,
