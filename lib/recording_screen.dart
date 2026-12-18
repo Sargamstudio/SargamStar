@@ -8,6 +8,7 @@ import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
 import 'services/sargam_singing_engine.dart';
 import 'widgets/sargam_pitch_bar.dart';
+import 'widgets/sargam_pitch_line_control.dart';
 import 'services/audio_mixer_service.dart';
 import 'live_voice_effect_sheet.dart';
 import 'simple_save_publish_screen.dart';
@@ -378,6 +379,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             if (_recordingError != null)
               Padding(padding: const EdgeInsets.all(12), child: Text(_recordingError!, style: const TextStyle(color: Colors.redAccent))),
             _pitchBar(),
+            SargamPitchLineControl(player: _musicPlayer, pitchMap: widget.pitchMap, height: 76),
             _recordingHeader(),
             Expanded(child: _lyricsPanel()),
             _effectBar(),
