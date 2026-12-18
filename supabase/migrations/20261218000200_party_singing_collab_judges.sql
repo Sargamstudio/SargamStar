@@ -23,11 +23,11 @@ alter table public.party_singing_sessions enable row level security;
 alter table public.party_singing_votes enable row level security;
 drop policy if exists "authenticated read singing sessions" on public.party_singing_sessions;
 create policy "room members read singing sessions" on public.party_singing_sessions for select to authenticated
- using(exists(select 1 from public.party_room_members m where m.room_id=party_singing_sessions.room_id and m.user_id=auth.uid()));
+ using(exists(select 1 from public.party_room_members m where m.room_id=party_singing_sessions.room_id and m.user_id=auth.uid()::text));
 drop policy if exists "authenticated read singing votes" on public.party_singing_votes;
 create policy "room members read singing votes" on public.party_singing_votes for select to authenticated
  using(exists(select 1 from public.party_singing_sessions s join public.party_room_members m on m.room_id=s.room_id
- where s.session_id=party_singing_votes.session_id and m.user_id=auth.uid()));
+ where s.session_id=party_singing_votes.session_id and m.user_id=auth.uid()::text));
 revoke insert,update,delete on public.party_singing_sessions from anon,authenticated;
 revoke insert,update,delete on public.party_singing_votes from anon,authenticated;
 
@@ -36,7 +36,7 @@ returns public.party_singing_sessions language plpgsql security definer set sear
 declare v public.party_singing_sessions;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
- if not exists(select 1 from public.party_room_members where room_id=p_room_id and user_id=auth.uid()) then raise exception 'Join the room first'; end if;
+ if not exists(select 1 from public.party_room_members where room_id=p_room_id and user_id=auth.uid()::text) then raise exception 'Join the room first'; end if;
  if p_mode not in ('solo','collab') then raise exception 'Invalid mode'; end if;
  insert into public.party_singing_sessions(room_id,mode,primary_singer_id,primary_singer_name,primary_singer_avatar,song_title,status,countdown_start_time,duration_seconds)
  values(p_room_id,p_mode,auth.uid(),coalesce(nullif(p_primary_singer_name,''),'Singer'),p_primary_singer_avatar,p_song_title,
@@ -53,7 +53,7 @@ declare v public.party_singing_sessions;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  select * into v from public.party_singing_sessions where session_id=p_session_id for update;
- if found and not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()) then raise exception 'Room membership required'; end if;
+ if found and not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()::text) then raise exception 'Room membership required'; end if;
  if not found or v.status<>'countdown_9s' or v.mode<>'collab' or v.partner_singer_id is not null
  or v.primary_singer_id=auth.uid() or now()>v.countdown_start_time+interval '9 seconds' then return false; end if;
  update public.party_singing_sessions set partner_singer_id=auth.uid(),partner_singer_name=coalesce(nullif(p_partner_singer_name,''),'Singer'),
@@ -68,7 +68,7 @@ begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  select * into v from public.party_singing_sessions where session_id=p_session_id for update;
  if not found then return 'missing'; end if;
- if not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()) then raise exception 'Room membership required'; end if;
+ if not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()::text) then raise exception 'Room membership required'; end if;
  if v.status='countdown_9s' and now()>=v.countdown_start_time+interval '9 seconds' then
  update public.party_singing_sessions set status='singing',singing_started_at=now(),updated_at=now() where session_id=p_session_id; return 'singing'; end if;
  if v.status='singing' and v.singing_started_at is not null and now()>=v.singing_started_at+make_interval(secs=>v.duration_seconds) then
@@ -83,7 +83,7 @@ begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  select * into v from public.party_singing_sessions where session_id=p_session_id for update;
  if not found or v.status<>'singing' then raise exception 'Voting is closed'; end if;
- if not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()) then raise exception 'Room membership required'; end if;
+ if not exists(select 1 from public.party_room_members where room_id=v.room_id and user_id=auth.uid()::text) then raise exception 'Room membership required'; end if;
  if v.singing_started_at is not null and now()>=v.singing_started_at+make_interval(secs=>v.duration_seconds) then
  update public.party_singing_sessions set status='ended',ended_at=now(),updated_at=now() where session_id=p_session_id; raise exception 'Performance ended'; end if;
  if auth.uid()=v.primary_singer_id or auth.uid()=v.partner_singer_id then raise exception 'Singers cannot vote'; end if;
