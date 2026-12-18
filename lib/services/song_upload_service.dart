@@ -143,8 +143,8 @@ class SongUploadService {
   String _applyOffset(String lrc, double offsetSeconds) {
     if (lrc.trim().isEmpty || offsetSeconds == 0) return lrc;
     final shift = (offsetSeconds * 1000).round();
-    final stamp = RegExp(r'\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,2}))?\\]');
-    return lrc.split('\\n').map((line) => stamp.replaceAllMapped(line, (m) {
+    final stamp = RegExp(r'\[(\d{1,2}):(\d{2})(?:\.(\d{1,2}))?\]');
+    return lrc.split('\n').map((line) => stamp.replaceAllMapped(line, (m) {
       final original = ((int.parse(m[1]!) * 60 + int.parse(m[2]!)) * 1000) +
           int.parse((m[3] ?? '0').padRight(2, '0')) * 10;
       final ms = (original + shift).clamp(0, 3599999);
@@ -152,7 +152,7 @@ class SongUploadService {
       final seconds = (ms % 60000) ~/ 1000;
       final cs = (ms % 1000) ~/ 10;
       return '[${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}.${cs.toString().padLeft(2, '0')}]';
-    })).join('\\n');
+    })).join('\n');
   }
 
 }
