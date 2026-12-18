@@ -132,7 +132,7 @@ class _SweepTextPainter extends CustomPainter {
     final dx = (size.width - base.width) / 2, dy = (size.height - base.height) / 2;
     base.paint(canvas, Offset(dx, dy));
     canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
+    canvas.clipRect(Rect.fromLTWH(dx, 0, base.width * progress, size.height));
     filled.paint(canvas, Offset(dx, dy));
     canvas.restore();
   }
