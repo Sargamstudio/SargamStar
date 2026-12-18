@@ -2898,11 +2898,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
       final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
       final profileTap = message.userId == null ? null : () => _showUserProfile(message.userId!, fallbackName: displayName);
-      final nobleCode = message.userId == null ? null : _seatNobleTiers[message.userId!];
-      if (message.userId != null && nobleCode == null) {
+      final nobleTier = message.userId == null ? null : _seatNobleTiers[message.userId!];
+      if (message.userId != null && nobleTier == null) {
         unawaited(_ensureChatNobleIdentity(message.userId!));
       }
-      final nobleColors = nobleEffectGradients[nobleCode];
+      final nobleColors = nobleTierColors[nobleTier];
       return Padding(padding: const EdgeInsets.only(bottom: 7),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           InkWell(onTap: profileTap, customBorder: const CircleBorder(),
@@ -2928,11 +2928,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               child: RichText(text: TextSpan(children: [
                 if (liveRole != null) TextSpan(text: '$liveRole  ',
                   style: const TextStyle(color: Color(0xFFFFC36C), fontSize: 10, fontWeight: FontWeight.w800)),
-                TextSpan(text: '$displayName: ', style: TextStyle(
-                  color: nobleColors == null ? Colors.white : nobleColors.first,
-                  fontSize: 11, fontWeight: FontWeight.w900)),
-                if (nobleCode != null) const TextSpan(text: '✦ NOBLE  ',
-                  style: TextStyle(color: Color(0xFFFFD36B), fontSize: 8, fontWeight: FontWeight.w900)),
+                WidgetSpan(alignment: PlaceholderAlignment.middle,
+                  child: NobleFireNickname(name: '$displayName: ',
+                    tier: nobleTier ?? 'none',
+                    style: const TextStyle(color: Colors.white, fontSize: 11,
+                      fontWeight: FontWeight.w900))),
                 TextSpan(text: message.text, style: const TextStyle(
                   color: Colors.white, fontSize: 11, height: 1.25)),
               ])),
