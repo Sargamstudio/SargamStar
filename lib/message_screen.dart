@@ -339,7 +339,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
       await _loadMessages();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Media send nahi hua: \${e.toString().replaceFirst('StateError: ', '')}')));
+        SnackBar(content: Text('Media send nahi hua: ${e.toString().replaceFirst('StateError: ', '')}')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
