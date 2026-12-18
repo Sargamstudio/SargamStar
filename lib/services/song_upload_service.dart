@@ -60,7 +60,7 @@ class SongUploadService {
       if (vocalSyncLines.length != sourceLines.length ||
           vocalSyncLines.any((line) => !line.isValid) ||
           List.generate(sourceLines.length, (i) => vocalSyncLines[i].text)
-              .asMap().entries.any((entry) => entry.value != sourceLines[entry.key])) {
+              .asMap().entries.any((entry) => vocalSyncLines[entry.key].lineIndex != entry.key || entry.value != sourceLines[entry.key])) {
         throw ArgumentError('Exact vocal timings must match every original lyric line in order.');
       }
     }
@@ -95,12 +95,12 @@ class SongUploadService {
         'category': category,
         'duration_seconds': durationSeconds,
         'audio_path': audioPath,
-        'lyrics': rawLyrics.isEmpty ? null : rawLyrics,
-        'plain_lyrics': rawLyrics.isEmpty || timestamped ? null : rawLyrics,
+        'lyrics': rawLyrics.trim().isEmpty ? null : rawLyrics,
+        'plain_lyrics': rawLyrics.trim().isEmpty || timestamped ? null : rawLyrics,
         'lyrics_lrc': timestamped ? rawLyrics : null,
         'auto_synced_lrc': timestamped ? rawLyrics : null,
         'original_audio_path': originalAudioPath,
-        'sync_status': rawLyrics.isEmpty || timestamped ? 'pending' : 'processing',
+        'sync_status': rawLyrics.trim().isEmpty || timestamped ? 'pending' : 'processing',
         'pitch_map': [],
         if (vocalSyncLines.isNotEmpty) 'vocal_sync_lines': vocalSyncLines.map((line) => line.toJson()).toList(),
         'cover_path': coverPath,
