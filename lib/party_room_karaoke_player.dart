@@ -90,7 +90,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       if (catalogSongId != null && catalogSongId.isNotEmpty) {
         final catalog = await Supabase.instance.client.from('song_catalog')
             .select('original_audio_path,pitch_map,auto_synced_lrc,lyrics_lrc,vocal_sync_lines')
-            .eq('id', catalogSongId).maybeSingle();
+            .eq('id', catalogSongId).eq('is_ready', true).maybeSingle();
         originalPath ??= catalog?['original_audio_path'] as String?;
         pitchData ??= catalog?['pitch_map'] as List<dynamic>?;
         if (lrcText.isEmpty) lrcText = (catalog?['auto_synced_lrc'] ?? catalog?['lyrics_lrc'] ?? '').toString().trim();
@@ -230,8 +230,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             label: const Text('Original Vocal'),
             style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF78A5)),
           )),
-          if (_pitchMap.isNotEmpty || _vocalLines.isNotEmpty)
-            SargamPitchLineControl(
+          SargamPitchLineControl(
               player: _player,
               pitchMap: _pitchMap,
               vocalLines: _vocalLines,
