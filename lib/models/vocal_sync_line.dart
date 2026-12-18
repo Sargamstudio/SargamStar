@@ -14,31 +14,22 @@ class VocalSyncLine {
   final int vocalEndMs;
   final double targetPitchLevel;
 
-  bool get isValid =>
-      lineIndex >= 0 &&
-      vocalStartMs >= 0 &&
-      vocalEndMs > vocalStartMs &&
-      targetPitchLevel >= 0 &&
-      targetPitchLevel <= 1;
+  bool get isValid => lineIndex >= 0 && vocalStartMs >= 0 &&
+      vocalEndMs > vocalStartMs && targetPitchLevel >= 0 && targetPitchLevel <= 1;
 
   VocalSyncLine copyWith({
-    int? vocalStartMs,
-    int? vocalEndMs,
-    double? targetPitchLevel,
+    int? vocalStartMs, int? vocalEndMs, double? targetPitchLevel,
   }) => VocalSyncLine(
     lineIndex: lineIndex,
     text: text,
     vocalStartMs: vocalStartMs ?? this.vocalStartMs,
     vocalEndMs: vocalEndMs ?? this.vocalEndMs,
-    targetPitchLevel: (targetPitchLevel ?? this.targetPitchLevel).clamp(0.0, 1.0),
+    targetPitchLevel: (targetPitchLevel ?? this.targetPitchLevel).clamp(0.0, 1.0).toDouble(),
   );
 
   Map<String, dynamic> toJson() => {
-    'lineIndex': lineIndex,
-    'text': text,
-    'vocalStartMs': vocalStartMs,
-    'vocalEndMs': vocalEndMs,
-    'targetPitchLevel': targetPitchLevel,
+    'lineIndex': lineIndex, 'text': text, 'vocalStartMs': vocalStartMs,
+    'vocalEndMs': vocalEndMs, 'targetPitchLevel': targetPitchLevel,
   };
 
   factory VocalSyncLine.fromJson(Map<String, dynamic> json) => VocalSyncLine(
@@ -49,15 +40,11 @@ class VocalSyncLine {
     targetPitchLevel: (json['targetPitchLevel'] as num?)?.toDouble() ?? 0.5,
   );
 
-  /// Keeps each source line byte-for-byte as supplied; blank lines are retained.
+  /// Keeps each source line exactly as supplied; blank lines are retained.
   static List<VocalSyncLine> fromPlainLyrics(String lyrics) {
     final lines = lyrics.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
     return List.generate(lines.length, (index) => VocalSyncLine(
-      lineIndex: index,
-      text: lines[index],
-      vocalStartMs: 0,
-      vocalEndMs: 0,
-      targetPitchLevel: 0.5,
+      lineIndex: index, text: lines[index], vocalStartMs: 0, vocalEndMs: 0,
     ), growable: false);
   }
 }
