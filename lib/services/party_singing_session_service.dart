@@ -5,8 +5,8 @@ class PartySingingSessionService {
  PartySingingSessionService({SupabaseClient? client}):_db=client??Supabase.instance.client;
  final SupabaseClient _db;
  Stream<PartySingingSession?> watchRoom(String roomId)=>_db.from('party_singing_sessions').stream(primaryKey:['session_id']).eq('room_id',roomId).order('created_at').map((rows){
-  final active=rows.where((r)=>r['status']!='ended').toList(); if(active.isEmpty)return null;
-  return PartySingingSession.fromMap(Map<String,dynamic>.from(active.last));
+  if(rows.isEmpty)return null;
+  return PartySingingSession.fromMap(Map<String,dynamic>.from(rows.last));
  });
  Future<PartySingingSession> create({required String roomId,required String mode,required String singerName,String? singerAvatar,required String songTitle,int durationSeconds=180}) async{
   final row=await _db.rpc('create_party_singing_session',params:{'p_room_id':roomId,'p_mode':mode,'p_primary_singer_name':singerName,'p_primary_singer_avatar':singerAvatar,'p_song_title':songTitle,'p_duration_seconds':durationSeconds});
