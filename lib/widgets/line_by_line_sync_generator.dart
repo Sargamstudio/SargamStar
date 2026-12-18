@@ -62,30 +62,32 @@ class _LineByLineSyncGeneratorState extends State<LineByLineSyncGenerator> {
               const SizedBox(height: 4),
               Text(line.text.isEmpty ? ' ' : line.text, maxLines: 3, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 4, children: [
-                _markButton('Mark vocal start', () => _update(index, (v) => VocalSyncLine(
-                  lineIndex: v.lineIndex, text: v.text, vocalStartMs: _now,
-                  vocalEndMs: v.vocalEndMs, targetPitchLevel: v.targetPitchLevel))),
-                _markButton('Mark vocal end', () => _update(index, (v) => VocalSyncLine(
-                  lineIndex: v.lineIndex, text: v.text, vocalStartMs: v.vocalStartMs,
-                  vocalEndMs: _now, targetPitchLevel: v.targetPitchLevel))),
-                _markButton('Preview line', () => _preview(line)),
-              ]),
-              Text('Start: ${line.vocalStartMs} ms   End: ${line.vocalEndMs} ms',
-                style: TextStyle(fontSize: 11, color: valid ? Colors.green : Colors.black54)),
-              Row(children: [
-                IconButton(tooltip: '−50 ms', onPressed: () => _nudge(index, -50),
-                  icon: const Icon(Icons.remove_circle_outline, size: 19)),
-                const Text('Fine tune', style: TextStyle(fontSize: 10)),
-                IconButton(tooltip: '+50 ms', onPressed: () => _nudge(index, 50),
-                  icon: const Icon(Icons.add_circle_outline, size: 19)),
-                const Spacer(),
-                Text('Pitch ${line.targetPitchLevel.toStringAsFixed(2)}', style: const TextStyle(fontSize: 10)),
-                SizedBox(width: 110, child: Slider(
-                  value: line.targetPitchLevel.clamp(0.0, 1.0).toDouble(),
-                  onChanged: (value) => _update(index, (v) => v.copyWith(targetPitchLevel: value)),
-                )),
-              ]),
+              if (line.text.trim().isNotEmpty) ...[
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  _markButton('Mark vocal start', () => _update(index, (v) => VocalSyncLine(
+                    lineIndex: v.lineIndex, text: v.text, vocalStartMs: _now,
+                    vocalEndMs: v.vocalEndMs, targetPitchLevel: v.targetPitchLevel))),
+                  _markButton('Mark vocal end', () => _update(index, (v) => VocalSyncLine(
+                    lineIndex: v.lineIndex, text: v.text, vocalStartMs: v.vocalStartMs,
+                    vocalEndMs: _now, targetPitchLevel: v.targetPitchLevel))),
+                  _markButton('Preview line', () => _preview(line)),
+                ]),
+                Text('Start: ${line.vocalStartMs} ms   End: ${line.vocalEndMs} ms',
+                  style: TextStyle(fontSize: 11, color: valid ? Colors.green : Colors.black54)),
+                Row(children: [
+                  IconButton(tooltip: '−50 ms', onPressed: () => _nudge(index, -50),
+                    icon: const Icon(Icons.remove_circle_outline, size: 19)),
+                  const Text('Fine tune', style: TextStyle(fontSize: 10)),
+                  IconButton(tooltip: '+50 ms', onPressed: () => _nudge(index, 50),
+                    icon: const Icon(Icons.add_circle_outline, size: 19)),
+                  const Spacer(),
+                  Text('Pitch ${line.targetPitchLevel.toStringAsFixed(2)}', style: const TextStyle(fontSize: 10)),
+                  SizedBox(width: 110, child: Slider(
+                    value: line.targetPitchLevel.clamp(0.0, 1.0).toDouble(),
+                    onChanged: (value) => _update(index, (v) => v.copyWith(targetPitchLevel: value)),
+                  )),
+                ]),
+              ],
             ],
           )),
         );
