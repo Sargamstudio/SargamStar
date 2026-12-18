@@ -2755,33 +2755,34 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final seat = _ownerSeat;
     final occupied = seat != null;
     final avatar = occupied ? _seatAvatarUrls[seat.userId] : null;
+    final tier = occupied ? _seatNobleTiers[seat.userId] : null;
+    final photo = CircleAvatar(
+      backgroundColor: const Color(0xFF30223B),
+      backgroundImage: avatar == null || avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
+      child: !occupied ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
+        : (avatar == null || avatar.isEmpty
+            ? Text(seat.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
+            : null),
+    );
+    final portrait = occupied && isNobleTier(tier)
+        ? NobleFireAvatarFrame(tier: tier!, size: 82, avatar: photo)
+        : Container(width: 56, height: 56,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
+              border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
+            child: photo);
     return InkWell(
-      onTap: _takeOwnerSeat,
+      onTap: () {
+        if (occupied) { _showUserProfile(seat.userId, fallbackName: seat.name); }
+        else { _takeOwnerSeat(); }
+      },
       borderRadius: BorderRadius.circular(18),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 56, height: 56,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
-            border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
-          child: CircleAvatar(
-            backgroundColor: const Color(0xFF30223B),
-            backgroundImage: avatar == null || avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
-            child: !occupied
-              ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
-              : (avatar == null || avatar.isEmpty
-                  ? Text(seat.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
-                  : null),
-          )),
+        SizedBox(width: 86, height: 82, child: Center(child: portrait)),
         const SizedBox(height: 3),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: NobleNameText(occupied ? seat.name : 'Owner Seat',
-            effectCode: occupied ? _seatNobleTiers[seat.userId] : null,
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
-          if (occupied && _seatNobleTiers.containsKey(seat.userId)) ...[
-            const SizedBox(width: 4),
-            NobleIdentityBadge(effectCode: _seatNobleTiers[seat.userId]!, compact: true),
-          ],
-        ]),
+        NobleFireNickname(name: occupied ? seat.name : 'Owner Seat',
+          tier: tier ?? 'none',
+          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
         const SizedBox(height: 9),
         Text(occupied ? 'No.0 · ${seat.role}' : 'No.0 · Available to Admin',
           style: const TextStyle(color: Colors.white60, fontSize: 10)),
@@ -2795,7 +2796,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       _SeatWidget(index: firstIndex, seat: left, size: seatSize,
         avatarUrl: left == null ? null : _seatAvatarUrls[left.userId],
-        nobleEffectCode: left == null ? null : _seatNobleTiers[left.userId],
+        nobleTier: left == null ? null : _seatNobleTiers[left.userId],
         selected: _selectedSeat == firstIndex, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 1), onTap: () => _seatOptions(firstIndex)),
       SizedBox(width: 18, child: linked
         ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -3407,116 +3408,99 @@ class _PartySeat {
 
 class _SeatWidget extends StatelessWidget {
   const _SeatWidget({
-    required this.index,
-    required this.seat,
-    required this.onTap,
-    required this.locked,
-    required this.size,
-    this.avatarUrl,
-    this.nobleEffectCode,
-    this.selected = false,
+    required this.index, required this.seat, required this.onTap,
+    required this.locked, required this.size, this.avatarUrl,
+    this.nobleTier, this.selected = false,
   });
-
   final int index;
   final _PartySeat? seat;
   final VoidCallback onTap;
   final bool locked;
   final double size;
   final String? avatarUrl;
-  final String? nobleEffectCode;
+  final String? nobleTier;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final occupied = seat != null;
-    final avatarSize = size * 0.64;
+    final avatarSize = size * .64;
     final validAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
+    final photo = occupied
+        ? (validAvatar
+            ? CachedNetworkImage(imageUrl: avatarUrl!, fit: BoxFit.cover,
+                memCacheWidth: 160, memCacheHeight: 160,
+                errorWidget: (_, __, ___) => _avatarFallback(seat!.name))
+            : _avatarFallback(seat!.name))
+        : Icon(locked ? Icons.lock : Icons.workspace_premium,
+            color: Colors.white54, size: size * .25);
+    final avatarVisual = occupied && isNobleTier(nobleTier)
+        ? NobleFireAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
+        : Container(
+            width: avatarSize, height: avatarSize,
+            padding: EdgeInsets.all(size * .045),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: occupied ? const LinearGradient(colors: [
+                Color(0xFFBDEEFF), Color(0xFF2365A9), Color(0xFFE4F7FF),
+              ]) : null,
+              color: occupied ? null : Colors.white.withOpacity(.12),
+              border: Border.all(
+                color: selected ? Colors.white : occupied
+                    ? const Color(0xFF8EDBFF) : Colors.white24,
+                width: selected ? 2 : 1,
+              ),
+              boxShadow: occupied ? const [
+                BoxShadow(color: Color(0x8871CFFF), blurRadius: 13, spreadRadius: 2),
+              ] : const [],
+            ),
+            child: ClipOval(child: photo),
+          );
     return SizedBox(
       width: size + 10,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(
-            width: size + 8,
-            height: size,
+          SizedBox(width: size + 8, height: size,
             child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
               if (occupied) ...[
-                Positioned(left: 0, child: Icon(Icons.air, size: size * .40, color: const Color(0xFF69BFFF))),
-                Positioned(right: 0, child: Transform.flip(
-                  flipX: true,
-                  child: Icon(Icons.air, size: size * .52, color: const Color(0xFF9ADFFF)),
-                )),
+                Positioned(left: 0, child: Icon(Icons.air, size: size*.40, color: const Color(0xFF69BFFF))),
+                Positioned(right: 0, child: Transform.flip(flipX: true,
+                  child: Icon(Icons.air, size: size*.52, color: const Color(0xFF9ADFFF)))),
               ],
-              Container(
-                width: avatarSize,
-                height: avatarSize,
-                padding: EdgeInsets.all(size * .045),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: occupied
-                      ? const LinearGradient(colors: [Color(0xFFBDEEFF), Color(0xFF2365A9), Color(0xFFE4F7FF)])
-                      : null,
-                  color: occupied ? null : Colors.white.withOpacity(0.12),
-                  border: Border.all(
-                    color: selected ? Colors.white : occupied ? const Color(0xFF8EDBFF) : Colors.white24,
-                    width: selected ? 2 : 1,
+              avatarVisual,
+              if (occupied) Positioned(right: 1, bottom: size*.10,
+                child: Container(width: 12, height: 12,
+                  decoration: BoxDecoration(
+                    color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF171522), width: 1),
                   ),
-                  boxShadow: occupied
-                      ? const [BoxShadow(color: Color(0x8871CFFF), blurRadius: 13, spreadRadius: 2)]
-                      : const [],
-                ),
-                child: ClipOval(
-                  child: occupied
-                      ? validAvatar
-                          ? CachedNetworkImage(imageUrl: avatarUrl!, fit: BoxFit.cover, memCacheWidth: 160, memCacheHeight: 160,
-                              errorWidget: (_, __, ___) => _avatarFallback(seat!.name))
-                          : _avatarFallback(seat!.name)
-                      : Icon(locked ? Icons.lock : Icons.workspace_premium,
-                          color: Colors.white54, size: size * .25),
-                ),
-              ),
-              if (occupied)
-                Positioned(right: 1, bottom: size * .10,
-                  child: Container(
-                    width: 12, height: 12,
-                    decoration: BoxDecoration(
-                      color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF171522), width: 1),
-                    ),
-                    child: Icon(seat!.muted ? Icons.mic_off : Icons.mic, color: Colors.white, size: 7),
-                  )),
-            ]),
-          ),
+                  child: Icon(seat!.muted ? Icons.mic_off : Icons.mic,
+                    color: Colors.white, size: 7))),
+            ])),
           const SizedBox(height: 2),
           if (occupied)
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              NobleNameText(seat!.name, effectCode: nobleEffectCode, maxLines: 1,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700)),
-              if (nobleEffectCode != null) ...[
-                const SizedBox(height: 2),
-                NobleIdentityBadge(effectCode: nobleEffectCode!, compact: true),
-              ],
-            ])
-          else
-            const SizedBox(height: 9),
+            NobleFireNickname(name: seat!.name, tier: nobleTier ?? 'none',
+              style: const TextStyle(color: Colors.white, fontSize: 9,
+                height: 1.05, fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center)
+          else const SizedBox(height: 9),
           if (occupied)
-            const Text('★ 5', style: TextStyle(color: Color(0xFFFF496D), fontSize: 8, height: 1.05, fontWeight: FontWeight.w900))
-          else
-            const SizedBox(height: 7),
+            const Text('★ 5', style: TextStyle(color: Color(0xFFFF496D),
+              fontSize: 8, height: 1.05, fontWeight: FontWeight.w900))
+          else const SizedBox(height: 7),
           const SizedBox(height: 3),
-          Text('NO.${index + 1}', style: const TextStyle(
-            color: Colors.white60, fontSize: 8.5, height: 1, fontWeight: FontWeight.w600)),
+          Text('NO.${index + 1}', style: const TextStyle(color: Colors.white60,
+            fontSize: 8.5, height: 1, fontWeight: FontWeight.w600)),
         ]),
       ),
     );
   }
 
   Widget _avatarFallback(String name) => Container(
-    color: const Color(0xFF49365F),
-    alignment: Alignment.center,
+    color: const Color(0xFF49365F), alignment: Alignment.center,
     child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
       style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
   );
