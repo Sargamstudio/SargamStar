@@ -12,13 +12,37 @@ class PartySingingAudienceOverlay extends StatefulWidget {
  @override State<PartySingingAudienceOverlay> createState()=>_PartySingingAudienceOverlayState();
 }
 class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverlay>{
- Timer? _timer,_resultTimer; int _seconds=9; bool _busy=false,_voted=false,_showResult=true; String? _votedFor;
- @override void initState(){super.initState();_refreshVote();_tick();if(widget.session.isEnded){_resultTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>_showResult=false);});}}
+ Timer? _timer,_performanceTimer,_resultTimer; int _seconds=9; bool _busy=false,_voted=false,_showResult=true; String? _votedFor;
+ @override void initState(){super.initState();_refreshVote();_tick();_startPerformanceTimer();if(widget.session.isEnded){_resultTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>_showResult=false);});}}
  @override void didUpdateWidget(covariant PartySingingAudienceOverlay old){
   super.didUpdateWidget(old);
   if(old.session.sessionId!=widget.session.sessionId){_voted=false;_votedFor=null;_showResult=true;_resultTimer?.cancel();_refreshVote();}
   if(widget.session.isEnded && !old.session.isEnded){_showResult=true;_resultTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>_showResult=false);});}
   _tick();
+  _startPerformanceTimer();
+ }
+ void _startPerformanceTimer(){
+  _performanceTimer?.cancel();
+  final started=widget.session.singingStartedAt;
+  if(!widget.session.isSinging||started==null)return;
+  void check(){
+   if(DateTime.now().toUtc().difference(started).inSeconds>=widget.session.durationSeconds){
+    _performanceTimer?.cancel();
+    widget.service.advance(widget.session.sessionId).catchError((_){return 'singing';});
+   }
+  }
+  check();_performanceTimer=Timer.periodic(const Duration(milliseconds:500),(_)=>check());
+ }
+ Widget _buildResultCard(PartySingingSession s,String? winner){
+  return Align(alignment:Alignment.bottomCenter,child:Padding(padding:const EdgeInsets.only(bottom:188,left:18,right:18),
+   child:AnimatedOpacity(opacity:1,duration:const Duration(milliseconds:150),child:Container(
+    padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xF2211930),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFFFD36A))),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+     const Text('PERFORMANCE RESULT',style:TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),
+     Text(s.songTitle,style:const TextStyle(color:Colors.white,fontSize:11)),
+     Text('\u0024{s.primarySingerName}: \u0024{s.primaryVotes} votes • \u0024{s.partnerSingerName??'Solo'}: \u0024{s.partnerVotes} votes',style:const TextStyle(color:Colors.white70,fontSize:10)),
+     if(winner!=null)Text('♛ \u0024winner WINS',style:const TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),
+    ])))));
  }
  void _tick(){
   _timer?.cancel(); final s=widget.session;
@@ -48,7 +72,7 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Join failed: $e')));}
   finally{if(mounted)setState(()=>_busy=false);}
  }
- @override void dispose(){_timer?.cancel();_resultTimer?.cancel();super.dispose();}
+ @override void dispose(){_timer?.cancel();_performanceTimer?.cancel();_resultTimer?.cancel();super.dispose();}
  @override Widget build(BuildContext context){
   final s=widget.session,uid=widget.currentUserId;
   if(uid==s.primarySingerId||uid==s.partnerSingerId||s.status=='waiting')return const SizedBox.shrink();
@@ -64,7 +88,7 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
        CircularProgressIndicator(value:_seconds/9,strokeWidth:3,color:const Color(0xFFFFD36A),backgroundColor:Colors.white24),
        const Icon(Icons.mic,color:Colors.white,size:18)])),
       const SizedBox(width:8),Text(_busy?'Joining…':'JOIN COLLAB · $_seconds',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10))
-     ]))));
+     ])))));
   }
   if(!s.isSinging)return const SizedBox.shrink();
   return Align(alignment:Alignment.bottomRight,child:Padding(padding:const EdgeInsets.only(right:14,bottom:190),
