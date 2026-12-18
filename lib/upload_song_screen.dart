@@ -136,8 +136,8 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
   }
 
   Future<void> _openVocalSyncEditor() async {
-    final lyrics = _lyrics.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
-    if (lyrics.isEmpty || _audioBytes == null) return;
+    final lyrics = _lyrics.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    if (lyrics.trim().isEmpty || _audioBytes == null) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
