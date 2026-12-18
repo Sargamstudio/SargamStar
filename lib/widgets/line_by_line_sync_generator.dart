@@ -2,14 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import '../models/vocal_sync_line.dart';
 
-/// In-app manual vocal-entry marker. Exact vocal boundaries are captured from
-/// the player's current audio clock; no guessed syllable pacing is generated.
+/// Marks vocal entry and exit from the player's current audio clock.
 class LineByLineSyncGenerator extends StatefulWidget {
   const LineByLineSyncGenerator({
-    super.key,
-    required this.player,
-    required this.lyrics,
-    required this.onSave,
+    super.key, required this.player, required this.lyrics, required this.onSave,
   });
   final AudioPlayer player;
   final String lyrics;
@@ -21,7 +17,6 @@ class LineByLineSyncGenerator extends StatefulWidget {
 
 class _LineByLineSyncGeneratorState extends State<LineByLineSyncGenerator> {
   late List<VocalSyncLine> _lines = VocalSyncLine.fromPlainLyrics(widget.lyrics);
-  int _selected = 0;
 
   int get _now => widget.player.position.inMilliseconds;
 
@@ -30,7 +25,8 @@ class _LineByLineSyncGeneratorState extends State<LineByLineSyncGenerator> {
   }
 
   Future<void> _preview(VocalSyncLine line) async {
-    final start = (line.vocalStartMs - 1000).clamp(0, 1 << 31);
+    if (line.vocalEndMs <= line.vocalStartMs) return;
+    final start = (line.vocalStartMs - 1000).clamp(0, 1 << 31).toInt();
     await widget.player.seek(Duration(milliseconds: start));
     await widget.player.play();
   }
@@ -39,9 +35,18 @@ class _LineByLineSyncGeneratorState extends State<LineByLineSyncGenerator> {
   Widget build(BuildContext context) => Column(children: [
     Padding(padding: const EdgeInsets.all(12), child: Row(children: [
       const Expanded(child: Text('LINE-BY-LINE VOCAL SYNC', style: TextStyle(fontWeight: FontWeight.w900))),
-      TextButton.icon(onPressed: widget.player.playing ? widget.player.pause : widget.player.play,
-        icon: Icon(widget.player.playing ? Icons.pause : Icons.play_arrow),
-        label: Text(widget.player.playing ? 'Pause' : 'Play')),
+      StreamBuilder<PlayerState>(
+        stream: widget.player.playerStateStream,
+        initialData: widget.player.playerState,
+        builder: (context, snapshot) {
+          final playing = snapshot.data?.playing ?? false;
+          return TextButton.icon(
+            onPressed: playing ? widget.player.pause : widget.player.play,
+            icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+            label: Text(playing ? 'Pause' : 'Play'),
+          );
+        },
+      ),
     ])),
     Expanded(child: ListView.builder(
       itemCount: _lines.length,
@@ -77,7 +82,7 @@ class _LineByLineSyncGeneratorState extends State<LineByLineSyncGenerator> {
                 const Spacer(),
                 Text('Pitch ${line.targetPitchLevel.toStringAsFixed(2)}', style: const TextStyle(fontSize: 10)),
                 SizedBox(width: 110, child: Slider(
-                  value: line.targetPitchLevel.clamp(0.0, 1.0),
+                  value: line.targetPitchLevel.clamp(0.0, 1.0).toDouble(),
                   onChanged: (value) => _update(index, (v) => v.copyWith(targetPitchLevel: value)),
                 )),
               ]),
@@ -91,15 +96,14 @@ class _LineByLineSyncGeneratorState extends State<LineByLineSyncGenerator> {
       child: FilledButton.icon(
         onPressed: _lines.isNotEmpty && _lines.every((line) => line.isValid)
           ? () => widget.onSave(List.unmodifiable(_lines)) : null,
-        icon: const Icon(Icons.save_rounded),
-        label: const Text('Save exact vocal sync'),
+        icon: const Icon(Icons.save_rounded), label: const Text('Save exact vocal sync'),
       ),
     ))),
   ]);
 
   void _nudge(int index, int delta) => _update(index, (v) => v.copyWith(
-    vocalStartMs: (v.vocalStartMs + delta).clamp(0, 1 << 31),
-    vocalEndMs: (v.vocalEndMs + delta).clamp(0, 1 << 31),
+    vocalStartMs: (v.vocalStartMs + delta).clamp(0, 1 << 31).toInt(),
+    vocalEndMs: (v.vocalEndMs + delta).clamp(0, 1 << 31).toInt(),
   ));
 
   Widget _markButton(String label, VoidCallback onTap) => OutlinedButton(
