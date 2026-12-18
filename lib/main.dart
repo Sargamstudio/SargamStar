@@ -109,13 +109,43 @@ class MainNavigationScreen extends StatefulWidget {
 }
 
 // The navigation labels rebuild immediately when AppLanguage changes.
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> with WidgetsBindingObserver {
   int _selectedIndex = 2;
+  Timer? _presenceTimer;
+  bool _appForeground = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     AppLanguage.language.addListener(_onLanguageChanged);
+    unawaited(_touchOnlinePresence());
+    _presenceTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_appForeground) unawaited(_touchOnlinePresence());
+    });
+  }
+
+  Future<void> _touchOnlinePresence({bool online = true}) async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      await client.from('profiles').update({
+        'last_seen_at': online ? DateTime.now().toUtc().toIso8601String() : null,
+      }).eq('id', uid);
+    } catch (error) {
+      debugPrint('Presence heartbeat failed: $error');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appForeground = state == AppLifecycleState.resumed;
+    if (_appForeground) {
+      unawaited(_touchOnlinePresence());
+    } else {
+      unawaited(_touchOnlinePresence(online: false));
+    }
   }
 
   void _onLanguageChanged() {
@@ -124,6 +154,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   void dispose() {
+    _presenceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_touchOnlinePresence(online: false));
     AppLanguage.language.removeListener(_onLanguageChanged);
     super.dispose();
   }
