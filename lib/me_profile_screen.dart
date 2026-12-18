@@ -6,6 +6,8 @@ import 'starmaker_badge_row.dart';
 import 'verified_singer_banner.dart';
 import 'profile_bottom_sheet.dart';
 import 'widgets/galaxy_cover_background.dart';
+import 'widgets/noble_fire_effects.dart';
+import 'widgets/noble_honor_badges.dart';
 
 /// Reusable 2020–2021-style Me screen. Connect these properties to the signed-in
 /// account/profile service; it deliberately contains no Firebase dependency.
@@ -24,6 +26,9 @@ class MeProfileScreen extends StatelessWidget {
     this.avatarUrl,
     this.coverUrl,
     this.bio = '',
+    this.nobleTier = 'none',
+    this.profileId = '',
+    this.honorBadges = const [],
     this.hasActiveAvatarFrame = false,
     this.isVerifiedSinger = false,
     this.isDeveloper = false,
@@ -51,7 +56,8 @@ class MeProfileScreen extends StatelessWidget {
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
   final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender, isAppDeveloper, isOwnProfile;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
-  final String bio;
+  final String bio, nobleTier, profileId;
+  final List<dynamic> honorBadges;
   final int followers, following, rank, gifts, selectedTab;
   final VoidCallback? onEditNickname, onEditAvatar, onFamilyTap, onSing;
   final ValueChanged<String>? onAction;
@@ -74,10 +80,12 @@ class MeProfileScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _avatar(),
+                  isNobleTier(nobleTier)
+                      ? InkWell(onTap: onEditAvatar, child: NobleFireAvatarFrame(tier: nobleTier, size: 104, avatar: _avatarPhoto()))
+                      : _avatar(),
                   const SizedBox(height: 13),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    Flexible(child: NobleFireNickname(name: name, tier: nobleTier,
                       style: TextStyle(color: vipActive && vipLevel >= 1 ? vipRed : Colors.white,
                         fontSize: 19, fontWeight: FontWeight.w900))),
                     const SizedBox(width: 7),
@@ -140,6 +148,13 @@ class MeProfileScreen extends StatelessWidget {
                 onAction: onAction, onTabChanged: onTabChanged, onSing: onSing,
                 selectedTab: selectedTab,
               ),
+              if (profileId.isNotEmpty)
+                NobleHonorBadges(
+                  profileId: profileId,
+                  initialBadges: honorBadges,
+                  equippedTier: nobleTier,
+                  isOwner: isOwnProfile,
+                ),
             ]),
           )),
         ])),
@@ -170,21 +185,23 @@ class MeProfileScreen extends StatelessWidget {
     )),
   );
 
-  Widget _avatar() {
+  Widget _avatarPhoto() {
     final url = avatarUrl?.trim() ?? '';
-    final photo = url.isEmpty
+    return url.isEmpty
       ? const CircleAvatar(radius: 36, backgroundColor: Color(0xFF51435F),
           child: Icon(Icons.person, color: Colors.white, size: 38))
       : CircleAvatar(radius: 36, backgroundImage: CachedNetworkImageProvider(url, maxWidth: 150, maxHeight: 150));
+  }
+
+  Widget _avatar() {
+    final photo = _avatarPhoto();
     if (!hasActiveAvatarFrame) return InkWell(onTap: onEditAvatar, child: photo);
     return InkWell(onTap: onEditAvatar, child: Stack(alignment: Alignment.center, children: [
       Container(width: 92, height: 92, decoration: const BoxDecoration(shape: BoxShape.circle,
         gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)]))),
       Container(width: 78, height: 78, padding: const EdgeInsets.all(3),
         decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
-        child: ClipOval(child: url.isEmpty
-          ? const ColoredBox(color: Color(0xFF51435F), child: Icon(Icons.person, color: Colors.white, size: 38))
-          : CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, memCacheWidth: 150, memCacheHeight: 150))),
+        child: ClipOval(child: photo)),
     ]));
   }
 }

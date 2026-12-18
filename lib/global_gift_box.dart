@@ -118,8 +118,10 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    if(response.status!=200){final d=response.data;throw StateError(d is Map?(d['error']?.toString()??'Gift could not be sent.'):'Gift could not be sent.');}
    final result=Map<String,dynamic>.from(response.data as Map);
    final results=(result['results'] as List?)?.whereType<Map>().toList()??[];
-   if(results.isNotEmpty){
-    final last=Map<String,dynamic>.from(results.last);
+   final lastResult=results.isNotEmpty ? Map<String,dynamic>.from(results.last)
+      : (result.containsKey('remaining_coins') ? result : <String,dynamic>{});
+   if(lastResult.isNotEmpty){
+    final last=lastResult;
     gold=(last['remaining_coins'] as num?)?.toInt()??gold;
     silver=(last['remaining_silver_coins'] as num?)?.toInt()??silver;
     final now=DateTime.now();

@@ -48,7 +48,12 @@ Deno.serve(async (req: Request) => {
       recipientId=requestedRecipientIds[0] ?? room.host_id;
     } else {
       if(!recipientId) throw new Error("Song singer is missing.");
-      if(contextType==="moment_post"){
+      if(contextType==="direct_message"){
+        if(contextId!==recipientId) throw new Error("Invalid direct-message gift recipient.");
+        const {data:blocked,error:blockError}=await admin.from("user_blocks").select("blocker_id").or(`and(blocker_id.eq.${senderId},blocked_id.eq.${recipientId}),and(blocker_id.eq.${recipientId},blocked_id.eq.${senderId})`).limit(1);
+        if(blockError) throw blockError;
+        if(blocked?.length) throw new Error("Messaging is unavailable because one user has blocked the other.");
+      } else if(contextType==="moment_post"){
         const {data:post,error}=await admin.from("moment_posts").select("user_id").eq("id",contextId).maybeSingle();
         if(error || !post || post.user_id!==recipientId) throw new Error("This Moment does not belong to the selected singer.");
       } else if(contextType==="recording"){
@@ -58,10 +63,12 @@ Deno.serve(async (req: Request) => {
     }
     const {data,error}=roomId
       ? await admin.rpc(source==="baggage" ? "process_baggage_gift_batch" : "process_virtual_gift_batch",{p_sender:senderId,p_room:roomId,p_gift_code:giftCode,p_quantity:quantity,p_recipients:requestedRecipientIds})
-      : await admin.rpc("process_virtual_gift",{
-          p_sender:senderId,p_recipient:recipientId,p_room:roomId,p_gift_code:giftCode,
-          p_quantity:quantity,p_context_type:contextType,p_context_id:contextId,
-        });
+      : contextType==="direct_message"
+        ? await admin.rpc("process_direct_message_gift",{p_sender:senderId,p_recipient:recipientId,p_gift_code:giftCode,p_quantity:quantity})
+        : await admin.rpc("process_virtual_gift",{
+            p_sender:senderId,p_recipient:recipientId,p_room:roomId,p_gift_code:giftCode,
+            p_quantity:quantity,p_context_type:contextType,p_context_id:contextId,
+          });
     if(error) throw error;
     return new Response(JSON.stringify(data),{status:200,headers});
   }catch(error){

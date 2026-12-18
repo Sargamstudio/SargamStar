@@ -190,6 +190,7 @@ class PartyService {
     String requesterName,
     SongCatalogItem song, {
     bool startPlayback = false,
+    String singingMode = 'solo',
   }) async {
     final cleanName = requesterName.trim().isEmpty ? 'Singer' : requesterName.trim();
     final rawLyrics = (song.lyrics ?? song.lyricsLrc ?? '').trim();
@@ -210,6 +211,7 @@ class PartyService {
       'auto_synced_lrc': syncedLrc.isEmpty ? null : syncedLrc,
       'cover_path': song.coverPath,
       'duration_seconds': song.durationSeconds,
+      'singing_mode': singingMode == 'collab' ? 'collab' : 'solo',
       if (startPlayback) 'playback_started_at': DateTime.now().toUtc().add(const Duration(seconds: 5)).toIso8601String(),
       'status': 'queued',
     });
@@ -303,7 +305,7 @@ class PartyService {
 
   Future<Map<String, dynamic>> loadPublicProfile(String userId) async {
     final row = await _client.from('profiles')
-        .select('id,display_name,username,avatar_url,sid,gender,age,bio,user_stars,has_active_room_level_frame,room_frame_url,vip_level,active_entry_effect,is_developer,is_official,has_trending_song,is_top_spender')
+        .select('id,display_name,username,avatar_url,sid,gender,age,bio,user_stars,has_active_room_level_frame,room_frame_url,vip_level,vip_expires_at,active_entry_effect,equipped_noble_tier,is_developer,is_official,has_trending_song,is_top_spender')
         .eq('id', userId).maybeSingle();
     return row == null ? <String, dynamic>{'id': userId} : Map<String, dynamic>.from(row);
   }

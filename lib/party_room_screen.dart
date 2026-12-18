@@ -18,8 +18,11 @@ import 'widgets/gift_animation_queue_manager.dart';
 import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
-import 'widgets/noble_identity_badge.dart';
+import 'widgets/noble_fire_effects.dart';
 import 'widgets/galaxy_cover_background.dart';
+import 'models/party_singing_session.dart';
+import 'services/party_singing_session_service.dart';
+import 'widgets/party_singing_judge_widgets.dart';
 
 const Color _partyBg = Color(0xFF101018);
 const Color _partyPanel = Color(0xFF1C1C29);
@@ -409,9 +412,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Timer? _presenceTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
-  final Map<String, String> _seatNobleEffects = <String, String>{};
+  final Map<String, String> _seatNobleTiers = <String, String>{};
   final Set<String> _nobleLookupsInFlight = <String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
+  final Map<String, StreamSubscription<List<Map<String, dynamic>>>> _nobleProfileSubscriptions = {};
   String? _hostAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _roomEventsSubscription;
@@ -440,6 +444,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _roomBackgroundUrl;
   final List<String> _songQueue = <String>[];
   final List<Map<String, dynamic>> _queuedPartySongs = <Map<String, dynamic>>[];
+  final PartySingingSessionService _singingSessions = PartySingingSessionService();
+  String _selectedSingingMode = 'solo';
+  String? _activeSingingSessionId;
   Map<String, dynamic>? _activePartySong;
   bool _micOn = false;
   bool _micBusy = false;
@@ -1024,6 +1031,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _seatSubscription?.cancel();
     _seatLockSubscription?.cancel();
     _memberSubscription?.cancel();
+    for (final subscription in _nobleProfileSubscriptions.values) { subscription.cancel(); }
+    _nobleProfileSubscriptions.clear();
     _guardianAngelSubscription?.cancel();
     _guardianAngelTick?.cancel();
     _guardianBidController.dispose();
@@ -1037,6 +1046,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _giftAnimationQueue.dispose();
     _angelWingTimer?.cancel();
     _presenceTimer?.cancel();
+    final activeSessionId = _activeSingingSessionId;
+    if (activeSessionId != null) { unawaited(_singingSessions.end(activeSessionId).catchError((_) {})); }
     _partyService.leaveRoom(widget.room.dbId);
     if (UserSession.instance.roomId == widget.room.id) {
       UserSession.instance.setRoomId('');
@@ -1325,6 +1336,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final seat = _seats[index];
     final seatNumber = index + 1;
     final isLocked = _lockedSeatNumbers.contains(seatNumber);
+    if (seat != null && seat.userId != Supabase.instance.client.auth.currentUser?.id) {
+      // Any tap on another occupied mic seat opens the same Mini-Profile popup.
+      // Moderator actions remain available from the popup's three-dot menu.
+      unawaited(_showUserCard(index));
+      return;
+    }
     if (seat == null) {
       if (!_canManageRoles) {
         if (_roomLocked || isLocked) { _info(isLocked ? 'This seat is locked by room staff.' : 'Room seats are locked by the host.'); }
@@ -1407,6 +1424,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _showSongSelectionSheet() async {
+    final mode = await showModalBottomSheet<String>(context: context, backgroundColor: const Color(0xFF19172E),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Choose Singing Mode', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+        ListTile(leading: const Icon(Icons.mic, color: Color(0xFFFFD36A)), title: const Text('Solo', style: TextStyle(color: Colors.white)), subtitle: const Text('Single singer', style: TextStyle(color: Colors.white60)), onTap: () => Navigator.pop(ctx, 'solo')),
+        ListTile(leading: const Icon(Icons.people_alt, color: Color(0xFFFF82B0)), title: const Text('Collab', style: TextStyle(color: Colors.white)), subtitle: const Text('9-second duet join window', style: TextStyle(color: Colors.white60)), onTap: () => Navigator.pop(ctx, 'collab')),
+      ]))));
+    if (mode == null || !mounted) return;
+    _selectedSingingMode = mode;
     // Song browsing/selection must open on the first mic-button tap.
     // A mic seat is required only when starting to sing, not to browse or queue.
     await showModalBottomSheet<void>(
@@ -1421,7 +1447,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         onQueueSong: (song) async {
           final user = Supabase.instance.client.auth.currentUser;
           final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-          await _partyService.requestCatalogSong(widget.room.dbId, requester, song);
+          await _partyService.requestCatalogSong(widget.room.dbId, requester, song, singingMode: _selectedSingingMode);
           if (mounted) _info('Added to the Party Room singing queue.');
         },
         onSingSong: _startSoloSong,
@@ -1430,35 +1456,62 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _startSoloSong(SongCatalogItem song) async {
-    // Solo rooms have no mic seats; only Multi Room singers must claim one.
     if (_isMultiMode && _selectedSeat < 0) {
       _info('Song selected. Take an available mic seat to start singing.');
       return;
     }
+    PartySingingSession? singingSession;
     try {
       final user = Supabase.instance.client.auth.currentUser;
       final requester = user?.userMetadata?['display_name'] as String? ?? 'Singer';
-      // Request microphone access before any network await on both Solo
-      // and Multi singing paths, especially on mobile browsers.
+      final profile = user?.userMetadata ?? const <String, dynamic>{};
       await _voiceService.prepareSoloMicrophone();
       await _voiceService.connect(widget.room.dbId);
-      // Solo Web must use the browser-native microphone permission path.
-      // Keep the existing Multi Mode permission path unchanged.
       if (_isMultiMode) {
         await _voiceService.setMicrophoneEnabled(true);
       } else {
         await _voiceService.setSoloMicrophoneEnabled(true);
       }
-      await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
+
+      if (_selectedSingingMode == 'collab') {
+        // Countdown begins after mic setup. Queue playback is scheduled for T+9s
+        // using the room's existing five-second synchronized playback lead.
+        singingSession = await _singingSessions.create(
+          roomId: widget.room.dbId, mode: 'collab', singerName: requester,
+          singerAvatar: profile['avatar_url'] as String?,
+          songTitle: song.title, durationSeconds: song.durationSeconds,
+        );
+        _activeSingingSessionId = singingSession.sessionId;
+        await Future<void>.delayed(const Duration(seconds: 4));
+        if (!mounted || _activeSingingSessionId != singingSession.sessionId) return;
+        await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true, singingMode: _selectedSingingMode);
+        await Future<void>.delayed(const Duration(seconds: 5));
+        await _singingSessions.advance(singingSession.sessionId);
+      } else {
+        // The existing room player schedules its common playback start five
+        // seconds ahead. Create the voting session at that exact start instead.
+        await _partyService.requestCatalogSong(widget.room.dbId, requester, song, startPlayback: true);
+        await Future<void>.delayed(const Duration(seconds: 5));
+        singingSession = await _singingSessions.create(
+          roomId: widget.room.dbId, mode: 'solo', singerName: requester,
+          singerAvatar: profile['avatar_url'] as String?,
+          songTitle: song.title, durationSeconds: song.durationSeconds,
+        );
+        _activeSingingSessionId = singingSession.sessionId;
+      }
       if (!mounted) return;
       setState(() {
         _activeSongTitle = song.title;
         _micOn = true;
       });
       _songFinishTimer?.cancel();
-      _songFinishTimer = Timer(const Duration(minutes: 3), _finishCurrentSong);
-      // Successful song start is intentionally silent; only errors are surfaced.
+      _songFinishTimer = Timer(Duration(seconds: song.durationSeconds), _finishCurrentSong);
     } catch (e) {
+      final failedSessionId = singingSession?.sessionId ?? _activeSingingSessionId;
+      _activeSingingSessionId = null;
+      if (failedSessionId != null) {
+        try { await _singingSessions.end(failedSessionId); } catch (_) {}
+      }
       try {
         if (_isMultiMode) {
           await _voiceService.setMicrophoneEnabled(false);
@@ -1525,6 +1578,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   Future<void> _finishCurrentSong() async {
     if (_activeSongTitle == null) return;
     _songFinishTimer?.cancel();
+    final sessionId = _activeSingingSessionId;
+    _activeSingingSessionId = null;
+    if (sessionId != null) { try { await _singingSessions.end(sessionId); } catch (_) {} }
     try { await _voiceService.setMicrophoneEnabled(false); } catch (_) {}
     if (!mounted) return;
     final user = Supabase.instance.client.auth.currentUser;
@@ -1585,69 +1641,67 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ]),
   );
 
-  Widget _buildRoomIdentityBanner(Map<String, dynamic> profile, String role, {required bool isOwner}) {
+  Widget _buildRoomIdentityBanner(Map<String, dynamic> profile, String role, {required bool isOwner, bool miniProfile = false}) {
     final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
         ? (profile['display_name'] as String).trim()
         : (profile['username'] as String? ?? 'Singer');
     final avatar = profile['avatar_url'] as String? ?? '';
     final frame = profile['room_frame_url'] as String? ?? '';
     final hasFrame = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
-    final family = profile['family'] as Map<String, dynamic>?;
-    final familyName = (family?['tag'] ?? family?['name'] ?? '').toString();
+    final profileId = profile['id']?.toString();
+    final tier = (profileId == null ? null : _seatNobleTiers[profileId]) ??
+        profile['equipped_noble_tier']?.toString() ?? 'none';
     final diamonds = (profile['diamond_balance'] as num?)?.toInt() ?? 0;
     final received = (profile['user_stars'] as num?)?.toInt() ?? 0;
     final sid = profile['sid']?.toString() ?? '';
     final roles = <Widget>[];
-    // Owner is derived only from the room host ID, never from a member-assigned role.
-    if (isOwner) {
-      roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8), icon: Icons.workspace_premium_rounded));
-    } else if (role == 'Admin') {
-      roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E), icon: Icons.shield_rounded));
-    } else if (role == 'Lead Singer') {
-      roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7), icon: Icons.mic_rounded));
+    if (!miniProfile) {
+      if (isOwner) {
+        roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8), icon: Icons.workspace_premium_rounded));
+      } else if (role == 'Admin') {
+        roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E), icon: Icons.shield_rounded));
+      } else if (role == 'Lead Singer') {
+        roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7), icon: Icons.mic_rounded));
+      }
     }
+    final photo = CircleAvatar(
+      radius: 30, backgroundColor: const Color(0xFF49365F),
+      backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
+      child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
+    );
+    final avatarVisual = isNobleTier(tier)
+        ? NobleFireAvatarFrame(tier: tier, size: 82, avatar: photo)
+        : SizedBox(width: 76, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            Container(width: 68, height: 68,
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
+                colors: [Color(0xFF55D8F4), Color(0xFF2468C7), Color(0xFF9BEAFF)])),
+              padding: const EdgeInsets.all(4), child: photo),
+            if (hasFrame)
+              CachedNetworkImage(imageUrl: frame, width: 82, height: 82, fit: BoxFit.contain,
+                memCacheWidth: 164, memCacheHeight: 164,
+                errorWidget: (_, __, ___) => const SizedBox.shrink()),
+          ]));
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFCFCFF),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFE7E8F1)),
-        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 5))],
-      ),
+      width: double.infinity, padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFFCFCFF),
+        borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE7E8F1)),
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 5))]),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        SizedBox(width: 76, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          Container(
-            width: 68, height: 68,
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
-              colors: [Color(0xFF55D8F4), Color(0xFF2468C7), Color(0xFF9BEAFF)],
-            )),
-            padding: const EdgeInsets.all(4),
-            child: CircleAvatar(
-              backgroundColor: const Color(0xFF49365F),
-              backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
-              child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
-            ),
-          ),
-          if (hasFrame)
-            CachedNetworkImage(imageUrl: frame, width: 82, height: 82, fit: BoxFit.contain, memCacheWidth: 164, memCacheHeight: 164,
-              errorWidget: (_, __, ___) => const SizedBox.shrink()),
+        SizedBox(width: 82, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          avatarVisual,
           const Positioned(right: 0, bottom: 1, child: CircleAvatar(radius: 11,
             backgroundColor: Color(0xFFFFC928), child: Icon(Icons.star, color: Colors.white, size: 14))),
         ])),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          NobleFireNickname(name: name, tier: tier,
             style: const TextStyle(color: Color(0xFF171925), fontSize: 17, fontWeight: FontWeight.w900)),
-          if (sid.isNotEmpty)
-            Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF656A78), fontSize: 10, fontWeight: FontWeight.w600)),
+          if (sid.isNotEmpty) Text('ID: $sid', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFF656A78), fontSize: 10, fontWeight: FontWeight.w600)),
           const SizedBox(height: 5),
           Wrap(spacing: 4, runSpacing: 4, children: [
             ...roles,
-            _roomRoleBadge('💎 $diamonds', const Color(0xFF4564B8)),
-            if (familyName.isNotEmpty)
-              _roomRoleBadge('👥 $familyName', const Color(0xFF7141A6)),
+            if (!miniProfile) _roomRoleBadge('💎 $diamonds', const Color(0xFF4564B8)),
           ]),
           const SizedBox(height: 5),
           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1694,13 +1748,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final level = (profile['account_level'] as num?)?.toInt() ?? 1;
       final stars = (profile['user_stars'] as num?)?.toInt() ?? 0;
       final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
+      final vipExpiry = DateTime.tryParse(profile['vip_expires_at']?.toString() ?? '');
+      final vipActive = vip > 0 && (vipExpiry == null || vipExpiry.isAfter(DateTime.now().toUtc()));
+      final nobleTier = profile['equipped_noble_tier']?.toString() ?? 'none';
       var isFollowing = profile['is_following'] == true;
       final isSelf = userId == Supabase.instance.client.auth.currentUser?.id;
       await showDialog<void>(context: context, builder: (dialog) => StatefulBuilder(
         builder: (dialog, refresh) => Dialog(
-          backgroundColor: const Color(0xFF21172D),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          child: SingleChildScrollView(child: Padding(
+          child: NobleMiniProfilePopup(tier: nobleTier, child: SingleChildScrollView(child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
@@ -1716,6 +1774,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     final role = _memberRoles[userId] ?? 'Member';
                     final items = <PopupMenuEntry<String>>[];
                     if (_canManageRoles && !isSelf) {
+                      final occupiedSeat = _seats.indexWhere((seat) => seat?.userId == userId);
+                      if (occupiedSeat >= 0) {
+                        final locked = _lockedSeatNumbers.contains(occupiedSeat + 1);
+                        items.add(PopupMenuItem(value: locked ? 'unlock_seat' : 'lock_seat',
+                          child: Text(locked ? 'Unlock Mic Seat' : 'Lock Mic Seat')));
+                      }
                       if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Co-owner' ? 'remove_co_owner' : 'set_co_owner', child: Text(role == 'Co-owner' ? 'Remove Co-Owner' : 'Set as Co-Owner')));
                       if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Admin' ? 'remove_admin' : 'set_admin', child: Text(role == 'Admin' ? 'Remove Admin' : 'Set as Admin')));
                       if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer', child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer')));
@@ -1754,7 +1818,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     ),
                   ),
                 ),
-              _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? 'Member', isOwner: userId == widget.room.hostUserId),
+              _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? 'Member', isOwner: userId == widget.room.hostUserId, miniProfile: true),
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: Text(
                 'UID: ${profile['sid'] ?? userId.substring(0, 8)}',
@@ -1762,12 +1826,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               Align(alignment: Alignment.centerRight, child: IconButton(
                 icon: const Icon(Icons.copy, color: Colors.white70, size: 16),
                 onPressed: () { Clipboard.setData(ClipboardData(text: profile['sid']?.toString() ?? userId)); _info('UID copied'); })),
-              Wrap(alignment: WrapAlignment.center, children: [
-                if (profile['gender'] != null || profile['age'] != null)
-                  _profilePill('${profile['gender'] ?? '—'} · ${profile['age'] ?? '—'}', Colors.pinkAccent),
-                _profilePill('Lv.$level', Colors.lightBlueAccent, icon: Icons.diamond),
-                if (vip > 0) _profilePill('VIP $vip', const Color(0xFFFFC857), icon: Icons.workspace_premium),
-              ]),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _profilePill('Lv.$level', Colors.lightBlueAccent, icon: Icons.diamond),
+                  if (vipActive) _profilePill('VIP $vip', const Color(0xFFFFC857), icon: Icons.workspace_premium),
+                  if (family != null)
+                    _profilePill((family['tag'] ?? family['name'] ?? 'Family').toString(),
+                      Colors.purpleAccent, icon: Icons.groups),
+                ]),
+              ),
               if ((profile['bio'] as String? ?? '').trim().isNotEmpty)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(profile['bio'] as String, textAlign: TextAlign.center,
@@ -1780,8 +1848,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 Container(width: 1, height: 38, color: Colors.white24),
                 _profileStat('Received ★', '★ $stars'),
               ]),
-              if (family != null) Padding(padding: const EdgeInsets.only(top: 10),
-                child: _profilePill('${family['tag'] ?? family['name'] ?? ''}', Colors.purpleAccent, icon: Icons.groups)),
               const SizedBox(height: 14),
               if (!isSelf) Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
                 _profileAction(isFollowing ? 'Following' : 'Follow', isFollowing ? Icons.person_remove : Icons.person_add, () async {
@@ -1831,7 +1897,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   ])),
               ],
             ]),
-          )),
+          ))),
         ),
       ));
     } catch (e) { if (mounted) _info('Could not load singer profile: $e'); }
@@ -1873,6 +1939,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Future<void> _runMiniProfileAction(String userId, String name, String action, Map<String, dynamic> profile) async {
     try {
+      if (action == 'lock_seat' || action == 'unlock_seat') {
+        final seatIndex = _seats.indexWhere((seat) => seat?.userId == userId);
+        if (seatIndex >= 0) {
+          final locked = action == 'lock_seat';
+          await _partyService.setSeatLocked(widget.room.dbId, seatIndex + 1, locked);
+          if (mounted) setState(() {
+            if (locked) { _lockedSeatNumbers.add(seatIndex + 1); }
+            else { _lockedSeatNumbers.remove(seatIndex + 1); }
+          });
+          if (mounted) _info(locked ? 'Mic seat locked.' : 'Mic seat unlocked.');
+        }
+        return;
+      }
       if (action == 'report') {
         final reason = await showDialog<String>(context: context, builder: (d) => AlertDialog(
           backgroundColor: _partyPanel, title: const Text('Report User', style: TextStyle(color: Colors.white)),
@@ -2047,39 +2126,221 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Future<void> _showOnlineViewers() async {
     final visibleUsers = activeUsers.take(30).toList(growable: false);
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
-      backgroundColor: _partyPanel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheet) => SafeArea(child: SizedBox(height: MediaQuery.of(sheet).size.height * .62,
-        child: Column(children: [
-          Padding(padding: const EdgeInsets.all(16), child: Row(children: [
-            const Expanded(child: Text('Online Members', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900))),
-            Text('${activeUsers.length}', style: const TextStyle(color: Colors.white60)),
-          ])),
-          Expanded(child: ListView.builder(itemCount: visibleUsers.length, itemBuilder: (ctx, index) {
-            final user = visibleUsers[index];
-            final id = user['user_id']?.toString() ?? '';
-            final role = _memberRoles[id] ?? (id == widget.room.hostUserId ? 'Owner' : 'Member');
-            return FutureBuilder<Map<String, dynamic>>(
-              future: _partyService.loadMiniProfile(id),
-              builder: (ctx, snap) {
-                final profile = snap.data ?? <String, dynamic>{};
-                final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
-                    ? profile['display_name'] as String : (profile['username'] as String? ?? 'Singer');
-                return InkWell(
-                  onTap: () { Navigator.pop(sheet); _showUserProfile(id, fallbackName: name); },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    child: _buildRoomIdentityBanner(profile, role, isOwner: id == widget.room.hostUserId),
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Container(
+          height: MediaQuery.of(sheet).size.height * .55,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: Color(0xFFEEEEEE), width: .5)),
+                ),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Online Members (${activeUsers.length})',
+                  style: const TextStyle(
+                    color: Color(0xFF222222),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
-                );
-              },
-            );
-          })),
-        ]),
-      )),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: EdgeInsets.zero,
+                  itemCount: visibleUsers.length,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: .5,
+                    thickness: .5,
+                    color: Color(0xFFEEEEEE),
+                  ),
+                  itemBuilder: (ctx, index) {
+                    final user = visibleUsers[index];
+                    final id = user['user_id']?.toString() ?? '';
+                    final role = _memberRoles[id] ??
+                        (id == widget.room.hostUserId ? 'Owner' : 'Member');
+                    _watchNobleProfile(id);
+                    return FutureBuilder<Map<String, dynamic>>(
+                      future: _partyService.loadMiniProfile(id),
+                      builder: (ctx, snap) {
+                        final profile = snap.data ?? <String, dynamic>{};
+                        final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
+                            ? (profile['display_name'] as String).trim()
+                            : (profile['username'] as String? ?? 'Singer');
+                        final avatar = profile['avatar_url']?.toString() ?? '';
+                        final profileId = profile['id']?.toString() ?? id;
+                        final tier = _seatNobleTiers[profileId] ??
+                            profile['equipped_noble_tier']?.toString() ?? 'none';
+                        final level = (profile['account_level'] as num?)?.toInt() ?? 0;
+                        final family = profile['family'] as Map<String, dynamic>?;
+                        final familyTag = (family?['tag'] ?? family?['name'] ??
+                            profile['family_tag'] ?? '').toString().trim();
+                        final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
+                        final vipExpiry = DateTime.tryParse(
+                          profile['vip_expires_at']?.toString() ?? '',
+                        );
+                        final vipActive = vip > 0 &&
+                            (vipExpiry == null || vipExpiry.isAfter(DateTime.now().toUtc()));
+                        final compactRole = id == widget.room.hostUserId
+                            ? 'Owner'
+                            : (role == 'Co-owner' || role == 'Admin' ? role : '');
+                        final photo = CircleAvatar(
+                          radius: 18,
+                          backgroundColor: const Color(0xFFECEFF3),
+                          backgroundImage: avatar.isEmpty
+                              ? null
+                              : CachedNetworkImageProvider(
+                                  avatar, maxWidth: 96, maxHeight: 96,
+                                ),
+                          child: avatar.isEmpty
+                              ? const Icon(Icons.person, color: Color(0xFF9AA1AA), size: 20)
+                              : null,
+                        );
+                        final avatarWidget = isNobleTier(tier)
+                            ? NobleFireAvatarFrame(tier: tier, size: 42, avatar: photo)
+                            : SizedBox(
+                                width: 42,
+                                height: 42,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    photo,
+                                    if (profile['has_active_room_level_frame'] == true &&
+                                        (profile['room_frame_url']?.toString().isNotEmpty ?? false))
+                                      CachedNetworkImage(
+                                        imageUrl: profile['room_frame_url'].toString(),
+                                        width: 42,
+                                        height: 42,
+                                        fit: BoxFit.contain,
+                                        memCacheWidth: 84,
+                                        memCacheHeight: 84,
+                                        errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                                      ),
+                                  ],
+                                ),
+                              );
+                        return InkWell(
+                          onTap: () {
+                            Navigator.pop(sheet);
+                            _showUserProfile(id, fallbackName: name);
+                          },
+                          child: SizedBox(
+                            height: 50,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              child: Row(
+                                children: [
+                                  SizedBox(width: 42, height: 42, child: avatarWidget),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: NobleFireNickname(
+                                            name: name,
+                                            tier: tier,
+                                            style: TextStyle(
+                                              color: vipActive
+                                                  ? const Color(0xFFFF3B30)
+                                                  : const Color(0xFF222222),
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                            maxLines: 1,
+                                            showCrest: isNobleTier(tier),
+                                          ),
+                                        ),
+                                        if (compactRole.isNotEmpty) ...[
+                                          const SizedBox(width: 6),
+                                          _onlineMemberPill(
+                                            compactRole,
+                                            const Color(0xFF13A9B8),
+                                          ),
+                                        ],
+                                        const SizedBox(width: 4),
+                                        _onlineMemberPill(
+                                          'Lv.$level',
+                                          const Color(0xFFEAF3FF),
+                                          textColor: const Color(0xFF3974B8),
+                                          icon: Icons.diamond,
+                                        ),
+                                        if (familyTag.isNotEmpty) ...[
+                                          const SizedBox(width: 4),
+                                          _onlineMemberPill(
+                                            familyTag,
+                                            const Color(0xFFF1E8FA),
+                                            textColor: const Color(0xFF8752A5),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
+
+  Widget _onlineMemberPill(
+    String label,
+    Color background, {
+    Color textColor = Colors.white,
+    IconData? icon,
+  }) => Container(
+    height: 15,
+    padding: const EdgeInsets.symmetric(horizontal: 5),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    alignment: Alignment.center,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 9, color: textColor),
+          const SizedBox(width: 2),
+        ],
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: textColor,
+            fontSize: 9.5,
+            height: 1,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _showMiniGames() async {
     await showModalBottomSheet<void>(
@@ -2244,6 +2505,17 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   )),
               if (!_isMultiMode)
                 Positioned(right: 14, bottom: 245, child: _buildSingButton()),
+              Positioned.fill(child: StreamBuilder<PartySingingSession?>(stream: _singingSessions.watchRoom(widget.room.dbId), builder: (context, snapshot) {
+                final session = snapshot.data; final uid = Supabase.instance.client.auth.currentUser?.id;
+                if (session == null || uid == null) return const SizedBox.shrink();
+                final currentUser = Supabase.instance.client.auth.currentUser;
+                final metadata = currentUser?.userMetadata ?? const <String, dynamic>{};
+                return PartySingingAudienceOverlay(session: session, currentUserId: uid, currentUserName: metadata['display_name'] as String? ?? 'Singer', currentUserAvatar: metadata['avatar_url'] as String?, service: _singingSessions, onJoin: () async {
+                  _activeSingingSessionId = session.sessionId;
+                  await _voiceService.prepareSoloMicrophone(); await _voiceService.connect(widget.room.dbId);
+                  await _voiceService.setMicrophoneEnabled(true); if (mounted) setState(() => _micOn = true);
+                });
+              })),
               if (!_isMultiMode && _micOn && _activeSongTitle != null)
                 Positioned(top: 24, left: 24, right: 24, child: Text(_activeSongTitle!,
                   textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2693,33 +2965,34 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final seat = _ownerSeat;
     final occupied = seat != null;
     final avatar = occupied ? _seatAvatarUrls[seat.userId] : null;
+    final tier = occupied ? _seatNobleTiers[seat.userId] : null;
+    final photo = CircleAvatar(
+      backgroundColor: const Color(0xFF30223B),
+      backgroundImage: avatar == null || avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
+      child: !occupied ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
+        : (avatar == null || avatar.isEmpty
+            ? Text(seat.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
+            : null),
+    );
+    final portrait = occupied && isNobleTier(tier)
+        ? NobleFireAvatarFrame(tier: tier!, size: 82, avatar: photo)
+        : Container(width: 56, height: 56,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
+              border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
+            child: photo);
     return InkWell(
-      onTap: _takeOwnerSeat,
+      onTap: () {
+        if (occupied) { _showUserProfile(seat.userId, fallbackName: seat.name); }
+        else { _takeOwnerSeat(); }
+      },
       borderRadius: BorderRadius.circular(18),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 56, height: 56,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
-            border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
-          child: CircleAvatar(
-            backgroundColor: const Color(0xFF30223B),
-            backgroundImage: avatar == null || avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
-            child: !occupied
-              ? const Icon(Icons.workspace_premium, color: Color(0xFFFFD77D), size: 25)
-              : (avatar == null || avatar.isEmpty
-                  ? Text(seat.name.isEmpty ? 'A' : seat.name[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
-                  : null),
-          )),
+        SizedBox(width: 86, height: 82, child: Center(child: portrait)),
         const SizedBox(height: 3),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: NobleNameText(occupied ? seat.name : 'Owner Seat',
-            effectCode: occupied ? _seatNobleEffects[seat.userId] : null,
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
-          if (occupied && _seatNobleEffects.containsKey(seat.userId)) ...[
-            const SizedBox(width: 4),
-            NobleIdentityBadge(effectCode: _seatNobleEffects[seat.userId]!, compact: true),
-          ],
-        ]),
+        NobleFireNickname(name: occupied ? seat.name : 'Owner Seat',
+          tier: tier ?? 'none',
+          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
         const SizedBox(height: 9),
         Text(occupied ? 'No.0 · ${seat.role}' : 'No.0 · Available to Admin',
           style: const TextStyle(color: Colors.white60, fontSize: 10)),
@@ -2733,7 +3006,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       _SeatWidget(index: firstIndex, seat: left, size: seatSize,
         avatarUrl: left == null ? null : _seatAvatarUrls[left.userId],
-        nobleEffectCode: left == null ? null : _seatNobleEffects[left.userId],
+        nobleTier: left == null ? null : _seatNobleTiers[left.userId],
         selected: _selectedSeat == firstIndex, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 1), onTap: () => _seatOptions(firstIndex)),
       SizedBox(width: 18, child: linked
         ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -2744,19 +3017,33 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             style: TextStyle(color: Colors.white24, fontSize: 10, fontWeight: FontWeight.w600))),
       _SeatWidget(index: firstIndex + 1, seat: right, size: seatSize,
         avatarUrl: right == null ? null : _seatAvatarUrls[right.userId],
-        nobleEffectCode: right == null ? null : _seatNobleEffects[right.userId],
+        nobleTier: right == null ? null : _seatNobleTiers[right.userId],
         selected: _selectedSeat == firstIndex + 1, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 2), onTap: () => _seatOptions(firstIndex + 1)),
     ]);
   }
 
+  void _watchNobleProfile(String userId) {
+    if (userId.isEmpty || _nobleProfileSubscriptions.containsKey(userId)) return;
+    final subscription = Supabase.instance.client.from('profiles')
+        .stream(primaryKey: ['id']).eq('id', userId).listen((rows) {
+      if (!mounted || rows.isEmpty) return;
+      final tier = rows.first['equipped_noble_tier']?.toString() ?? 'none';
+      setState(() {
+        if (isNobleTier(tier)) {
+          _seatNobleTiers[userId] = tier;
+        } else {
+          _seatNobleTiers.remove(userId);
+        }
+      });
+    }, onError: (Object error) {
+      debugPrint('Noble profile realtime stream failed: $error');
+    });
+    _nobleProfileSubscriptions[userId] = subscription;
+  }
+
   Future<void> _loadSeatAvatars(List<Map<String, dynamic>> rows) async {
-    // Load only missing avatars, concurrently. Seat realtime updates can arrive
-    // repeatedly; the in-flight set prevents duplicate profile requests.
-    final ids = rows
-        .map((row) => row['user_id'] as String? ?? '')
-        .where((id) => id.isNotEmpty &&
-            !_seatAvatarUrls.containsKey(id) &&
-            !_seatAvatarLoadsInFlight.contains(id))
+    final ids = rows.map((row) => row['user_id'] as String? ?? '')
+        .where((id) => id.isNotEmpty && !_seatAvatarLoadsInFlight.contains(id) && !_nobleProfileSubscriptions.containsKey(id))
         .toSet();
     if (ids.isEmpty) return;
     _seatAvatarLoadsInFlight.addAll(ids);
@@ -2764,20 +3051,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       try {
         final profile = await _partyService.loadPublicProfile(id);
         final url = profile['avatar_url'] as String? ?? '';
-        final code = profile['active_entry_effect']?.toString();
-        if (code != null && nobleEffectLabels.containsKey(code)) {
-          try {
-            final ownership = await Supabase.instance.client.from('noble_entry_effects')
-                .select('expires_at').eq('user_id', id).eq('effect_code', code).maybeSingle();
-            final expiry = DateTime.tryParse(ownership?['expires_at']?.toString() ?? '');
-            if (expiry != null && expiry.isAfter(DateTime.now().toUtc()) && mounted) {
-              setState(() => _seatNobleEffects[id] = code);
-            }
-          } catch (_) {}
-        }
-        if (mounted && url.isNotEmpty) {
-          setState(() => _seatAvatarUrls[id] = url);
-        }
+        final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
+        if (mounted) setState(() {
+          if (url.isNotEmpty) _seatAvatarUrls[id] = url;
+          if (isNobleTier(tier)) {
+            _seatNobleTiers[id] = tier;
+          } else {
+            _seatNobleTiers.remove(id);
+          }
+        });
+        _watchNobleProfile(id);
       } catch (_) {
         // Keep the initials fallback when a public avatar is unavailable.
       } finally {
@@ -2796,19 +3079,20 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   }
 
   Future<void> _ensureChatNobleIdentity(String userId) async {
-    if (userId.isEmpty || _seatNobleEffects.containsKey(userId) ||
-        _nobleLookupsInFlight.contains(userId)) return;
+    if (userId.isEmpty || _nobleLookupsInFlight.contains(userId) ||
+        _nobleProfileSubscriptions.containsKey(userId)) return;
     _nobleLookupsInFlight.add(userId);
     try {
       final profile = await _partyService.loadPublicProfile(userId);
-      final code = profile['active_entry_effect']?.toString();
-      if (code == null || !nobleEffectLabels.containsKey(code)) return;
-      final ownership = await Supabase.instance.client.from('noble_entry_effects')
-          .select('expires_at').eq('user_id', userId).eq('effect_code', code).maybeSingle();
-      final expiry = DateTime.tryParse(ownership?['expires_at']?.toString() ?? '');
-      if (expiry != null && expiry.isAfter(DateTime.now().toUtc()) && mounted) {
-        setState(() => _seatNobleEffects[userId] = code);
-      }
+      final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
+      if (mounted) setState(() {
+        if (isNobleTier(tier)) {
+          _seatNobleTiers[userId] = tier;
+        } else {
+          _seatNobleTiers.remove(userId);
+        }
+      });
+      _watchNobleProfile(userId);
     } catch (_) {
       // Chat remains readable if the optional Noble identity lookup fails.
     } finally {
@@ -2825,11 +3109,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final displayName = roleMatch == null ? message.name : message.name.substring(roleMatch.end);
       final liveRole = message.userId == null ? role : (_memberRoles[message.userId] ?? role);
       final profileTap = message.userId == null ? null : () => _showUserProfile(message.userId!, fallbackName: displayName);
-      final nobleCode = message.userId == null ? null : _seatNobleEffects[message.userId!];
-      if (message.userId != null && nobleCode == null) {
+      final nobleTier = message.userId == null ? null : _seatNobleTiers[message.userId!];
+      if (message.userId != null && nobleTier == null) {
         unawaited(_ensureChatNobleIdentity(message.userId!));
       }
-      final nobleColors = nobleEffectGradients[nobleCode];
+      final nobleColors = nobleTierColors[nobleTier];
       return Padding(padding: const EdgeInsets.only(bottom: 7),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           InkWell(onTap: profileTap, customBorder: const CircleBorder(),
@@ -2855,11 +3139,11 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               child: RichText(text: TextSpan(children: [
                 if (liveRole != null) TextSpan(text: '$liveRole  ',
                   style: const TextStyle(color: Color(0xFFFFC36C), fontSize: 10, fontWeight: FontWeight.w800)),
-                TextSpan(text: '$displayName: ', style: TextStyle(
-                  color: nobleColors == null ? Colors.white : nobleColors.first,
-                  fontSize: 11, fontWeight: FontWeight.w900)),
-                if (nobleCode != null) const TextSpan(text: '✦ NOBLE  ',
-                  style: TextStyle(color: Color(0xFFFFD36B), fontSize: 8, fontWeight: FontWeight.w900)),
+                WidgetSpan(alignment: PlaceholderAlignment.middle,
+                  child: NobleFireNickname(name: '$displayName: ',
+                    tier: nobleTier ?? 'none',
+                    style: const TextStyle(color: Colors.white, fontSize: 11,
+                      fontWeight: FontWeight.w900))),
                 TextSpan(text: message.text, style: const TextStyle(
                   color: Colors.white, fontSize: 11, height: 1.25)),
               ])),
@@ -3335,116 +3619,99 @@ class _PartySeat {
 
 class _SeatWidget extends StatelessWidget {
   const _SeatWidget({
-    required this.index,
-    required this.seat,
-    required this.onTap,
-    required this.locked,
-    required this.size,
-    this.avatarUrl,
-    this.nobleEffectCode,
-    this.selected = false,
+    required this.index, required this.seat, required this.onTap,
+    required this.locked, required this.size, this.avatarUrl,
+    this.nobleTier, this.selected = false,
   });
-
   final int index;
   final _PartySeat? seat;
   final VoidCallback onTap;
   final bool locked;
   final double size;
   final String? avatarUrl;
-  final String? nobleEffectCode;
+  final String? nobleTier;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final occupied = seat != null;
-    final avatarSize = size * 0.64;
+    final avatarSize = size * .64;
     final validAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
+    final photo = occupied
+        ? (validAvatar
+            ? CachedNetworkImage(imageUrl: avatarUrl!, fit: BoxFit.cover,
+                memCacheWidth: 160, memCacheHeight: 160,
+                errorWidget: (_, __, ___) => _avatarFallback(seat!.name))
+            : _avatarFallback(seat!.name))
+        : Icon(locked ? Icons.lock : Icons.workspace_premium,
+            color: Colors.white54, size: size * .25);
+    final avatarVisual = occupied && isNobleTier(nobleTier)
+        ? NobleFireAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
+        : Container(
+            width: avatarSize, height: avatarSize,
+            padding: EdgeInsets.all(size * .045),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: occupied ? const LinearGradient(colors: [
+                Color(0xFFBDEEFF), Color(0xFF2365A9), Color(0xFFE4F7FF),
+              ]) : null,
+              color: occupied ? null : Colors.white.withOpacity(.12),
+              border: Border.all(
+                color: selected ? Colors.white : occupied
+                    ? const Color(0xFF8EDBFF) : Colors.white24,
+                width: selected ? 2 : 1,
+              ),
+              boxShadow: occupied ? const [
+                BoxShadow(color: Color(0x8871CFFF), blurRadius: 13, spreadRadius: 2),
+              ] : const [],
+            ),
+            child: ClipOval(child: photo),
+          );
     return SizedBox(
       width: size + 10,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(
-            width: size + 8,
-            height: size,
+          SizedBox(width: size + 8, height: size,
             child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
               if (occupied) ...[
-                Positioned(left: 0, child: Icon(Icons.air, size: size * .40, color: const Color(0xFF69BFFF))),
-                Positioned(right: 0, child: Transform.flip(
-                  flipX: true,
-                  child: Icon(Icons.air, size: size * .52, color: const Color(0xFF9ADFFF)),
-                )),
+                Positioned(left: 0, child: Icon(Icons.air, size: size*.40, color: const Color(0xFF69BFFF))),
+                Positioned(right: 0, child: Transform.flip(flipX: true,
+                  child: Icon(Icons.air, size: size*.52, color: const Color(0xFF9ADFFF)))),
               ],
-              Container(
-                width: avatarSize,
-                height: avatarSize,
-                padding: EdgeInsets.all(size * .045),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: occupied
-                      ? const LinearGradient(colors: [Color(0xFFBDEEFF), Color(0xFF2365A9), Color(0xFFE4F7FF)])
-                      : null,
-                  color: occupied ? null : Colors.white.withOpacity(0.12),
-                  border: Border.all(
-                    color: selected ? Colors.white : occupied ? const Color(0xFF8EDBFF) : Colors.white24,
-                    width: selected ? 2 : 1,
+              avatarVisual,
+              if (occupied) Positioned(right: 1, bottom: size*.10,
+                child: Container(width: 12, height: 12,
+                  decoration: BoxDecoration(
+                    color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF171522), width: 1),
                   ),
-                  boxShadow: occupied
-                      ? const [BoxShadow(color: Color(0x8871CFFF), blurRadius: 13, spreadRadius: 2)]
-                      : const [],
-                ),
-                child: ClipOval(
-                  child: occupied
-                      ? validAvatar
-                          ? CachedNetworkImage(imageUrl: avatarUrl!, fit: BoxFit.cover, memCacheWidth: 160, memCacheHeight: 160,
-                              errorWidget: (_, __, ___) => _avatarFallback(seat!.name))
-                          : _avatarFallback(seat!.name)
-                      : Icon(locked ? Icons.lock : Icons.workspace_premium,
-                          color: Colors.white54, size: size * .25),
-                ),
-              ),
-              if (occupied)
-                Positioned(right: 1, bottom: size * .10,
-                  child: Container(
-                    width: 12, height: 12,
-                    decoration: BoxDecoration(
-                      color: seat!.muted ? const Color(0xFFE5394F) : const Color(0xFF258A67),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF171522), width: 1),
-                    ),
-                    child: Icon(seat!.muted ? Icons.mic_off : Icons.mic, color: Colors.white, size: 7),
-                  )),
-            ]),
-          ),
+                  child: Icon(seat!.muted ? Icons.mic_off : Icons.mic,
+                    color: Colors.white, size: 7))),
+            ])),
           const SizedBox(height: 2),
           if (occupied)
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              NobleNameText(seat!.name, effectCode: nobleEffectCode, maxLines: 1,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.05, fontWeight: FontWeight.w700)),
-              if (nobleEffectCode != null) ...[
-                const SizedBox(height: 2),
-                NobleIdentityBadge(effectCode: nobleEffectCode!, compact: true),
-              ],
-            ])
-          else
-            const SizedBox(height: 9),
+            NobleFireNickname(name: seat!.name, tier: nobleTier ?? 'none',
+              style: const TextStyle(color: Colors.white, fontSize: 9,
+                height: 1.05, fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center)
+          else const SizedBox(height: 9),
           if (occupied)
-            const Text('★ 5', style: TextStyle(color: Color(0xFFFF496D), fontSize: 8, height: 1.05, fontWeight: FontWeight.w900))
-          else
-            const SizedBox(height: 7),
+            const Text('★ 5', style: TextStyle(color: Color(0xFFFF496D),
+              fontSize: 8, height: 1.05, fontWeight: FontWeight.w900))
+          else const SizedBox(height: 7),
           const SizedBox(height: 3),
-          Text('NO.${index + 1}', style: const TextStyle(
-            color: Colors.white60, fontSize: 8.5, height: 1, fontWeight: FontWeight.w600)),
+          Text('NO.${index + 1}', style: const TextStyle(color: Colors.white60,
+            fontSize: 8.5, height: 1, fontWeight: FontWeight.w600)),
         ]),
       ),
     );
   }
 
   Widget _avatarFallback(String name) => Container(
-    color: const Color(0xFF49365F),
-    alignment: Alignment.center,
+    color: const Color(0xFF49365F), alignment: Alignment.center,
     child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
       style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
   );

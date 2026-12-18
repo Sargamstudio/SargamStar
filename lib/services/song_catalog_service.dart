@@ -100,6 +100,7 @@ class SongCatalogService {
           .from('song_catalog')
           .select()
           .eq('is_active', true)
+          .eq('is_ready', true)
           .order('title')
           .range(offset, offset + pageSize - 1);
       songs.addAll(rows.map((row) =>
@@ -130,6 +131,7 @@ class SongCatalogService {
         .from('song_catalog')
         .stream(primaryKey: ['id'])
         .eq('is_active', true)
+        .eq('is_ready', true)
         .map((rows) {
           final songs = rows
               .map((row) => SongCatalogItem.fromJson(Map<String, dynamic>.from(row)))

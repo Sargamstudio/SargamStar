@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'me_profile_screen.dart';
+import 'widgets/noble_fire_effects.dart';
 
 /// Public profile stays synchronized with the canonical Supabase profile row.
 class UserProfileScreen extends StatelessWidget {
@@ -58,6 +59,12 @@ class UserProfileScreen extends StatelessWidget {
             avatarUrl: p['avatar_url'] as String?,
             coverUrl: p['cover_url'] as String?,
             bio: p['bio'] as String? ?? '',
+            profileId: (p['id'] ?? userId).toString(),
+            honorBadges: p['profile_honor_badges'] is List
+                ? List<dynamic>.from(p['profile_honor_badges'] as List)
+                : const [],
+            nobleTier: isNobleTier(p['equipped_noble_tier']?.toString())
+                ? p['equipped_noble_tier'].toString() : 'none',
             hasActiveAvatarFrame: p['has_active_avatar_frame'] == true ||
                 p['has_active_room_level_frame'] == true,
             followers: (p['followers_count'] as num?)?.toInt() ?? 0,

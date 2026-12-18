@@ -24,6 +24,7 @@ import 'diamond_withdraw_screen.dart';
 import 'admin_withdraw_screen.dart';
 import 'noble_store_screen.dart';
 import 'widgets/noble_identity_badge.dart';
+import 'widgets/noble_fire_effects.dart';
 import 'widgets/galaxy_cover_background.dart';
 
 String generate16DigitSid() {
@@ -53,6 +54,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? coverUrl;
   String? activeFamilyTag;
   String? activeNobleEffect;
+  String equippedNobleTier = 'none';
   int coverPresetIndex = 0;
   int level = 1, exp = 0, coins = 0, diamonds = 0, vipLevel = 0;
   int followers = 0, following = 0, userStars = 0;
@@ -130,6 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           isTopSpender = row['is_top_spender'] == true;
           hasActiveAvatarFrame = row['has_active_avatar_frame'] == true ||
               row['has_active_room_level_frame'] == true;
+          equippedNobleTier = isNobleTier(row['equipped_noble_tier']?.toString()) ? row['equipped_noble_tier'].toString() : 'none';
         });
       }, onError: (Object error) {
         debugPrint('SargamStar profile realtime stream: $error');
@@ -257,6 +260,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (savedTags is List) tags = savedTags.map((v) => v.toString()).where((v) => v.trim().isNotEmpty).toList();
       activeFamilyTag = familyTag;
       activeNobleEffect = nobleEffectLabels.containsKey(validNobleCode) ? validNobleCode : null;
+      equippedNobleTier = isNobleTier(profile?['equipped_noble_tier']?.toString()) ? profile!['equipped_noble_tier'].toString() : 'none';
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
       userStars = stats?['user_stars'] ?? stats?['gift_value'] ?? 0;
@@ -642,21 +646,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
         InkWell(
           onTap: () => _showPhotoViewer(cover: false),
           borderRadius: BorderRadius.circular(50),
-          child: hasActiveAvatarFrame
-              ? Stack(alignment: Alignment.center, children: [
-                  Container(width: 88, height: 88, decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)]),
-                  )),
-                  Container(width: 76, height: 76, padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
-                    child: ClipOval(child: _avatar(35))),
-                ])
-              : _avatar(36),
+          child: isNobleTier(equippedNobleTier)
+              ? NobleFireAvatarFrame(tier: equippedNobleTier, size: 104, avatar: _avatar(36))
+              : hasActiveAvatarFrame
+                  ? Stack(alignment: Alignment.center, children: [
+                      Container(width: 88, height: 88, decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)]),
+                      )),
+                      Container(width: 76, height: 76, padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
+                        child: ClipOval(child: _avatar(35))),
+                    ])
+                  : _avatar(36),
         ),
         const SizedBox(height: 13),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
+          Flexible(child: NobleFireNickname(name: name, tier: equippedNobleTier, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
           const SizedBox(width: 7),
           InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(6), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.edit_rounded, color: Colors.white, size: 15))),
         ]),

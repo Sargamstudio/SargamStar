@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'widgets/sargam_ad_banner.dart';
 import 'services/direct_message_service.dart';
+import 'utils/video_duration_check.dart';
+import 'global_gift_box.dart';
 import 'sargam_social_messaging_addons.dart';
 import 'services/notification_service.dart';
 import 'community_screens.dart';
@@ -24,9 +28,20 @@ class _MessageScreenState extends State<MessageScreen> {
   final DirectMessageService _service = DirectMessageService();
   List<_ChatDemo> _chats = [];
   bool _loadingChats = true;
+  Timer? _refreshTimer;
 
   @override
-  void initState() { super.initState(); _loadChats(); }
+  void initState() {
+    super.initState();
+    _loadChats();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) => _loadChats());
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _loadChats() async {
     try {
@@ -36,7 +51,7 @@ class _MessageScreenState extends State<MessageScreen> {
         _chats = rows.map((r) {
           final name = r['name'] as String? ?? 'Sargam Singer';
           final color = Color(0xFFFFD0DC + (name.hashCode.abs() % 3) * 0x000A0A0A);
-          return _ChatDemo(r['user_id'] as String, name, r['last'] as String? ?? '', r['time'] as String? ?? '', name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color, r['unread'] as int? ?? 0, false, r['avatar_url'] as String?, (r['vip_level'] as num?)?.toInt() ?? 0, r['has_active_avatar_frame'] == true);
+          return _ChatDemo(r['user_id'] as String, name, r['last'] as String? ?? '', r['time'] as String? ?? '', name.isEmpty ? 'S' : name.substring(0, 1).toUpperCase(), color, r['unread'] as int? ?? 0, r['online'] == true, r['avatar_url'] as String?, (r['vip_level'] as num?)?.toInt() ?? 0, r['has_active_avatar_frame'] == true);
         }).toList();
         _loadingChats = false;
       });
@@ -120,6 +135,7 @@ class DirectChatScreen extends StatefulWidget {
 class _DirectChatScreenState extends State<DirectChatScreen> {
   final DirectMessageService _service = DirectMessageService();
   final TextEditingController _controller = TextEditingController();
+  final ImagePicker _mediaPicker = ImagePicker();
   List<Map<String, dynamic>> _messages = [];
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   bool _loading = true;
@@ -310,6 +326,35 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     }
   }
 
+  Future<void> _pickAndSendMedia({required bool video}) async {
+    if (_sending) return;
+    try {
+      final file = video
+          ? await _mediaPicker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 1))
+          : await _mediaPicker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 2048);
+      if (file == null) return;
+      if (video) await validateDirectMessageVideoDuration(file);
+      setState(() => _sending = true);
+      await _service.sendMediaMessage(widget.userId, file, isVideo: video);
+      await _loadMessages();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Media send nahi hua: ${e.toString().replaceFirst('StateError: ', '')}')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _sendDirectGift() async {
+    if (_sending) return;
+    await showStarMakerGiftBox(context,
+      recipientId: widget.userId,
+      recipientName: _recipientName,
+      contextType: 'direct_message',
+      contextId: widget.userId);
+    if (mounted) await _loadMessages();
+  }
+
   Future<void> _send() async {
     final value = _controller.text.trim();
     if (value.isEmpty || _sending) return;
@@ -387,7 +432,25 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
               decoration: BoxDecoration(color: mine ? const Color(0xFFFFDCE5) : Colors.white,
                 borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(message['body'] as String? ?? '', style: const TextStyle(color: _msgInk, fontSize: 12)),
+                if (message['message_type'] == 'image' && (message['media_url'] as String?)?.isNotEmpty == true)
+                  ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(
+                    message['media_url'] as String, width: 220, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Text('Photo unavailable'))),
+                if (message['message_type'] == 'video' && (message['media_url'] as String?)?.isNotEmpty == true)
+                  _DirectChatVideo(url: message['media_url'] as String),
+                if (message['message_type'] == 'gift')
+                  Container(width: 205, padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFD36B), Color(0xFFFF8DAB)]), borderRadius: BorderRadius.circular(12)),
+                    child: Row(children: [
+                      const Icon(Icons.card_giftcard_rounded, color: Color(0xFF54253B), size: 27),
+                      const SizedBox(width: 9),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('GIFT RECEIVED', style: TextStyle(color: Color(0xFF54253B), fontSize: 9, fontWeight: FontWeight.w900)),
+                        Text(message['body'] as String? ?? 'Gift', style: const TextStyle(color: Color(0xFF54253B), fontSize: 12, fontWeight: FontWeight.w800)),
+                      ])),
+                    ])),
+                if ((message['message_type'] ?? 'text') == 'text' || message['message_type'] == null)
+                  Text(message['body'] as String? ?? '', style: const TextStyle(color: _msgInk, fontSize: 12)),
                 const SizedBox(height: 3),
                 Text(_timeLabel(message['created_at']), style: const TextStyle(color: _msgMuted, fontSize: 8)),
               ]),
@@ -416,10 +479,40 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
       SafeArea(top: false, child: Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(8, 8, 8, 8), child: Row(children: [
         IconButton(onPressed: () { final v = _controller.text; _controller.text = '$v🙂'; }, icon: const Icon(Icons.emoji_emotions_outlined, color: _msgMuted)),
         Expanded(child: TextField(controller: _controller, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: 'Type a message...', filled: true, fillColor: const Color(0xFFF1F2F4), contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
-        IconButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo and gift sending will be connected next.'))), icon: const Icon(Icons.card_giftcard_outlined, color: _msgMuted)),
+        IconButton(tooltip: 'Photo', onPressed: _sending ? null : () => _pickAndSendMedia(video: false), icon: const Icon(Icons.photo_outlined, color: _msgMuted)),
+        IconButton(tooltip: 'Video (max 1 minute)', onPressed: _sending ? null : () => _pickAndSendMedia(video: true), icon: const Icon(Icons.videocam_outlined, color: _msgMuted)),
+        IconButton(tooltip: 'Send gift', onPressed: _sending ? null : _sendDirectGift, icon: const Icon(Icons.card_giftcard_outlined, color: _msgPink)),
         TextButton(onPressed: _sending ? null : _send, child: const Text('Send', style: TextStyle(color: _msgPink, fontWeight: FontWeight.w800))),
       ]))),
     ]),
+  );
+}
+
+
+class _DirectChatVideo extends StatefulWidget {
+  const _DirectChatVideo({required this.url});
+  final String url;
+  @override
+  State<_DirectChatVideo> createState() => _DirectChatVideoState();
+}
+class _DirectChatVideoState extends State<_DirectChatVideo> {
+  late final VideoPlayerController _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  @override
+  void initState() { super.initState(); _controller.initialize().then((_) { if (mounted) setState(() {}); }); }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: () { if (!_controller.value.isInitialized) return; setState(() {
+      _controller.value.isPlaying ? _controller.pause() : _controller.play();
+    }); },
+    child: Container(width: 220, height: 145, decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(10)),
+      clipBehavior: Clip.antiAlias, child: Stack(fit: StackFit.expand, children: [
+        if (_controller.value.isInitialized) FittedBox(fit: BoxFit.cover,
+          child: SizedBox(width: _controller.value.size.width, height: _controller.value.size.height, child: VideoPlayer(_controller))),
+        Center(child: Icon(_controller.value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill,
+          color: Colors.white, size: 48)),
+      ])),
   );
 }
 

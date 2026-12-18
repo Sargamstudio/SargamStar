@@ -7,6 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/song_upload_service.dart';
+import 'services/auto_lyrics_sync_service.dart';
+import 'models/vocal_sync_line.dart';
+import 'widgets/line_by_line_sync_generator.dart';
 
 class UploadSongScreen extends StatefulWidget {
   const UploadSongScreen({super.key});
@@ -30,6 +33,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
   int? _durationSeconds;
   String _category = 'Hindi';
   bool _busy = false;
+  List<VocalSyncLine> _vocalSyncLines = const [];
   String _stage = '';
   final _categories = const ['Hindi', 'Bollywood', 'Punjabi', 'Regional Indian', 'Freestyle / Instrumental', 'Other'];
 
@@ -132,6 +136,28 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
   }
 
+  Future<void> _openVocalSyncEditor() async {
+    final lyrics = _lyrics.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    if (lyrics.trim().isEmpty || _audioBytes == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * .82,
+        child: LineByLineSyncGenerator(
+          player: _player,
+          lyrics: lyrics,
+          onSave: (lines) {
+            setState(() => _vocalSyncLines = lines);
+            Navigator.of(sheetContext).pop();
+            _notice('Exact vocal timings saved. They will be stored with this song.');
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _upload() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) { _notice('Upload karne ke liye pehle sign in karein.'); return; }
@@ -151,6 +177,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         durationSeconds: _durationSeconds!,
         uploaderName: _uploaderName,
         lyrics: _lyrics.text,
+        vocalSyncLines: _vocalSyncLines,
         originalAudioBytes: _originalAudioBytes,
         originalAudioFileName: _originalAudioName,
         coverBytes: _coverBytes,
@@ -158,8 +185,70 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         onStage: (stage) { if (mounted) setState(() => _stage = stage); },
       );
       if (!mounted) return;
-      _notice('Song uploaded. Plain lyrics ka AI sync queue mein hai; ready hone par Solo aur Party Room mein sync dikhega.');
-      Navigator.of(context).pop(result.songId);
+      final rawLyrics = _lyrics.text.replaceAll('\\r\\n', '\\n').replaceAll('\\r', '\\n').trim();
+      final generatedLrc = AutoLyricsSyncService().generateLrc(
+        rawLyrics, Duration(seconds: _durationSeconds!));
+      if (rawLyrics.isEmpty) {
+        await _service.completeSync(songId: result.songId, lrc: '', offsetSeconds: 0);
+        if (!mounted) return;
+        _notice('Song published to Songbook.');
+        Navigator.of(context).pop(result.songId);
+        return;
+      }
+      var offset = 0.0;
+      final publish = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Verify Lyrics Sync'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Estimated line timing is ready. Preview it and adjust the offset before publishing. This is a pacing estimate, not automatic vocal-source separation.'),
+                const SizedBox(height: 12),
+                Text('Fine-tune: ${offset >= 0 ? '+' : ''}${offset.toStringAsFixed(1)}s',
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: _pink)),
+                Slider(
+                  value: offset, min: -2, max: 2, divisions: 40,
+                  activeColor: _pink,
+                  onChanged: (value) => setDialogState(() => offset = value),
+                ),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 150),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFF5F3F7), borderRadius: BorderRadius.circular(10)),
+                  child: SingleChildScrollView(child: Text(
+                    generatedLrc.split('\\n').take(6).join('\\n'),
+                    style: const TextStyle(fontSize: 12, height: 1.6))),
+                ),
+              ]),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Keep Hidden'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: FilledButton.styleFrom(backgroundColor: _pink),
+                child: const Text('Verify & Publish'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (publish == true) {
+        await _service.completeSync(
+          songId: result.songId, lrc: generatedLrc, offsetSeconds: offset);
+        if (!mounted) return;
+        _notice('Lyrics sync verified. Song is now visible in Songbook.');
+        Navigator.of(context).pop(result.songId);
+      } else {
+        if (!mounted) return;
+        _notice('Song uploaded safely and remains hidden until sync is verified.');
+        Navigator.of(context).pop(result.songId);
+      }
     } catch (e) {
       _notice('Upload failed: $e');
     } finally {
@@ -233,6 +322,15 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
             decoration: _decoration('Plain Lyrics (Optional)').copyWith(hintText: 'Paste normal lyrics here. No timestamps needed — AI will align them to the original vocal after upload.'),
           ),
           const SizedBox(height: 8),
+          if (_audioBytes != null && _lyrics.text.trim().isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _openVocalSyncEditor,
+              icon: const Icon(Icons.graphic_eq_rounded),
+              label: Text(_vocalSyncLines.isEmpty
+                ? 'Mark exact vocal line timings (optional)'
+                : 'Edit synced lyric line timings'),
+              style: OutlinedButton.styleFrom(foregroundColor: _pink),
+            ),
           const Text('Plain lyrics alignment is queued automatically. Exact pitch maps require the Original Vocal track; without it, the worker can only analyze the supplied audio and may reject unreliable results.', style: TextStyle(fontSize: 11, color: Colors.black54, height: 1.4)),
           const SizedBox(height: 14),
           Container(

@@ -1,9 +1,9 @@
 name: SargamStar Web Preview
-# Keep the web preview build running for profile UI updates.
+# Build and publish the SargamStar web app from the feature branch.
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/vocal-pitch-lyrics-sync]
   workflow_dispatch:
 
 permissions:
@@ -15,12 +15,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
       id-token: write
+    environment:
+      name: github-pages-preview
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -63,16 +66,6 @@ jobs:
         with:
           path: build/web
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4

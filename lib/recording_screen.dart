@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'services/audio_recording_service.dart';
+import 'services/live_pitch_detector.dart';
 import 'services/audio_file_access.dart';
 import 'services/audio_effects_service.dart';
 import 'services/audio_pitch_analyzer.dart';
 import 'services/lrc_parser.dart';
 import 'services/sargam_singing_engine.dart';
 import 'widgets/sargam_pitch_bar.dart';
+import 'widgets/sargam_pitch_line_control.dart';
 import 'services/audio_mixer_service.dart';
 import 'live_voice_effect_sheet.dart';
 import 'simple_save_publish_screen.dart';
@@ -52,6 +55,9 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
 
   final ScrollController _lyricsScroll = ScrollController();
   final AudioRecordingService _audio = AudioRecordingService();
+  final LivePitchDetector _livePitchDetector = const LivePitchDetector();
+  final ValueNotifier<double?> _liveMidiPitch = ValueNotifier<double?>(null);
+  StreamSubscription<Uint8List>? _pitchSubscription;
   final AudioPlayer _musicPlayer = AudioPlayer();
   late final SargamSingingEngine _singingEngine = SargamSingingEngine(master: _musicPlayer);
   Timer? _timer;
@@ -69,6 +75,11 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   void initState() {
     super.initState();
     _lyrics = LrcParser.parse(widget.lyricsLrc ?? '');
+    // Consume PCM frames from the same recorder that saves the WAV file.
+    // Web currently supplies an empty stream and keeps the visual fallback.
+    _pitchSubscription = _audio.pcmStream.listen((frame) {
+      _liveMidiPitch.value = _livePitchDetector.detectMidi(frame, sampleRate: 48000);
+    }, onError: (_) => _liveMidiPitch.value = null);
     // Drive lyric highlighting from the backing track's real playback clock.
     // A one-second wall clock drifts when audio buffers or the user seeks.
     _musicPlayer.createPositionStream(minPeriod: const Duration(milliseconds: 50), maxPeriod: const Duration(milliseconds: 100)).listen(_syncLyricsToPosition);
@@ -338,6 +349,8 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     _lyricsScroll.dispose();
     _musicPlayer.dispose();
     _singingEngine.dispose();
+    _pitchSubscription?.cancel();
+    _liveMidiPitch.dispose();
     _audio.dispose();
     super.dispose();
   }
@@ -494,21 +507,12 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 4),
-        if (widget.pitchMap.isNotEmpty)
-          SargamPitchBar(player: _musicPlayer, pitchMap: widget.pitchMap, height: 76)
-        else
-          Container(
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0xCC090B14),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white10),
-            ),
-            child: const Text('Song pitch guide will appear here when pitch data is available',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: muted, fontSize: 9)),
-          ),
+        SargamPitchLineControl(
+          player: _musicPlayer,
+          pitchMap: widget.pitchMap,
+          liveMidiPitch: _liveMidiPitch,
+          height: 68,
+        ),
         const SizedBox(height: 8),
         Expanded(child: ShaderMask(
           shaderCallback: (rect) => const LinearGradient(
