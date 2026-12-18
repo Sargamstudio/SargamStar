@@ -2297,6 +2297,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 final currentUser = Supabase.instance.client.auth.currentUser;
                 final metadata = currentUser?.userMetadata ?? const <String, dynamic>{};
                 return PartySingingAudienceOverlay(session: session, currentUserId: uid, currentUserName: metadata['display_name'] as String? ?? 'Singer', currentUserAvatar: metadata['avatar_url'] as String?, service: _singingSessions, onJoin: () async {
+                  _activeSingingSessionId = session.sessionId;
                   await _voiceService.prepareSoloMicrophone(); await _voiceService.connect(widget.room.dbId);
                   await _voiceService.setMicrophoneEnabled(true); if (mounted) setState(() => _micOn = true);
                 });
