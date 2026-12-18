@@ -61,7 +61,7 @@ class _SyncedLyricsSweepState extends State<SyncedLyricsSweep> {
           _lastActive = active;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!_scroll.hasClients || active < 0) return;
-            final target = (active * 52.0 - 90.0).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
+            final target = (active * 52.0 + 26.0 - _scroll.position.viewportDimension / 2).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
             _scroll.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
           });
         }
