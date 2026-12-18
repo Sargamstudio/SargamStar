@@ -61,7 +61,7 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
        CircularProgressIndicator(value:_seconds/9,strokeWidth:3,color:const Color(0xFFFFD36A),backgroundColor:Colors.white24),
        const Icon(Icons.mic,color:Colors.white,size:18)])),
       const SizedBox(width:8),Text(_busy?'Joining…':'JOIN COLLAB · $_seconds',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10))
-     ])))));
+     ]))));
   }
   if(!s.isSinging)return const SizedBox.shrink();
   return Align(alignment:Alignment.bottomRight,child:Padding(padding:const EdgeInsets.only(right:14,bottom:190),
