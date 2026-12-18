@@ -237,18 +237,19 @@ class _NobleMiniProfilePopupState extends State<NobleMiniProfilePopup>
   @override void dispose(){_clock.dispose();super.dispose();}
   @override Widget build(BuildContext context) {
     final colors=nobleTierColors[widget.tier];
-    if(colors==null) return widget.child;
+    final content = DecoratedBox(
+      decoration:BoxDecoration(color:const Color(0xFF21172D),
+        borderRadius:BorderRadius.circular(20)),
+      child:widget.child,
+    );
+    if(colors==null) return content;
     return AnimatedBuilder(animation:_clock,builder:(context,_)=>Stack(
       clipBehavior:Clip.none,children:[
         Positioned.fill(child:IgnorePointer(child:CustomPaint(
           painter:PopupPerimeterFirePainter(colors,_clock.value),
           child:const SizedBox.expand(),
         ))),
-        Padding(padding:const EdgeInsets.all(9),child:DecoratedBox(
-          decoration:BoxDecoration(color:const Color(0xFF21172D),
-            borderRadius:BorderRadius.circular(20)),
-          child:widget.child,
-        )),
+        Padding(padding:const EdgeInsets.all(9),child:content),
       ],
     ));
   }
