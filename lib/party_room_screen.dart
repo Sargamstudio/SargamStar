@@ -1774,6 +1774,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     final role = _memberRoles[userId] ?? 'Member';
                     final items = <PopupMenuEntry<String>>[];
                     if (_canManageRoles && !isSelf) {
+                      final occupiedSeat = _seats.indexWhere((seat) => seat?.userId == userId);
+                      if (occupiedSeat >= 0) {
+                        final locked = _lockedSeatNumbers.contains(occupiedSeat + 1);
+                        items.add(PopupMenuItem(value: locked ? 'unlock_seat' : 'lock_seat',
+                          child: Text(locked ? 'Unlock Mic Seat' : 'Lock Mic Seat')));
+                      }
                       if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Co-owner' ? 'remove_co_owner' : 'set_co_owner', child: Text(role == 'Co-owner' ? 'Remove Co-Owner' : 'Set as Co-Owner')));
                       if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Admin' ? 'remove_admin' : 'set_admin', child: Text(role == 'Admin' ? 'Remove Admin' : 'Set as Admin')));
                       if (_myRole == 'Owner') items.add(PopupMenuItem(value: role == 'Lead Singer' ? 'remove_lead_singer' : 'set_lead_singer', child: Text(role == 'Lead Singer' ? 'Remove Lead Singer' : 'Set as Lead Singer')));
@@ -1933,6 +1939,19 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
 
   Future<void> _runMiniProfileAction(String userId, String name, String action, Map<String, dynamic> profile) async {
     try {
+      if (action == 'lock_seat' || action == 'unlock_seat') {
+        final seatIndex = _seats.indexWhere((seat) => seat?.userId == userId);
+        if (seatIndex >= 0) {
+          final locked = action == 'lock_seat';
+          await _partyService.setSeatLocked(widget.room.dbId, seatIndex + 1, locked);
+          if (mounted) setState(() {
+            if (locked) { _lockedSeatNumbers.add(seatIndex + 1); }
+            else { _lockedSeatNumbers.remove(seatIndex + 1); }
+          });
+          if (mounted) _info(locked ? 'Mic seat locked.' : 'Mic seat unlocked.');
+        }
+        return;
+      }
       if (action == 'report') {
         final reason = await showDialog<String>(context: context, builder: (d) => AlertDialog(
           backgroundColor: _partyPanel, title: const Text('Report User', style: TextStyle(color: Colors.white)),
