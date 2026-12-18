@@ -8,15 +8,15 @@ class PartySingingAudienceOverlay extends StatefulWidget {
  const PartySingingAudienceOverlay({super.key,required this.session,required this.currentUserId,required this.service,this.currentUserName='Singer',this.currentUserAvatar,this.onJoin});
  final PartySingingSession session; final String currentUserId,currentUserName;
  final String? currentUserAvatar;
- final PartySingingSessionService service; final VoidCallback? onJoin;
+ final PartySingingSessionService service; final Future<void> Function()? onJoin;
  @override State<PartySingingAudienceOverlay> createState()=>_PartySingingAudienceOverlayState();
 }
 class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverlay>{
- Timer? _timer,_performanceTimer,_resultTimer; int _seconds=9; bool _busy=false,_voted=false,_showResult=true; String? _votedFor;
+ Timer? _timer,_performanceTimer,_resultTimer; int _seconds=9; bool _busy=false,_voted=false,_showResult=true,_hideResult=false; String? _votedFor;
  @override void initState(){super.initState();_refreshVote();_tick();_startPerformanceTimer();if(widget.session.isEnded){_resultTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>_showResult=false);});}}
  @override void didUpdateWidget(covariant PartySingingAudienceOverlay old){
   super.didUpdateWidget(old);
-  if(old.session.sessionId!=widget.session.sessionId){_voted=false;_votedFor=null;_showResult=true;_resultTimer?.cancel();_refreshVote();}
+  if(old.session.sessionId!=widget.session.sessionId){_voted=false;_votedFor=null;_showResult=true;_hideResult=false;_resultTimer?.cancel();_refreshVote();}
   if(widget.session.isEnded && !old.session.isEnded){_showResult=true;_resultTimer=Timer(const Duration(seconds:3),(){if(mounted)setState(()=>_showResult=false);});}
   _tick();
   _startPerformanceTimer();
@@ -33,16 +33,16 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
   }
   check();_performanceTimer=Timer.periodic(const Duration(milliseconds:500),(_)=>check());
  }
- Widget _buildResultCard(PartySingingSession s,String? winner){
+ Widget _buildResultCard(PartySingingSession s,String? winner,bool visible){
   return Align(alignment:Alignment.bottomCenter,child:Padding(padding:const EdgeInsets.only(bottom:188,left:18,right:18),
-   child:AnimatedOpacity(opacity:1,duration:const Duration(milliseconds:150),child:Container(
+   child:AnimatedOpacity(opacity:visible?1:0,duration:const Duration(milliseconds:150),child:AnimatedScale(scale:visible?1:.92,duration:const Duration(milliseconds:150),child:Container(
     padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xF2211930),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFFFD36A))),
     child:Column(mainAxisSize:MainAxisSize.min,children:[
      const Text('PERFORMANCE RESULT',style:TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),
      Text(s.songTitle,style:const TextStyle(color:Colors.white,fontSize:11)),
-     Text('\u0024{s.primarySingerName}: \u0024{s.primaryVotes} votes • \u0024{s.partnerSingerName??'Solo'}: \u0024{s.partnerVotes} votes',style:const TextStyle(color:Colors.white70,fontSize:10)),
+     Text(s.isCollab ? '\u0024{s.primarySingerName}: \u0024{s.primaryVotes} • \u0024{s.partnerSingerName??'Partner'}: \u0024{s.partnerVotes}' : 'Votes: \u0024{s.primaryVotes}',style:const TextStyle(color:Colors.white70,fontSize:10)),
      if(winner!=null)Text('♛ \u0024winner WINS',style:const TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900)),
-    ])))));
+    ]))))));
  }
  void _tick(){
   _timer?.cancel(); final s=widget.session;
@@ -67,7 +67,7 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
   try{
    final u=widget.service;
    final ok=await u.claimPartner(widget.session.sessionId,name:widget.currentUserName,avatar:widget.currentUserAvatar);
-   if(ok)widget.onJoin?.call();
+   if(ok)await widget.onJoin?.call();
    else if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Collab spot is no longer available')));
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Join failed: $e')));}
   finally{if(mounted)setState(()=>_busy=false);}
@@ -76,7 +76,7 @@ class _PartySingingAudienceOverlayState extends State<PartySingingAudienceOverla
  @override Widget build(BuildContext context){
   final s=widget.session,uid=widget.currentUserId;
   if(uid==s.primarySingerId||uid==s.partnerSingerId||s.status=='waiting')return const SizedBox.shrink();
-   if(s.isEnded){if(!_showResult)return const SizedBox.shrink();final winner=s.primaryVotes==s.partnerVotes?null:(s.primaryVotes>s.partnerVotes?s.primarySingerName:(s.partnerSingerName??'Partner'));return _buildResultCard(s,winner);}
+   if(s.isEnded){if(_hideResult)return const SizedBox.shrink();final winner=s.primaryVotes==s.partnerVotes?null:(s.primaryVotes>s.partnerVotes?s.primarySingerName:(s.partnerSingerName??'Partner'));return _buildResultCard(s,winner,_showResult);}
   if(s.isCountdown){
    if(!s.isCollab||s.partnerSingerId!=null||uid==s.primarySingerId)return const SizedBox.shrink();
    return Align(alignment:Alignment.bottomRight,child:Padding(padding:const EdgeInsets.only(right:16,bottom:194),
