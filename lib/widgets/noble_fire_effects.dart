@@ -169,14 +169,16 @@ class _NobleFireAvatarFrameState extends State<NobleFireAvatarFrame>
     final colors=nobleTierColors[widget.tier];
     if(colors==null) return SizedBox(width:widget.size,height:widget.size,child:ClipOval(child:widget.avatar));
     return SizedBox(width:widget.size,height:widget.size,
-      child:AnimatedBuilder(animation:_clock,builder:(context,_)=>Stack(
-        alignment:Alignment.center,clipBehavior:Clip.none,children:[
-          RepaintBoundary(child:IgnorePointer(child:CustomPaint(size:Size.square(widget.size),
-            painter:_AvatarFireFramePainter(colors,_clock.value)))),
-          SizedBox(width:widget.size*.61,height:widget.size*.61,
-            child:ClipOval(child:widget.avatar)),
-        ],
-      )),
+      child:AnimatedBuilder(animation:_clock,
+        child:SizedBox(width:widget.size*.61,height:widget.size*.61,
+          child:ClipOval(child:widget.avatar)),
+        builder:(context,avatar)=>Stack(
+          alignment:Alignment.center,clipBehavior:Clip.none,children:[
+            RepaintBoundary(child:IgnorePointer(child:CustomPaint(size:Size.square(widget.size),
+              painter:_AvatarFireFramePainter(colors,_clock.value)))),
+            avatar!,
+          ],
+        )),
     );
   }
 }
@@ -249,13 +251,13 @@ class _NobleMiniProfilePopupState extends State<NobleMiniProfilePopup>
       child:widget.child,
     );
     if(colors==null) return content;
-    return AnimatedBuilder(animation:_clock,builder:(context,_)=>Stack(
+    return AnimatedBuilder(animation:_clock,child:content,builder:(context,card)=>Stack(
       clipBehavior:Clip.none,children:[
         Positioned.fill(child:RepaintBoundary(child:IgnorePointer(child:CustomPaint(
           painter:PopupPerimeterFirePainter(colors,_clock.value),
           child:const SizedBox.expand(),
         )))),
-        Padding(padding:const EdgeInsets.all(9),child:content),
+        Padding(padding:const EdgeInsets.all(9),child:card!),
       ],
     ));
   }
