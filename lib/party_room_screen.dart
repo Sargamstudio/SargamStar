@@ -1043,6 +1043,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _giftAnimationQueue.dispose();
     _angelWingTimer?.cancel();
     _presenceTimer?.cancel();
+    final activeSessionId = _activeSingingSessionId;
+    if (activeSessionId != null) { unawaited(_singingSessions.end(activeSessionId).catchError((_) {})); }
     _partyService.leaveRoom(widget.room.dbId);
     if (UserSession.instance.roomId == widget.room.id) {
       UserSession.instance.setRoomId('');
@@ -2274,7 +2276,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               Positioned.fill(child: StreamBuilder<PartySingingSession?>(stream: _singingSessions.watchRoom(widget.room.dbId), builder: (context, snapshot) {
                 final session = snapshot.data; final uid = Supabase.instance.client.auth.currentUser?.id;
                 if (session == null || uid == null) return const SizedBox.shrink();
-                return PartySingingAudienceOverlay(session: session, currentUserId: uid, service: _singingSessions, onJoin: () async {
+                final currentUser = Supabase.instance.client.auth.currentUser;
+                final metadata = currentUser?.userMetadata ?? const <String, dynamic>{};
+                return PartySingingAudienceOverlay(session: session, currentUserId: uid, currentUserName: metadata['display_name'] as String? ?? 'Singer', currentUserAvatar: metadata['avatar_url'] as String?, service: _singingSessions, onJoin: () async {
                   await _voiceService.prepareSoloMicrophone(); await _voiceService.connect(widget.room.dbId);
                   await _voiceService.setMicrophoneEnabled(true); if (mounted) setState(() => _micOn = true);
                 });
