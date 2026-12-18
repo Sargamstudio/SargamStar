@@ -1336,8 +1336,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final seat = _seats[index];
     final seatNumber = index + 1;
     final isLocked = _lockedSeatNumbers.contains(seatNumber);
-    if (seat != null) {
-      // Any tap on an occupied mic seat opens the same Mini-Profile popup.
+    if (seat != null && seat.userId != Supabase.instance.client.auth.currentUser?.id) {
+      // Any tap on another occupied mic seat opens the same Mini-Profile popup.
       // Moderator actions remain available from the popup's three-dot menu.
       unawaited(_showUserCard(index));
       return;
