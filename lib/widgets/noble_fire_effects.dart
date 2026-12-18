@@ -12,9 +12,9 @@ bool isNobleTier(String? tier) => tier != null && nobleTierColors.containsKey(ti
 
 String nobleTierForEffectCode(String? code) => switch (code) {
   'celestial_dragon' => 'noble_1',
-  'cosmic_rocket' => 'noble_2',
+  'cyber_phoenix' => 'noble_2',
   'cyber_mecha' => 'noble_3',
-  'cyber_phoenix' => 'noble_4',
+  'cosmic_rocket' => 'noble_4',
   _ => 'none',
 };
 
@@ -93,25 +93,31 @@ class _NobleCrestPainter extends CustomPainter {
   final List<Color> colors; final double t;
   @override
   void paint(Canvas canvas, Size size) {
-    final r = Rect.fromLTWH(2, 3, size.width - 4, size.height - 5);
-    final path = Path()
-      ..moveTo(r.center.dx, r.top)
-      ..lineTo(r.right, r.top + 4)
-      ..lineTo(r.right - 1, r.bottom - 4)
-      ..lineTo(r.center.dx, r.bottom)
-      ..lineTo(r.left + 1, r.bottom - 4)
-      ..lineTo(r.left, r.top + 4)..close();
-    canvas.drawShadow(path, colors.first, 4, true);
-    canvas.drawPath(path, Paint()..shader=LinearGradient(
-      begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Colors.white, colors.first, colors.last],
-    ).createShader(r));
-    canvas.drawPath(path, Paint()..color=Colors.white.withOpacity(.75)
+    final w=size.width,h=size.height,cx=w/2;
+    final top=Path()..moveTo(cx,1.5)..lineTo(w-2,6.5)..lineTo(cx,11.5)..lineTo(2,6.5)..close();
+    final left=Path()..moveTo(2,6.5)..lineTo(cx,11.5)..lineTo(cx, h-1.5)..lineTo(2, h-6)..close();
+    final right=Path()..moveTo(w-2,6.5)..lineTo(cx,11.5)..lineTo(cx,h-1.5)..lineTo(w-2,h-6)..close();
+    canvas.drawShadow(Path()..addPath(top,Offset.zero)..addPath(left,Offset.zero)..addPath(right,Offset.zero),
+      colors.last,4,true);
+    canvas.drawPath(top,Paint()..shader=LinearGradient(
+      begin:Alignment.topCenter,end:Alignment.bottomCenter,
+      colors:[Colors.white,colors.first,colors[1%colors.length]],
+    ).createShader(top.getBounds()));
+    canvas.drawPath(left,Paint()..shader=LinearGradient(
+      begin:Alignment.topLeft,end:Alignment.bottomRight,
+      colors:[colors.first,colors.last],
+    ).createShader(left.getBounds()));
+    canvas.drawPath(right,Paint()..shader=LinearGradient(
+      begin:Alignment.topRight,end:Alignment.bottomLeft,
+      colors:[colors[1%colors.length],colors.last],
+    ).createShader(right.getBounds()));
+    final edge=Paint()..color=Colors.white.withOpacity(.78)
+      ..style=PaintingStyle.stroke..strokeWidth=.55;
+    canvas.drawPath(top,edge); canvas.drawPath(left,edge); canvas.drawPath(right,edge);
+    final glint=Path()..moveTo(cx,2.5)..lineTo(w-4,6.5);
+    canvas.drawPath(glint,Paint()..color=Colors.white.withOpacity(.65)
       ..style=PaintingStyle.stroke..strokeWidth=.7);
-    final shine = Path()..moveTo(r.left+3,r.top+3)
-      ..lineTo(r.center.dx,r.top+1)..lineTo(r.center.dx-1,r.bottom-3)..close();
-    canvas.drawPath(shine, Paint()..color=Colors.white.withOpacity(.32));
-    canvas.drawCircle(r.center, 1.5 + math.sin(t*math.pi*2)*.35,
+    canvas.drawCircle(Offset(cx, h*.64), 1.25+math.sin(t*math.pi*2)*.25,
       Paint()..color=Colors.white.withOpacity(.95));
   }
   @override bool shouldRepaint(covariant _NobleCrestPainter old) => old.t != t || old.colors != colors;
