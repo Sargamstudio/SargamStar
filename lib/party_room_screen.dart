@@ -1738,13 +1738,15 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final level = (profile['account_level'] as num?)?.toInt() ?? 1;
       final stars = (profile['user_stars'] as num?)?.toInt() ?? 0;
       final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
+      final nobleTier = profile['equipped_noble_tier']?.toString() ?? 'none';
       var isFollowing = profile['is_following'] == true;
       final isSelf = userId == Supabase.instance.client.auth.currentUser?.id;
       await showDialog<void>(context: context, builder: (dialog) => StatefulBuilder(
         builder: (dialog, refresh) => Dialog(
-          backgroundColor: const Color(0xFF21172D),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          child: SingleChildScrollView(child: Padding(
+          child: NobleMiniProfilePopup(tier: nobleTier, child: SingleChildScrollView(child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
@@ -1806,12 +1808,16 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               Align(alignment: Alignment.centerRight, child: IconButton(
                 icon: const Icon(Icons.copy, color: Colors.white70, size: 16),
                 onPressed: () { Clipboard.setData(ClipboardData(text: profile['sid']?.toString() ?? userId)); _info('UID copied'); })),
-              Wrap(alignment: WrapAlignment.center, children: [
-                if (profile['gender'] != null || profile['age'] != null)
-                  _profilePill('${profile['gender'] ?? '—'} · ${profile['age'] ?? '—'}', Colors.pinkAccent),
-                _profilePill('Lv.$level', Colors.lightBlueAccent, icon: Icons.diamond),
-                if (vip > 0) _profilePill('VIP $vip', const Color(0xFFFFC857), icon: Icons.workspace_premium),
-              ]),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _profilePill('Lv.$level', Colors.lightBlueAccent, icon: Icons.diamond),
+                  if (vip > 0) _profilePill('VIP $vip', const Color(0xFFFFC857), icon: Icons.workspace_premium),
+                  if (family != null)
+                    _profilePill((family['tag'] ?? family['name'] ?? 'Family').toString(),
+                      Colors.purpleAccent, icon: Icons.groups),
+                ]),
+              ),
               if ((profile['bio'] as String? ?? '').trim().isNotEmpty)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(profile['bio'] as String, textAlign: TextAlign.center,
@@ -1824,8 +1830,6 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 Container(width: 1, height: 38, color: Colors.white24),
                 _profileStat('Received ★', '★ $stars'),
               ]),
-              if (family != null) Padding(padding: const EdgeInsets.only(top: 10),
-                child: _profilePill('${family['tag'] ?? family['name'] ?? ''}', Colors.purpleAccent, icon: Icons.groups)),
               const SizedBox(height: 14),
               if (!isSelf) Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
                 _profileAction(isFollowing ? 'Following' : 'Follow', isFollowing ? Icons.person_remove : Icons.person_add, () async {
@@ -1875,7 +1879,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                   ])),
               ],
             ]),
-          )),
+          ))),
         ),
       ));
     } catch (e) { if (mounted) _info('Could not load singer profile: $e'); }
