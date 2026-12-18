@@ -190,6 +190,7 @@ class PartyService {
     String requesterName,
     SongCatalogItem song, {
     bool startPlayback = false,
+    String singingMode = 'solo',
   }) async {
     final cleanName = requesterName.trim().isEmpty ? 'Singer' : requesterName.trim();
     final rawLyrics = (song.lyrics ?? song.lyricsLrc ?? '').trim();
@@ -210,6 +211,7 @@ class PartyService {
       'auto_synced_lrc': syncedLrc.isEmpty ? null : syncedLrc,
       'cover_path': song.coverPath,
       'duration_seconds': song.durationSeconds,
+      'singing_mode': singingMode == 'collab' ? 'collab' : 'solo',
       if (startPlayback) 'playback_started_at': DateTime.now().toUtc().add(const Duration(seconds: 5)).toIso8601String(),
       'status': 'queued',
     });
