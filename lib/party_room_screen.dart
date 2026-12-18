@@ -1635,7 +1635,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     ]),
   );
 
-  Widget _buildRoomIdentityBanner(Map<String, dynamic> profile, String role, {required bool isOwner}) {
+  Widget _buildRoomIdentityBanner(Map<String, dynamic> profile, String role, {required bool isOwner, bool miniProfile = false}) {
     final name = (profile['display_name'] as String?)?.trim().isNotEmpty == true
         ? (profile['display_name'] as String).trim()
         : (profile['username'] as String? ?? 'Singer');
@@ -1647,12 +1647,14 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final received = (profile['user_stars'] as num?)?.toInt() ?? 0;
     final sid = profile['sid']?.toString() ?? '';
     final roles = <Widget>[];
-    if (isOwner) {
-      roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8), icon: Icons.workspace_premium_rounded));
-    } else if (role == 'Admin') {
-      roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E), icon: Icons.shield_rounded));
-    } else if (role == 'Lead Singer') {
-      roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7), icon: Icons.mic_rounded));
+    if (!miniProfile) {
+      if (isOwner) {
+        roles.add(_roomRoleBadge('Owner', const Color(0xFF13B9C8), icon: Icons.workspace_premium_rounded));
+      } else if (role == 'Admin') {
+        roles.add(_roomRoleBadge('Admin', const Color(0xFFFF765E), icon: Icons.shield_rounded));
+      } else if (role == 'Lead Singer') {
+        roles.add(_roomRoleBadge('Lead Singer', const Color(0xFF9637B7), icon: Icons.mic_rounded));
+      }
     }
     final photo = CircleAvatar(
       radius: 30, backgroundColor: const Color(0xFF49365F),
@@ -1690,7 +1692,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             style: const TextStyle(color: Color(0xFF656A78), fontSize: 10, fontWeight: FontWeight.w600)),
           const SizedBox(height: 5),
           Wrap(spacing: 4, runSpacing: 4, children: [
-            ...roles, _roomRoleBadge('💎 $diamonds', const Color(0xFF4564B8)),
+            ...roles,
+            if (!miniProfile) _roomRoleBadge('💎 $diamonds', const Color(0xFF4564B8)),
           ]),
           const SizedBox(height: 5),
           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1799,7 +1802,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                     ),
                   ),
                 ),
-              _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? 'Member', isOwner: userId == widget.room.hostUserId),
+              _buildRoomIdentityBanner(profile, _memberRoles[userId] ?? 'Member', isOwner: userId == widget.room.hostUserId, miniProfile: true),
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: Text(
                 'UID: ${profile['sid'] ?? userId.substring(0, 8)}',
