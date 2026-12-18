@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/vocal_sync_line.dart';
 
 class SongUploadResult {
   const SongUploadResult({required this.songId, required this.audioPath, this.coverPath});
@@ -53,6 +54,15 @@ class SongUploadService {
     final uploadedPaths = <String>[];
     final rawLyrics = lyrics.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
     final timestamped = RegExp(r'\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]').hasMatch(rawLyrics);
+    if (vocalSyncLines.isNotEmpty) {
+      final sourceLines = rawLyrics.split('\\n');
+      if (vocalSyncLines.length != sourceLines.length ||
+          vocalSyncLines.any((line) => !line.isValid) ||
+          List.generate(sourceLines.length, (i) => vocalSyncLines[i].text)
+              .asMap().entries.any((entry) => entry.value != sourceLines[entry.key])) {
+        throw ArgumentError('Exact vocal timings must match every original lyric line in order.');
+      }
+    }
 
     try {
       onStage?.call('Uploading karaoke instrumental…');
@@ -91,6 +101,7 @@ class SongUploadService {
         'original_audio_path': originalAudioPath,
         'sync_status': rawLyrics.isEmpty || timestamped ? 'pending' : 'processing',
         'pitch_map': [],
+        if (vocalSyncLines.isNotEmpty) 'vocal_sync_lines': vocalSyncLines.map((line) => line.toJson()).toList(),
         'cover_path': coverPath,
         'uploaded_by': user.id,
         'uploaded_by_name': uploaderName.trim().isEmpty ? 'Sargam Singer' : uploaderName.trim(),
