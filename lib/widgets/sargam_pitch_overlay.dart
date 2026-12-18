@@ -160,8 +160,8 @@ class _PitchOverlayPainter extends CustomPainter {
       final hit = hasLivePitch && positionMs >= line.vocalStartMs &&
         positionMs < line.vocalEndMs && (liveMidi - (36 + 48 * line.targetPitchLevel)).abs() <= .65;
       final rect = RRect.fromRectAndRadius(
-        Rect.fromLTRB(left.clamp(0.0, size.width), y - 3.5,
-          right.clamp(0.0, size.width), y + 3.5),
+        Rect.fromLTRB(left.clamp(0.0, size.width).toDouble(), y - 3.5,
+          right.clamp(0.0, size.width).toDouble(), y + 3.5),
         const Radius.circular(4),
       );
       canvas.drawRRect(rect, hit ? hitGlow : glow);
