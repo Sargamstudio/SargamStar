@@ -23,6 +23,10 @@ import 'services/upi_payment_service.dart';
 import 'diamond_withdraw_screen.dart';
 import 'admin_withdraw_screen.dart';
 import 'noble_store_screen.dart';
+import 'noble_center_screen.dart';
+import 'widgets/noble_animated_avatar_frame.dart';
+import 'widgets/noble_enhanced_name_widget.dart';
+import 'widgets/noble_honor_wall_bar.dart';
 import 'widgets/noble_identity_badge.dart';
 import 'widgets/noble_fire_effects.dart';
 import 'widgets/galaxy_cover_background.dart';
@@ -647,7 +651,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onTap: () => _showPhotoViewer(cover: false),
           borderRadius: BorderRadius.circular(50),
           child: isNobleTier(equippedNobleTier)
-              ? NobleFireAvatarFrame(tier: equippedNobleTier, size: 104, avatar: _avatar(36))
+              ? NobleAnimatedAvatarFrame(tier: equippedNobleTier, size: 104, avatar: _avatar(36))
               : hasActiveAvatarFrame
                   ? Stack(alignment: Alignment.center, children: [
                       Container(width: 88, height: 88, decoration: const BoxDecoration(
@@ -662,7 +666,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 13),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: NobleFireNickname(name: name, tier: equippedNobleTier, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
+          Flexible(child: NobleEnhancedNameWidget(name: name, tier: equippedNobleTier, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
           const SizedBox(width: 7),
           InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(6), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.edit_rounded, color: Colors.white, size: 15))),
         ]),
@@ -1309,6 +1313,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _familyCard(),
                       _shortcutGrid(),
+                      if (Supabase.instance.client.auth.currentUser != null)
+                        Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 2), child: NobleOwnedHonorWall(profileId: Supabase.instance.client.auth.currentUser!.id)),
+                      Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 4), child: SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NobleCenterScreen())), icon: const Icon(Icons.workspace_premium_rounded), label: const Text('ROYAL NOBLE CENTER'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9A6B18), side: const BorderSide(color: Color(0xFFD5AE5B)), padding: const EdgeInsets.symmetric(vertical: 12))))),
                       const SizedBox(height: 4),
                       _tabs(),
                       _tabContent(),

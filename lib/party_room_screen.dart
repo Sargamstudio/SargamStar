@@ -19,6 +19,9 @@ import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
 import 'widgets/noble_fire_effects.dart';
+import 'widgets/noble_animated_avatar_frame.dart';
+import 'widgets/noble_enhanced_name_widget.dart';
+import 'widgets/party_room_noble_chat_bubble.dart';
 import 'widgets/galaxy_cover_background.dart';
 import 'models/party_singing_session.dart';
 import 'services/party_singing_session_service.dart';
@@ -1670,7 +1673,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
     );
     final avatarVisual = isNobleTier(tier)
-        ? NobleFireAvatarFrame(tier: tier, size: 82, avatar: photo)
+        ? NobleAnimatedAvatarFrame(tier: tier, size: 82, avatar: photo)
         : SizedBox(width: 76, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
             Container(width: 68, height: 68,
               decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
@@ -2212,7 +2215,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                               : null,
                         );
                         final avatarWidget = isNobleTier(tier)
-                            ? NobleFireAvatarFrame(tier: tier, size: 42, avatar: photo)
+                            ? NobleAnimatedAvatarFrame(tier: tier, size: 42, avatar: photo)
                             : SizedBox(
                                 width: 42,
                                 height: 42,
@@ -2976,7 +2979,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             : null),
     );
     final portrait = occupied && isNobleTier(tier)
-        ? NobleFireAvatarFrame(tier: tier!, size: 82, avatar: photo)
+        ? NobleAnimatedAvatarFrame(tier: tier!, size: 82, avatar: photo)
         : Container(width: 56, height: 56,
             decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
               border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
@@ -3140,7 +3143,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 if (liveRole != null) TextSpan(text: '$liveRole  ',
                   style: const TextStyle(color: Color(0xFFFFC36C), fontSize: 10, fontWeight: FontWeight.w800)),
                 WidgetSpan(alignment: PlaceholderAlignment.middle,
-                  child: NobleFireNickname(name: '$displayName: ',
+                  child: NobleEnhancedNameWidget(name: '$displayName: ',
                     tier: nobleTier ?? 'none',
                     style: const TextStyle(color: Colors.white, fontSize: 11,
                       fontWeight: FontWeight.w900))),
@@ -3646,7 +3649,7 @@ class _SeatWidget extends StatelessWidget {
         : Icon(locked ? Icons.lock : Icons.workspace_premium,
             color: Colors.white54, size: size * .25);
     final avatarVisual = occupied && isNobleTier(nobleTier)
-        ? NobleFireAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
+        ? NobleAnimatedAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
         : Container(
             width: avatarSize, height: avatarSize,
             padding: EdgeInsets.all(size * .045),
@@ -3693,7 +3696,7 @@ class _SeatWidget extends StatelessWidget {
             ])),
           const SizedBox(height: 2),
           if (occupied)
-            NobleFireNickname(name: seat!.name, tier: nobleTier ?? 'none',
+            NobleEnhancedNameWidget(name: seat!.name, tier: nobleTier ?? 'none',
               style: const TextStyle(color: Colors.white, fontSize: 9,
                 height: 1.05, fontWeight: FontWeight.w700),
               textAlign: TextAlign.center)
