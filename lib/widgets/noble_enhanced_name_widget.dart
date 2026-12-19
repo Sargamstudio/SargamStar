@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'noble_animated_avatar_frame.dart';
 
 class NobleEnhancedNameWidget extends StatefulWidget{
- const NobleEnhancedNameWidget({super.key,required this.name,this.tier='none',this.style,this.showCrest=true,this.maxLines=1});
- final String name,tier;final TextStyle? style;final bool showCrest;final int maxLines;
+ const NobleEnhancedNameWidget({super.key,required this.name,this.tier='none',this.style,this.showCrest=true,this.maxLines=1,this.textAlign});
+ final String name,tier;final TextStyle? style;final bool showCrest;final int maxLines;final TextAlign? textAlign;
  @override State<NobleEnhancedNameWidget> createState()=>_NobleEnhancedNameWidgetState();
 }
 class _NobleEnhancedNameWidgetState extends State<NobleEnhancedNameWidget> with SingleTickerProviderStateMixin{
@@ -12,10 +12,10 @@ class _NobleEnhancedNameWidgetState extends State<NobleEnhancedNameWidget> with 
  @override void dispose(){_shine.dispose();super.dispose();}
  @override Widget build(BuildContext context){
   final colors=royalNobleColors[widget.tier];final style=widget.style??const TextStyle(fontWeight:FontWeight.w800);
-  if(colors==null)return Text(widget.name,maxLines:widget.maxLines,overflow:TextOverflow.ellipsis,style:style);
+  if(colors==null)return Text(widget.name,maxLines:widget.maxLines,overflow:TextOverflow.ellipsis,textAlign:widget.textAlign,style:style);
   return AnimatedBuilder(animation:_shine,builder:(context,_)=>Row(mainAxisSize:MainAxisSize.min,children:[
    if(widget.showCrest)Padding(padding:const EdgeInsets.only(right:5),child:CustomPaint(size:const Size(19,19),painter:_RoyalCrest(colors,_shine.value))),
-   Flexible(child:ShaderMask(blendMode:BlendMode.srcIn,shaderCallback:(r)=>LinearGradient(begin:Alignment(-1+2*_shine.value,0),end:Alignment(1+2*_shine.value,0),colors:[colors[1],colors.last,Colors.white,colors.first,colors[1]]).createShader(r),child:Text(widget.name,maxLines:widget.maxLines,overflow:TextOverflow.ellipsis,style:style.copyWith(color:Colors.white,shadows:[Shadow(color:colors.first.withOpacity(.85),blurRadius:7),const Shadow(color:Colors.black54,blurRadius:2)])))),
+   Flexible(child:ShaderMask(blendMode:BlendMode.srcIn,shaderCallback:(r)=>LinearGradient(begin:Alignment(-1+2*_shine.value,0),end:Alignment(1+2*_shine.value,0),colors:[colors[1],colors.last,Colors.white,colors.first,colors[1]]).createShader(r),child:Text(widget.name,maxLines:widget.maxLines,overflow:TextOverflow.ellipsis,textAlign:widget.textAlign,style:style.copyWith(color:Colors.white,shadows:[Shadow(color:colors.first.withOpacity(.85),blurRadius:7),const Shadow(color:Colors.black54,blurRadius:2)])))),
   ]));
  }
 }
