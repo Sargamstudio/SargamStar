@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'gift_animation_admin_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -629,6 +630,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(
                 userCoins: coins,
                 userDiamonds: diamonds,
+                isDeveloper: isDeveloper,
                 onCoinsChanged: (value) => setState(() => coins = value),
                 onDiamondsChanged: (value) => setState(() => diamonds = value),
               ))),
@@ -1363,12 +1365,14 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.userCoins,
     required this.userDiamonds,
+    required this.isDeveloper,
     required this.onCoinsChanged,
     required this.onDiamondsChanged,
   });
 
   final int userCoins;
   final int userDiamonds;
+  final bool isDeveloper;
   final ValueChanged<int> onCoinsChanged;
   final ValueChanged<int> onDiamondsChanged;
 
@@ -1589,6 +1593,12 @@ class SettingsScreen extends StatelessWidget {
             ));
           },
         ),
+        if (isDeveloper)
+          _group('DEVELOPER PANEL', [
+            _item(context, Icons.video_settings_rounded, 'Gift Video & Price Manager',
+              'Har gift ka alag MP4 upload karein aur coin price set karein',
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GiftAnimationAdminScreen()))),
+          ]),
         _group('CREATOR TOOLS', [
           _item(context, Icons.library_music_rounded,
             'Upload Song',
