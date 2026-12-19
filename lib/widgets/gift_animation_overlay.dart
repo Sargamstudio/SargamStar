@@ -3,6 +3,26 @@ import 'package:flutter/material.dart';
 import 'gift_animation_queue_manager.dart';
 import 'gift_combo_banner.dart';
 
+enum _GiftVisualType { roseBurst, royalCrown, sportsCar, goldenDragon, grandFireworks, classic }
+
+_GiftVisualType _giftVisualType(GiftEvent event) {
+  switch (event.giftCode.toLowerCase()) {
+    case 'red_rose':
+    case 'rose_bouquet':
+      return _GiftVisualType.roseBurst;
+    case 'royal_crown':
+      return _GiftVisualType.royalCrown;
+    case 'sports_car':
+      return _GiftVisualType.sportsCar;
+    case 'golden_dragon':
+      return _GiftVisualType.goldenDragon;
+    case 'fireworks':
+      return _GiftVisualType.grandFireworks;
+    default:
+      return _GiftVisualType.classic;
+  }
+}
+
 /// Full-screen, pointer-transparent gift spectacle. Each gift uses its own
 /// icon/code and deterministic motion seed so queued gifts never share state.
 class GiftAnimationOverlay extends StatefulWidget {
@@ -56,6 +76,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   @override
   Widget build(BuildContext context) {
     final e = widget.event;
+    final visualType = _giftVisualType(e);
     final luxury = e.coinPrice >= 500;
     final medium = e.coinPrice > 50 && e.coinPrice < 500;
     final size = MediaQuery.sizeOf(context);
@@ -109,6 +130,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
                             progress: t,
                             seed: seed,
                             luxury: luxury,
+                            visualType: visualType,
                           ),
                         ),
                         if (medium || luxury)
@@ -436,14 +458,95 @@ class _ReceiverTag extends StatelessWidget {
 }
 
 class _GiftParticlePainter extends CustomPainter {
-  const _GiftParticlePainter({required this.progress, required this.seed, required this.luxury});
+  const _GiftParticlePainter({required this.progress, required this.seed, required this.luxury, required this.visualType});
   final double progress;
   final int seed;
   final bool luxury;
+  final _GiftVisualType visualType;
+
+  void _paintSignatureEffect(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height * .43);
+    final p = progress.clamp(0.0, 1.0);
+    final fade = (1 - p * .72).clamp(0.0, 1.0);
+    final paint = Paint()..style = PaintingStyle.fill;
+    switch (visualType) {
+      case _GiftVisualType.roseBurst:
+        // Soft falling rose petals around the normal gift flight.
+        for (var i = 0; i < 34; i++) {
+          final phase = i * 2.399;
+          final x = (center.dx + math.sin(phase) * (35 + (i % 7) * 15) + math.sin(p * 5 + phase) * 18) % size.width;
+          final y = ((p * (size.height + 80) * (0.55 + (i % 5) * .12) + i * 29) % (size.height + 50)) - 25;
+          canvas.save();
+          canvas.translate(x, y);
+          canvas.rotate(math.sin(p * 7 + phase) * .9);
+          paint.color = (i.isEven ? const Color(0xFFFF668F) : const Color(0xFFFFC0D0)).withValues(alpha: fade);
+          canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 7 + i % 4, height: 13 + i % 5), paint);
+          canvas.restore();
+        }
+        break;
+      case _GiftVisualType.royalCrown:
+        // A rotating royal halo with bright jewel points.
+        final halo = Paint()..style = PaintingStyle.stroke..strokeWidth = 2
+          ..color = const Color(0xFFFFD76B).withValues(alpha: fade);
+        canvas.drawCircle(center, 72 + 12 * math.sin(p * math.pi * 2), halo);
+        for (var i = 0; i < 8; i++) {
+          final a = p * math.pi * 2 + i * math.pi / 4;
+          final point = center + Offset(math.cos(a) * 86, math.sin(a) * 86);
+          paint.color = i.isEven ? const Color(0xFFFFF1AE) : const Color(0xFFFF9B3D);
+          canvas.drawCircle(point, 2.5 + 1.5 * math.sin(p * math.pi * 4).abs(), paint);
+        }
+        break;
+      case _GiftVisualType.sportsCar:
+        // Fast horizontal speed lanes, kept behind the moving car icon.
+        for (var i = 0; i < 12; i++) {
+          final y = size.height * (.24 + i * .045);
+          final x = (p * size.width * 2.2 + i * 83) % (size.width + 100) - 50;
+          final streak = Paint()..color = const Color(0xFFFF754A).withValues(alpha: .12 + .24 * fade)
+            ..strokeWidth = 1.2 + (i % 3);
+          canvas.drawLine(Offset(x - 46, y), Offset(x + 12, y), streak);
+        }
+        break;
+      case _GiftVisualType.goldenDragon:
+        // Warm flame arcs and embers frame the dragon without covering room UI.
+        for (var i = 0; i < 26; i++) {
+          final a = i * math.pi * 2 / 26 + p * 1.7;
+          final radius = 88 + 18 * math.sin(p * math.pi * 3 + i);
+          final point = center + Offset(math.cos(a) * radius, math.sin(a) * radius);
+          paint.color = (i.isEven ? const Color(0xFFFFD36B) : const Color(0xFFFF713D)).withValues(alpha: fade);
+          canvas.drawCircle(point, 2 + (i % 4) * .7, paint);
+        }
+        final flame = Paint()..style = PaintingStyle.stroke..strokeWidth = 3
+          ..color = const Color(0xFFFF9A45).withValues(alpha: .35 * fade)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+        canvas.drawOval(Rect.fromCenter(center: center, width: 230 + p * 30, height: 290 + p * 30), flame);
+        break;
+      case _GiftVisualType.grandFireworks:
+        // Three staggered radial firework bursts.
+        for (var burst = 0; burst < 3; burst++) {
+          final local = ((p * 1.35 - burst * .28) / .72).clamp(0.0, 1.0);
+          if (local <= 0 || local >= 1) continue;
+          final origin = center + Offset((burst - 1) * size.width * .22, (burst - 1) * -48.0);
+          final radius = 18 + local * (72 + burst * 18);
+          final alpha = (1 - local) * fade;
+          for (var ray = 0; ray < 18; ray++) {
+            final a = ray * math.pi * 2 / 18 + burst * .3;
+            final end = origin + Offset(math.cos(a) * radius, math.sin(a) * radius);
+            final rayPaint = Paint()..color = (ray.isEven ? const Color(0xFFFFE9A6) : const Color(0xFFFF70B5)).withValues(alpha: alpha)
+              ..strokeWidth = 1.6..strokeCap = StrokeCap.round;
+            canvas.drawLine(origin, end, rayPaint);
+            canvas.drawCircle(end, 2.1, Paint()..color = rayPaint.color);
+          }
+        }
+        break;
+      case _GiftVisualType.classic:
+        break;
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..style = PaintingStyle.fill;
+    _paintSignatureEffect(canvas, size);
     final count = luxury ? 110 : 58;
     final center = Offset(size.width / 2, size.height / 2);
     for (var i = 0; i < count; i++) {
@@ -475,5 +578,5 @@ class _GiftParticlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GiftParticlePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.seed != seed || oldDelegate.luxury != luxury;
+      oldDelegate.progress != progress || oldDelegate.seed != seed || oldDelegate.luxury != luxury || oldDelegate.visualType != visualType;
 }
