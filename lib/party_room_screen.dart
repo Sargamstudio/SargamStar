@@ -3143,7 +3143,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 if (liveRole != null) TextSpan(text: '$liveRole  ',
                   style: const TextStyle(color: Color(0xFFFFC36C), fontSize: 10, fontWeight: FontWeight.w800)),
                 WidgetSpan(alignment: PlaceholderAlignment.middle,
-                  child: NobleFireNickname(name: '$displayName: ',
+                  child: NobleEnhancedNameWidget(name: '$displayName: ',
                     tier: nobleTier ?? 'none',
                     style: const TextStyle(color: Colors.white, fontSize: 11,
                       fontWeight: FontWeight.w900))),
