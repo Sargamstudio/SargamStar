@@ -651,7 +651,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onTap: () => _showPhotoViewer(cover: false),
           borderRadius: BorderRadius.circular(50),
           child: isNobleTier(equippedNobleTier)
-              ? NobleFireAvatarFrame(tier: equippedNobleTier, size: 104, avatar: _avatar(36))
+              ? NobleAnimatedAvatarFrame(tier: equippedNobleTier, size: 104, avatar: _avatar(36))
               : hasActiveAvatarFrame
                   ? Stack(alignment: Alignment.center, children: [
                       Container(width: 88, height: 88, decoration: const BoxDecoration(
