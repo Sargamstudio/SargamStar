@@ -1620,8 +1620,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Container(decoration: BoxDecoration(
       gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
       image: imageUrl == null || imageUrl.isEmpty ? null : DecorationImage(
-        image: CachedNetworkImageProvider(imageUrl, maxWidth: 150, maxHeight: 150), fit: BoxFit.cover,
-        colorFilter: const ColorFilter.mode(Colors.black38, BlendMode.darken),
+        // Keep the uploaded room wallpaper crisp on the full-screen room
+        // background instead of stretching a tiny 150px thumbnail.
+        image: CachedNetworkImageProvider(imageUrl), fit: BoxFit.cover,
+        // A light dark veil keeps chat/seats readable while the wallpaper
+        // remains clearly visible, like the classic StarMaker room.
+        colorFilter: const ColorFilter.mode(Color(0x26000000), BlendMode.darken),
       ),
     ));
   }
