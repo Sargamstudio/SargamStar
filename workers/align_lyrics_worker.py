@@ -205,18 +205,24 @@ def process_song(song: dict[str, Any], align_cache: dict[str, Any]) -> None:
 
 def main() -> None:
     align_cache: dict[str, Any] = {}
-    while True:
+    # Hosted CI runners are short-lived. Process a bounded number of songs,
+    # then exit cleanly so the scheduled workflow can pick up the next batch.
+    max_jobs = max(1, int(os.getenv("MAX_JOBS", "1")))
+    completed = 0
+    while completed < max_jobs:
         try:
             song = claim_next()
-            if song:
-                process_song(song, align_cache)
-            else:
-                time.sleep(POLL_SECONDS)
+            if not song:
+                log.info("No queued vocal alignment jobs.")
+                break
+            process_song(song, align_cache)
+            completed += 1
         except KeyboardInterrupt:
             break
         except Exception:
             log.exception("Worker polling error")
-            time.sleep(POLL_SECONDS)
+            break
+    log.info("CPU worker finished; processed %d job(s).", completed)
 
 
 if __name__ == "__main__":
