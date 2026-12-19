@@ -227,7 +227,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Keep Hidden'),
+                child: const Text('Save Lyrics for Later'),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
@@ -246,7 +246,7 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
         Navigator.of(context).pop(result.songId);
       } else {
         if (!mounted) return;
-        _notice('Song uploaded safely and remains hidden until sync is verified.');
+        _notice('Song uploaded and is available in the Songbook. Lyrics can be synced later.');
         Navigator.of(context).pop(result.songId);
       }
     } catch (e) {

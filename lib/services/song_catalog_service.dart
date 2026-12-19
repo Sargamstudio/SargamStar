@@ -71,7 +71,6 @@ class SongCatalogItem {
 class SongCatalogService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  // Hindi is the primary catalog. Other requested languages follow it.
   static const List<String> preferredLanguageOrder = [
     'hindi',
     'bhojpuri',
@@ -86,12 +85,10 @@ class SongCatalogService {
     return index < 0 ? preferredLanguageOrder.length : index;
   }
 
-  /// Loads only active tracks whose license metadata has been approved.
-  /// Hindi appears first, followed by the requested regional languages.
+  /// Returns every active catalog entry, including a user's own upload while
+  /// its optional lyric-sync step is still pending. License review must never
+  /// be used to hide a song from the uploader's song list.
   Future<List<SongCatalogItem>> loadSongs({String query = ''}) async {
-    // Fetch in pages instead of applying a hard 500-row ceiling. This keeps
-    // the catalog ready for the 500+ Hindi-track target as more licensed
-    // backing tracks are added to Supabase.
     const pageSize = 500;
     final songs = <SongCatalogItem>[];
     var offset = 0;
@@ -100,7 +97,6 @@ class SongCatalogService {
           .from('song_catalog')
           .select()
           .eq('is_active', true)
-          .eq('is_ready', true)
           .order('title')
           .range(offset, offset + pageSize - 1);
       songs.addAll(rows.map((row) =>
@@ -124,14 +120,13 @@ class SongCatalogService {
     ).toList(growable: false);
   }
 
-  /// Realtime catalog shared by Solo Studio and Party Room pickers.
-  /// The stream is ordered locally so all clients get deterministic A–Z order.
+  /// Realtime list for Solo and Party. Newly uploaded active songs appear
+  /// immediately, without waiting for lyrics to be synced or marked ready.
   Stream<List<SongCatalogItem>> watchSongs() {
     return _client
         .from('song_catalog')
         .stream(primaryKey: ['id'])
         .eq('is_active', true)
-        .eq('is_ready', true)
         .map((rows) {
           final songs = rows
               .map((row) => SongCatalogItem.fromJson(Map<String, dynamic>.from(row)))
@@ -147,8 +142,6 @@ class SongCatalogService {
   }
 
   Future<String> createAudioUrl(String audioPath) {
-    // Publicly hosted tracks with an approved open license can be streamed
-    // directly; uploaded private-bucket tracks still use short-lived URLs.
     final uri = Uri.tryParse(audioPath);
     if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
       return Future<String>.value(audioPath);
