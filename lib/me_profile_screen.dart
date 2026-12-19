@@ -7,6 +7,8 @@ import 'verified_singer_banner.dart';
 import 'profile_bottom_sheet.dart';
 import 'widgets/galaxy_cover_background.dart';
 import 'widgets/noble_fire_effects.dart';
+import 'widgets/noble_enhanced_name_widget.dart';
+import 'widgets/noble_animated_avatar_frame.dart';
 import 'widgets/noble_honor_badges.dart';
 
 /// Reusable 2020–2021-style Me screen. Connect these properties to the signed-in
@@ -81,11 +83,11 @@ class MeProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   isNobleTier(nobleTier)
-                      ? InkWell(onTap: onEditAvatar, child: NobleFireAvatarFrame(tier: nobleTier, size: 104, avatar: _avatarPhoto()))
+                      ? InkWell(onTap: onEditAvatar, child: NobleAnimatedAvatarFrame(tier: nobleTier, size: 104, avatar: _avatarPhoto()))
                       : _avatar(),
                   const SizedBox(height: 13),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    Flexible(child: NobleFireNickname(name: name, tier: nobleTier,
+                    Flexible(child: NobleEnhancedNameWidget(name: name, tier: nobleTier,
                       style: TextStyle(color: vipActive && vipLevel >= 1 ? vipRed : Colors.white,
                         fontSize: 19, fontWeight: FontWeight.w900))),
                     const SizedBox(width: 7),
