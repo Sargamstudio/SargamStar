@@ -19,6 +19,9 @@ import 'gift_bottom_sheet.dart';
 import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
 import 'widgets/noble_fire_effects.dart';
+import 'widgets/noble_animated_avatar_frame.dart';
+import 'widgets/noble_enhanced_name_widget.dart';
+import 'widgets/party_room_noble_chat_bubble.dart';
 import 'widgets/galaxy_cover_background.dart';
 import 'models/party_singing_session.dart';
 import 'services/party_singing_session_service.dart';
@@ -3646,7 +3649,7 @@ class _SeatWidget extends StatelessWidget {
         : Icon(locked ? Icons.lock : Icons.workspace_premium,
             color: Colors.white54, size: size * .25);
     final avatarVisual = occupied && isNobleTier(nobleTier)
-        ? NobleFireAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
+        ? NobleAnimatedAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
         : Container(
             width: avatarSize, height: avatarSize,
             padding: EdgeInsets.all(size * .045),
@@ -3693,7 +3696,7 @@ class _SeatWidget extends StatelessWidget {
             ])),
           const SizedBox(height: 2),
           if (occupied)
-            NobleFireNickname(name: seat!.name, tier: nobleTier ?? 'none',
+            NobleEnhancedNameWidget(name: seat!.name, tier: nobleTier ?? 'none',
               style: const TextStyle(color: Colors.white, fontSize: 9,
                 height: 1.05, fontWeight: FontWeight.w700),
               textAlign: TextAlign.center)
