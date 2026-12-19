@@ -100,8 +100,12 @@ class SongUploadService {
         'lyrics_lrc': timestamped ? rawLyrics : null,
         'auto_synced_lrc': timestamped ? rawLyrics : null,
         'original_audio_path': originalAudioPath,
-        'sync_status': 'syncing',
-        'is_ready': false,
+        // The worker polls only `processing`; never enqueue the unsupported
+        // `syncing` value. Songs without pending alignment are immediately ready.
+        'sync_status': rawLyrics.trim().isEmpty || timestamped || vocalSyncLines.isNotEmpty
+            ? 'ready'
+            : 'processing',
+        'is_ready': rawLyrics.trim().isEmpty || timestamped || vocalSyncLines.isNotEmpty,
         'pitch_map': [],
         if (vocalSyncLines.isNotEmpty) 'vocal_sync_lines': vocalSyncLines.map((line) => line.toJson()).toList(),
         'cover_path': coverPath,
