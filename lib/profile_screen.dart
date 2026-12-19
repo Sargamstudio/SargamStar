@@ -23,6 +23,9 @@ import 'services/upi_payment_service.dart';
 import 'diamond_withdraw_screen.dart';
 import 'admin_withdraw_screen.dart';
 import 'noble_store_screen.dart';
+import 'noble_center_screen.dart';
+import 'widgets/noble_animated_avatar_frame.dart';
+import 'widgets/noble_enhanced_name_widget.dart';
 import 'widgets/noble_identity_badge.dart';
 import 'widgets/noble_fire_effects.dart';
 import 'widgets/galaxy_cover_background.dart';
@@ -1309,6 +1312,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _familyCard(),
                       _shortcutGrid(),
+                      Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 4), child: SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NobleCenterScreen())), icon: const Icon(Icons.workspace_premium_rounded), label: const Text('ROYAL NOBLE CENTER'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9A6B18), side: const BorderSide(color: Color(0xFFD5AE5B)), padding: const EdgeInsets.symmetric(vertical: 12))))),
                       const SizedBox(height: 4),
                       _tabs(),
                       _tabContent(),
