@@ -7,17 +7,17 @@ class GiftEvent {
     required this.id, required this.sender, required this.receiver,
     required this.giftName, required this.giftIcon, required this.giftCode,
     required this.quantity, required this.coinPrice,
-    this.senderAvatarUrl, this.receiverAvatarUrl, this.comboCount = 1,
+    this.senderAvatarUrl, this.receiverAvatarUrl, this.animationVideoUrl, this.comboCount = 1,
   });
   final String id, sender, receiver, giftName, giftIcon, giftCode;
   final int quantity, coinPrice;
-  final String? senderAvatarUrl, receiverAvatarUrl;
+  final String? senderAvatarUrl, receiverAvatarUrl, animationVideoUrl;
   final int comboCount;
 
   GiftEvent copyWith({int? comboCount}) => GiftEvent(
     id:id,sender:sender,receiver:receiver,giftName:giftName,giftIcon:giftIcon,
     giftCode:giftCode,quantity:quantity,coinPrice:coinPrice,
-    senderAvatarUrl:senderAvatarUrl,receiverAvatarUrl:receiverAvatarUrl,
+    senderAvatarUrl:senderAvatarUrl,receiverAvatarUrl:receiverAvatarUrl,animationVideoUrl:animationVideoUrl,
     comboCount:comboCount ?? this.comboCount,
   );
 
@@ -34,6 +34,7 @@ class GiftEvent {
       coinPrice: readInt(payload['coin_price'], readInt(payload['gift_star_value'], fallbackPrice)).clamp(0, 100000000),
       senderAvatarUrl: payload['sender_avatar_url']?.toString(),
       receiverAvatarUrl: payload['receiver_avatar_url']?.toString(),
+      animationVideoUrl: payload['animation_video_url']?.toString(),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 import 'gift_animation_queue_manager.dart';
 import 'gift_combo_banner.dart';
 
@@ -19,6 +20,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   late final AnimationController _controller;
   bool _showSenderIntro = true;
   bool _finished = false;
+  VideoPlayerController? _videoController;
 
   // Gifts above 50 coins get a visible premium VFX sequence. Higher tiers
   // receive a longer celebration while the 1–50 coin gifts stay lightweight.
@@ -40,15 +42,45 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
           widget.onFinished();
         }
       });
-    Future<void>.delayed(const Duration(milliseconds: 600), () {
+    Future<void>.delayed(const Duration(milliseconds: 600), () async {
+      if (!mounted) return;
+      final url = widget.event.animationVideoUrl;
+      if (url != null && url.startsWith('https://')) {
+        try {
+          final video = VideoPlayerController.networkUrl(Uri.parse(url));
+          _videoController = video;
+          await video.initialize();
+          if (!mounted) return;
+          await video.setLooping(false);
+          video.addListener(_handleVideoProgress);
+          setState(() => _showSenderIntro = false);
+          await video.play();
+          return;
+        } catch (error) {
+          debugPrint('Gift MP4 playback failed; using built-in animation: $error');
+          await _videoController?.dispose();
+          _videoController = null;
+        }
+      }
       if (!mounted) return;
       setState(() => _showSenderIntro = false);
       _controller.forward();
     });
   }
 
+  void _handleVideoProgress() {
+    final video = _videoController;
+    if (_finished || video == null || !video.value.isInitialized) return;
+    if (video.value.position >= video.value.duration && !video.value.isPlaying) {
+      _finished = true;
+      widget.onFinished();
+    }
+  }
+
   @override
   void dispose() {
+    _videoController?.removeListener(_handleVideoProgress);
+    _videoController?.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -76,6 +108,20 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
                   giftIcon: e.giftIcon,
                   comboCount: e.quantity * e.comboCount,
                   senderAvatarUrl: e.senderAvatarUrl,
+                ),
+              )
+            else if (_videoController?.value.isInitialized == true)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox(
+                      width: _videoController!.value.size.width,
+                      height: _videoController!.value.size.height,
+                      child: VideoPlayer(_videoController!),
+                    ),
+                  ),
                 ),
               )
             else
