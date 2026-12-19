@@ -19,3 +19,15 @@ class _Medal extends StatelessWidget{const _Medal({required this.tier,required t
   const SizedBox(height:3),Text(royalNobleNames[tier]!,style:TextStyle(color:c.last,fontSize:compact?7:8,fontWeight:FontWeight.w900)),
  ]));}
 }
+
+class NobleOwnedHonorWall extends StatefulWidget{
+ const NobleOwnedHonorWall({super.key,required this.profileId});final String profileId;
+ @override State<NobleOwnedHonorWall> createState()=>_NobleOwnedHonorWallState();
+}
+class _NobleOwnedHonorWallState extends State<NobleOwnedHonorWall>{
+ List<String> _tiers=const [];bool _loading=true;
+ @override void initState(){super.initState();_load();}
+ @override void didUpdateWidget(covariant NobleOwnedHonorWall old){super.didUpdateWidget(old);if(old.profileId!=widget.profileId)_load();}
+ Future<void> _load()async{try{final rows=await Supabase.instance.client.from('noble_entry_effects').select('effect_code,expires_at').eq('user_id',widget.profileId);final now=DateTime.now().toUtc();final found=<String>{};for(final row in rows){if(DateTime.tryParse(row['expires_at']?.toString()??'')?.isAfter(now)!=true)continue;final code=row['effect_code']?.toString();final tier=switch(code){'celestial_dragon'=>'noble_1','cyber_phoenix'=>'noble_2','cyber_mecha'=>'noble_3','cosmic_rocket'=>'noble_4',_=>null};if(tier!=null)found.add(tier);}if(mounted)setState(()=>_tiers=found.toList());}catch(_){}finally{if(mounted)setState(()=>_loading=false);}}
+ @override Widget build(BuildContext context)=>_loading&&_tiers.isEmpty?const SizedBox.shrink():NobleHonorWallBar(unlockedTiers:_tiers);
+}
