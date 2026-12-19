@@ -665,7 +665,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 13),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: NobleFireNickname(name: name, tier: equippedNobleTier, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
+          Flexible(child: NobleEnhancedNameWidget(name: name, tier: equippedNobleTier, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
           const SizedBox(width: 7),
           InkWell(onTap: _editProfile, borderRadius: BorderRadius.circular(6), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.edit_rounded, color: Colors.white, size: 15))),
         ]),
