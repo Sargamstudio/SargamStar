@@ -1673,7 +1673,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 34) : null,
     );
     final avatarVisual = isNobleTier(tier)
-        ? NobleFireAvatarFrame(tier: tier, size: 82, avatar: photo)
+        ? NobleAnimatedAvatarFrame(tier: tier, size: 82, avatar: photo)
         : SizedBox(width: 76, height: 82, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
             Container(width: 68, height: 68,
               decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(
@@ -2215,7 +2215,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                               : null,
                         );
                         final avatarWidget = isNobleTier(tier)
-                            ? NobleFireAvatarFrame(tier: tier, size: 42, avatar: photo)
+                            ? NobleAnimatedAvatarFrame(tier: tier, size: 42, avatar: photo)
                             : SizedBox(
                                 width: 42,
                                 height: 42,
@@ -2979,7 +2979,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
             : null),
     );
     final portrait = occupied && isNobleTier(tier)
-        ? NobleFireAvatarFrame(tier: tier!, size: 82, avatar: photo)
+        ? NobleAnimatedAvatarFrame(tier: tier!, size: 82, avatar: photo)
         : Container(width: 56, height: 56,
             decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
               border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
