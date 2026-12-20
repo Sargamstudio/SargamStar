@@ -8,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
 import 'recording_screen.dart';
 import 'party_room_screen.dart';
-import 'moment_screen.dart';
+import 'reels_screen.dart';
 import 'message_screen.dart';
 import 'profile_screen.dart';
 import 'services/song_catalog_service.dart';
@@ -169,7 +169,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
   Widget _pageForIndex(int index) {
     switch (index) {
       case 0:
-        return const MomentScreen();
+        return const ReelsScreen();
       case 1:
         return const PartyScreen();
       case 2:
@@ -216,9 +216,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
         child: Row(
           children: [
             _NavItem(
-              icon: Icons.auto_awesome_outlined,
-              activeIcon: Icons.auto_awesome,
-              label: AppLanguage.text('Moment', 'मोमेंट'),
+              icon: Icons.video_library_outlined,
+              activeIcon: Icons.video_library_rounded,
+              label: AppLanguage.text('Reels', 'रील्स'),
               selected: _selectedIndex == 0,
               onTap: () => _selectTab(0),
             ),

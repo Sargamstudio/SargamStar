@@ -56,6 +56,10 @@ Deno.serve(async (req: Request) => {
       } else if(contextType==="moment_post"){
         const {data:post,error}=await admin.from("moment_posts").select("user_id").eq("id",contextId).maybeSingle();
         if(error || !post || post.user_id!==recipientId) throw new Error("This Moment does not belong to the selected singer.");
+      } else if(contextType==="reel"){
+        const {data:reel,error}=await admin.from("reels").select("creator_id").eq("id",contextId).maybeSingle();
+        if(error) throw error;
+        if(!reel || reel.creator_id!==recipientId) throw new Error("This Reel does not belong to the selected creator.");
       } else if(contextType==="recording"){
         const {data:recording,error}=await admin.from("recordings").select("user_id").eq("id",contextId).maybeSingle();
         if(error || !recording || recording.user_id!==recipientId) throw new Error("This cover does not belong to the selected singer.");
