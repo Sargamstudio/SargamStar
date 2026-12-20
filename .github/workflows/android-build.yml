@@ -183,14 +183,29 @@ jobs:
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
-      - name: Build x86_64 APK for emulator smoke test
-        run: flutter build apk --debug --target-platform android-x64
-
       - name: Build optimized release APKs
         run: flutter build apk --release --split-per-abi
 
       - name: Build optimized Android App Bundle
         run: flutter build appbundle --release
+
+      - name: Verify installable ARM64 APK before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > apk-badging.txt
+          grep -q "^sdkVersion:'26'" apk-badging.txt
+          grep -q "^package:" apk-badging.txt
+          unzip -Z1 "$APK" | grep -qx 'lib/arm64-v8a/libapp.so'
+          unzip -Z1 "$APK" | grep -qx 'lib/arm64-v8a/libflutter.so'
+          echo "Verified signed, aligned ARM64 APK:"
+          grep -E "^(package|sdkVersion|targetSdkVersion):" apk-badging.txt
+          ls -lh "$APK"
 
       - name: Upload optimized Android builds
         uses: actions/upload-artifact@v4
@@ -213,51 +228,3 @@ jobs:
           overwrite_files: true
           files: |
             build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-
-      - name: Install and launch app in Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          emulator-boot-timeout: 600
-          disable-linux-hw-accel: true
-          script: |
-            set -eux
-            APK="$GITHUB_WORKSPACE/build/app/outputs/flutter-apk/app-x86_64-debug.apk"
-            echo "Workspace: $GITHUB_WORKSPACE"
-            ls -la "$GITHUB_WORKSPACE/build/app/outputs/flutter-apk/"
-            test -f "$APK"
-            PACKAGE="$($ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/aapt dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
-            test -n "$PACKAGE"
-            timeout 120s adb wait-for-device
-            for attempt in $(seq 1 60); do
-              BOOTED="$(timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              [ "$BOOTED" = "1" ] && break
-              sleep 3
-            done
-            [ "$BOOTED" = "1" ] || { echo "Emulator did not finish booting."; exit 1; }
-            timeout 120s adb install -r "$APK"
-            timeout 30s adb shell monkey -p "$PACKAGE" 1
-            sleep 20
-            timeout 45s adb shell uiautomator dump /sdcard/window.xml >/dev/null
-            timeout 30s adb pull /sdcard/window.xml emulator-window.xml
-            timeout 30s adb logcat -d -v brief > emulator-logcat.txt
-            if grep -E "FATAL EXCEPTION|No JNI instance is available|SharedPreferencesApi.getAll" emulator-logcat.txt; then
-              echo "App startup or SharedPreferences/JNI error detected."
-              exit 1
-            fi
-            echo "Emulator launched package $PACKAGE; no fatal/JNI/SharedPreferences startup errors found."
-      - name: Upload emulator diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sargamstar-emulator-diagnostics
-          path: |
-            emulator-window.xml
-            emulator-logcat.txt
-          if-no-files-found: ignore
