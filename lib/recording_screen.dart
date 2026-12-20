@@ -446,7 +446,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           Text(_grade, style: const TextStyle(color: Color(0xFFFFD45C), fontWeight: FontWeight.w900, fontSize: 14)),
         ]),
         SargamPitchLineControl(player: _musicPlayer, pitchMap: widget.pitchMap,
-          liveMidiPitch: _liveMidiPitch, height: 78),
+          liveMidiPitch: _liveMidiPitch, height: 78, showToggle: false),
       ]),
     );
   }
