@@ -1,7 +1,7 @@
 name: Reels Feature Validation
 on:
   push:
-    branches: [feature/sargam-reels-feed]
+    branches: [feature/sargam-reels-feed, feat/classic-singing-stage-queue]
   pull_request:
     branches: [main]
     paths:
