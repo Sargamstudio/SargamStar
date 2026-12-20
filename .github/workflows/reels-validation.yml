@@ -20,7 +20,7 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: flutter create --platforms=android .
+      - run: flutter create --platforms=android,web .
       - name: Set Android minimum SDK required by audio effects
         run: |
           python3 - <<'PY'
