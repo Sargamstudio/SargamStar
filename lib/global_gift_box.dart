@@ -38,7 +38,7 @@ Future<void> showStarMakerGiftBox(BuildContext context,{
  if(Supabase.instance.client.auth.currentUser==null){
   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please sign in to send gifts.')));return;
  }
- await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xEB1A1625),
+ await showModalBottomSheet<void>(context:context,isScrollControlled:true,barrierColor:const Color(0x66000000),backgroundColor:const Color(0xEB1A1625),
   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
   builder:(_)=>_StarMakerGiftSheet(parentContext:context,recipientIds:ids,
    recipientNames:recipientNames??[recipientName],roomId:roomId,contextType:contextType,contextId:contextId,roomMode:roomMode,availableRecipients:availableRecipients));
@@ -139,6 +139,8 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
    ScaffoldMessenger.of(widget.parentContext).showSnackBar(SnackBar(
     content:Text('${g.name} ×$quantity sent to $names'),
     duration:const Duration(seconds:2)));
+   // Close the gift panel after a successful send so the room remains visible.
+   if (mounted) Navigator.of(context).pop();
   }catch(e){
    if(widget.parentContext.mounted)ScaffoldMessenger.of(widget.parentContext).showSnackBar(
     SnackBar(content:Text(e.toString().replaceFirst('StateError: ',''))));
