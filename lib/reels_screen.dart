@@ -5,7 +5,7 @@ import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'global_gift_box.dart';
-import 'reel_create_screen.dart';
+import 'reel_editor_screen.dart';
 import 'widgets/gift_animation_queue_manager.dart';
 import 'widgets/gift_animation_overlay.dart';
 
@@ -29,7 +29,7 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
   if(source==null)return;
   final picked=await ImagePicker().pickVideo(source:source,maxDuration:const Duration(seconds:90));
   if(picked==null||!mounted)return;
-  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelCreateScreen(video:picked)));
+  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelEditorScreen(video:picked)));
   if(posted==true)await load();
  }
 
