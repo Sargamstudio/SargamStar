@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,6 +13,7 @@ import 'widgets/gift_animation_queue_manager.dart';
 import 'widgets/gift_animation_overlay.dart';
 
 const _pink=Color(0xFFFF2E55);
+enum _ReelPickSource { camera, gallery, files }
 class ReelsScreen extends StatefulWidget {const ReelsScreen({super.key});@override State<ReelsScreen> createState()=>_ReelsScreenState();}
 class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
  final db=Supabase.instance.client;final pager=PageController();final rows=<Map<String,dynamic>>[];RealtimeChannel? channel;bool loading=true,uploading=false,followingOnly=false;int index=0;
@@ -23,14 +25,24 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
  Future<void> upload()async{
   final u=db.auth.currentUser;
   if(u==null){msg('Login first');return;}
-  final source=await showModalBottomSheet<ImageSource>(
+  final source=await showModalBottomSheet<_ReelPickSource>(
    context:context,backgroundColor:const Color(0xFF191923),
    builder:(c)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    ListTile(leading:const Icon(Icons.camera_alt,color:Colors.white),title:const Text('Record with camera',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,ImageSource.camera)),
-    ListTile(leading:const Icon(Icons.video_library,color:Colors.white),title:const Text('Choose from gallery',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,ImageSource.gallery)),
+    ListTile(leading:const Icon(Icons.camera_alt,color:Colors.white),title:const Text('Record with camera',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,_ReelPickSource.camera)),
+    ListTile(leading:const Icon(Icons.video_library,color:Colors.white),title:const Text('Choose from gallery',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,_ReelPickSource.gallery)),
+    ListTile(leading:const Icon(Icons.folder_open,color:Colors.white),title:const Text('Browse video files (more formats)',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,_ReelPickSource.files)),
    ])));
   if(source==null)return;
-  final picked=await ImagePicker().pickVideo(source:source,maxDuration:const Duration(seconds:90));
+  XFile? picked;
+  if(source==_ReelPickSource.files){
+   final result=await FilePicker.platform.pickFiles(type:FileType.video,withData:true);
+   if(result==null||result.files.isEmpty)return;
+   final file=result.files.single;
+   if(file.path!=null){picked=XFile(file.path!);}
+   else if(file.bytes!=null){picked=XFile.fromData(file.bytes!,name:file.name);}
+  }else{
+   picked=await ImagePicker().pickVideo(source:source==_ReelPickSource.camera?ImageSource.camera:ImageSource.gallery,maxDuration:const Duration(seconds:90));
+  }
   if(picked==null||!mounted)return;
   final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelEditorScreen(video:picked)));
   if(posted==true)await load();
