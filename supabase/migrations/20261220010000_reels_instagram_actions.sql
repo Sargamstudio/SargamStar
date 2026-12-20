@@ -40,6 +40,7 @@ create table if not exists public.reel_comment_likes (
 );
 alter table public.reels add column if not exists reposts_count integer not null default 0 check (reposts_count >= 0);
 alter table public.reels add column if not exists saves_count integer not null default 0 check (saves_count >= 0);
+alter table public.reels add column if not exists storage_path text;
 
 alter table public.reel_likes enable row level security;
 alter table public.reel_reposts enable row level security;
