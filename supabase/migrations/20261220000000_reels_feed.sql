@@ -25,7 +25,7 @@ create table if not exists public.reel_gift_events(
 alter table public.reel_gift_events enable row level security;
 create policy "reel gift effects public read" on public.reel_gift_events for select to anon,authenticated using(true);
 create index if not exists reel_gift_events_reel_created_idx on public.reel_gift_events(reel_id,created_at desc);
-create or replace function public.add_reel_gift_counter() returns trigger language plpgsql security definer set search_path='' as $
+create or replace function public.add_reel_gift_counter() returns trigger language plpgsql security definer set search_path='' as $reel_gift$
 declare g record; sender record; receiver record;
 begin
  if new.context_type='reel' and new.context_id is not null then
@@ -37,7 +37,7 @@ begin
   values(new.context_id,coalesce(sender.display_name,'Singer'),sender.avatar_url,coalesce(receiver.display_name,'Singer'),receiver.avatar_url,coalesce(g.name,'Gift'),coalesce(g.icon,'🎁'),new.gift_code,new.quantity,coalesce(g.coin_price,0),g.animation_video_url);
  end if;
  return new;
-end $;
+end $reel_gift$;
 drop trigger if exists reel_gift_counter_trigger on public.gift_transactions;
 create trigger reel_gift_counter_trigger after insert on public.gift_transactions for each row execute function public.add_reel_gift_counter();
 
