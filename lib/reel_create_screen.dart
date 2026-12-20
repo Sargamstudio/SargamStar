@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -49,7 +50,9 @@ class _ReelCreateScreenState extends State<ReelCreateScreen> {
   void initState() { super.initState(); _initPreview(); }
 
   Future<void> _initPreview() async {
-    final controller = VideoPlayerController.networkUrl(Uri.parse(widget.video.path));
+    final controller = kIsWeb
+        ? VideoPlayerController.networkUrl(Uri.parse(widget.video.path))
+        : VideoPlayerController.file(File(widget.video.path));
     _player = controller;
     try {
       await controller.initialize();
