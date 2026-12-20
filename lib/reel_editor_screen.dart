@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -41,6 +42,7 @@ class ReelEditorScreen extends StatefulWidget {
 class _ReelEditorScreenState extends State<ReelEditorScreen> {
   VideoPlayerController? _video;
   final AudioRecorder _recorder = AudioRecorder();
+  AudioPlayer? _audioPreview;
   final List<ReelTextOverlay> _texts = [];
   final List<String> _stickers = [];
   final TextEditingController _captionController = TextEditingController();
@@ -90,6 +92,23 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
     }
   }
 
+  ColorFilter _filterFor(String name) {
+    switch (name) {
+      case 'Warm':
+        return const ColorFilter.matrix([1.12,0,0,0,8, 0,1.02,0,0,2, 0,0,.88,0,0, 0,0,0,1,0]);
+      case 'Cool':
+        return const ColorFilter.matrix([.92,0,0,0,0, 0,1.02,0,0,2, 0,0,1.15,0,8, 0,0,0,1,0]);
+      case 'Mono':
+        return const ColorFilter.matrix([.2126,.7152,.0722,0,0, .2126,.7152,.0722,0,0, .2126,.7152,.0722,0,0, 0,0,0,1,0]);
+      case 'Dream':
+        return const ColorFilter.matrix([1.08,.04,.02,0,8, .02,1.04,.04,0,5, .05,.04,1.12,0,10, 0,0,0,1,0]);
+      case 'Vintage':
+        return const ColorFilter.matrix([.90,.10,.02,0,8, .05,.86,.06,0,5, .02,.08,.72,0,0, 0,0,0,1,0]);
+      default:
+        return const ColorFilter.mode(Colors.transparent, BlendMode.dst);
+    }
+  }
+
   Future<void> _pickAudio() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.audio, withData: true);
     if (result == null || result.files.isEmpty) return;
@@ -102,6 +121,16 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
       _audioBytes = file.bytes;
       _audioName = file.name;
     });
+    if (file.path != null) {
+      try {
+        _audioPreview ??= AudioPlayer();
+        await _audioPreview!.setFilePath(file.path!);
+        await _audioPreview!.setVolume(_audioVolume);
+        await _audioPreview!.play();
+      } catch (error) {
+        _toast('Track selected; preview unavailable: $error');
+      }
+    }
   }
 
   Future<void> _addText() async {
@@ -266,7 +295,7 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
           Text(_audioName ?? 'No track selected', style: const TextStyle(color: Colors.white70)),
           Row(children: [
             const Text('Volume', style: TextStyle(color: Colors.white70)),
-            Expanded(child: Slider(value: _audioVolume, onChanged: (v) => setState(() => _audioVolume = v))),
+            Expanded(child: Slider(value: _audioVolume, onChanged: (v) { setState(() => _audioVolume = v); _audioPreview?.setVolume(v); })),
             Text('${(_audioVolume * 100).round()}%', style: const TextStyle(color: Colors.white70)),
           ]),
         ]);
@@ -303,6 +332,7 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
     _captionController.dispose();
     _subtitleController.dispose();
     _video?.dispose();
+    _audioPreview?.dispose();
     _recorder.dispose();
     super.dispose();
   }
@@ -336,9 +366,7 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
                           width: _video!.value.size.width,
                           height: _video!.value.size.height,
                           child: ColorFiltered(
-                            colorFilter: _effect == 'Mono'
-                                ? const ColorFilter.matrix([.2126,.7152,.0722,0,0,.2126,.7152,.0722,0,0,.2126,.7152,.0722,0,0,0,0,0,1,0])
-                                : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                            colorFilter: _filterFor(_effect),
                             child: VideoPlayer(_video!),
                           ),
                         ),
@@ -369,6 +397,26 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
                 ]),
               ),
             ),
+          ),
+        ),
+        SizedBox(
+          height: 42,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            children: ['Original', 'Warm', 'Cool', 'Mono', 'Dream', 'Vintage']
+                .map((name) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(name),
+                        selected: _effect == name,
+                        onSelected: (_) => setState(() => _effect = name),
+                        selectedColor: _editorAccent,
+                        backgroundColor: const Color(0xFF252530),
+                        labelStyle: TextStyle(color: _effect == name ? Colors.white : Colors.white70),
+                      ),
+                    ))
+                .toList(),
           ),
         ),
         Container(
