@@ -121,10 +121,15 @@ class _ReelCreateScreenState extends State<ReelCreateScreen> {
     setState(() => _posting = true);
     String? videoPath, audioPath;
     try {
-      final ext = widget.video.name.contains('.') ? widget.video.name.split('.').last.toLowerCase() : 'mp4';
-      final safeExt = RegExp(r'^[a-z0-9]{2,8}
+      final ext = widget.video.name.contains('.')
+          ? widget.video.name.split('.').last.toLowerCase()
+          : 'mp4';
+      final safeExt = RegExp(r'^[a-z0-9]{2,8}$').hasMatch(ext) ? ext : 'mp4';
+      videoPath = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
+      final mime = _videoMime(safeExt, widget.video.mimeType);
       await _db.storage.from('reels').uploadBinary(
-        videoPath, await widget.video.readAsBytes(),
+        videoPath,
+        await widget.video.readAsBytes(),
         fileOptions: FileOptions(contentType: mime, upsert: false),
       );
 
