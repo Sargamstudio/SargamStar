@@ -402,6 +402,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 
