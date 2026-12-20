@@ -32,8 +32,9 @@ class ReelTextOverlay {
 }
 
 class ReelEditorScreen extends StatefulWidget {
-  const ReelEditorScreen({super.key, required this.video});
+  const ReelEditorScreen({super.key, required this.video, required this.videoBytes});
   final XFile video;
+  final Uint8List videoBytes;
 
   @override
   State<ReelEditorScreen> createState() => _ReelEditorScreenState();
@@ -264,6 +265,7 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
     await video.pause();
     final data = ReelEditorData(
       video: widget.video,
+      videoBytes: widget.videoBytes,
       audioBytes: _audioBytes,
       audioName: _audioName,
       voiceBytes: _voiceBytes,
