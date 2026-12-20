@@ -133,6 +133,9 @@ class _StarMakerGiftSheetState extends State<_StarMakerGiftSheet>{
     if(fromBag)baggage[g.code]=(baggage[g.code]??0)-quantity*recipients.length;
     UserSession.instance.updateWalletBalances(goldCoins:gold,silverCoinBalance:silver);
    }
+   if(widget.contextType=='reel' && widget.contextId!=null){
+    await Supabase.instance.client.rpc('increment_reel_gift_coins',params:{'p_reel_id':widget.contextId,'p_coins':g.price*quantity*recipients.length});
+   }
    if(!mounted)return;
    setState(()=>selectedCode=g.code);
    final names=_selectedRecipientNames.join(', ');
