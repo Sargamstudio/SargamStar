@@ -82,7 +82,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     _loadGeneration++;
     _hasOriginalGuide = false;
     try { await _player.stop(); } catch (_) {}
-    try { await _singingEngine.pauseGuide(); } catch (_) {}
+    try { await _singingEngine.clearGuide(); } catch (_) {}
     if (mounted) await _prepareAndPlay();
   }
 
@@ -106,7 +106,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       final catalogSongId = widget.song['song_id']?.toString();
       if (catalogSongId != null && catalogSongId.isNotEmpty) {
         final catalog = await Supabase.instance.client.from('song_catalog')
-            .select('original_audio_path,pitch_map,auto_synced_lrc,lyrics_lrc,vocal_sync_lines')
+            .select('original_audio_path,pitch_map,auto_synced_lrc,lyrics_lrc,lyrics,vocal_sync_lines')
             .eq('id', catalogSongId).maybeSingle();
         if (!mounted || generation != _loadGeneration) return;
         originalPath ??= catalog?['original_audio_path'] as String?;
