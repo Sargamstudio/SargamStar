@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'widgets/sargam_ad_banner.dart';
 import 'app_state.dart';
@@ -42,32 +41,147 @@ const String sargamSupabasePublishableKey = 'sb_publishable_92XC9o4aIegYM0prpgI8
 bool sargamSupabaseReady = false;
 
 Future<void> main() async {
-  // Keep account authentication independent from optional voice/WebRTC startup.
-  // LiveKit initializes WebRTC lazily on first Room use with default settings;
-  // this avoids touching the JNI-backed voice stack while opening Signup/Login.
+  // Draw the first Flutter frame immediately. Local storage, Supabase and
+  // optional ad SDK startup must never leave Android showing a blank launch
+  // screen while platform channels initialize.
   WidgetsFlutterBinding.ensureInitialized();
-  await SargamAppState.instance.initialize();
+  runApp(const SargamStarApp());
+}
 
-  // Supabase client initialization is also completed before the widget tree.
-  // This is local SDK setup; network requests happen when auth methods run.
-  sargamSupabaseReady = false;
-  try {
-    await Supabase.initialize(
-      url: sargamSupabaseUrl,
-      publishableKey: sargamSupabasePublishableKey,
-    ).timeout(const Duration(seconds: 12));
-    sargamSupabaseReady = true;
-  } catch (error, stackTrace) {
-    debugPrint('SargamStar Supabase initialization failed: $error');
-    debugPrintStack(stackTrace: stackTrace);
-    sargamSupabaseReady = false;
+class SargamStartupGate extends StatefulWidget {
+  const SargamStartupGate({super.key});
+
+  @override
+  State<SargamStartupGate> createState() => _SargamStartupGateState();
+}
+
+class _SargamStartupGateState extends State<SargamStartupGate> {
+  bool _ready = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initializeApp());
+    });
   }
 
-  runApp(const SargamStarApp());
-  if (!kIsWeb) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(MobileAds.instance.initialize().then<void>((_) {}));
+  Future<void> _initializeApp() async {
+    if (_busy || _ready) return;
+    setState(() {
+      _busy = true;
+      _error = null;
     });
+
+    try {
+      // Preferences are a local cache; SargamAppState already catches channel
+      // errors and applies bounded timeouts so login can continue without it.
+      await SargamAppState.instance.initialize();
+
+      // Reuse an already-created client if a previous initialization attempt
+      // completed after its UI timeout; this prevents double initialization.
+      try {
+        Supabase.instance.client;
+        sargamSupabaseReady = true;
+      } catch (_) {
+        await Supabase.initialize(
+          url: sargamSupabaseUrl,
+          publishableKey: sargamSupabasePublishableKey,
+        ).timeout(const Duration(seconds: 15));
+        sargamSupabaseReady = true;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _ready = true;
+        _busy = false;
+      });
+
+      // Ads are optional. Their native SDK must not prevent the app from
+      // opening if Google Play services or ad initialization is unavailable.
+      unawaited(MobileAds.instance.initialize().then<void>((_) {}).catchError(
+        (Object error) {
+          debugPrint('SargamStar optional ads initialization failed: $error');
+        },
+      ));
+    } catch (error, stackTrace) {
+      debugPrint('SargamStar startup failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ready) return const OnboardingFlowScreen();
+
+    return Scaffold(
+      backgroundColor: AppColors.dark,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: const BoxDecoration(
+                    gradient: AppColors.brandGradient,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.graphic_eq_rounded,
+                      color: Colors.white, size: 42),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Sargam Star',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_busy || _error == null) ...[
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Starting your app…',
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                ] else ...[
+                  const Text(
+                    'App start nahi ho paya. Internet check karke dobara try karein.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _initializeApp,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -96,7 +210,7 @@ class SargamStarApp extends StatelessWidget {
           centerTitle: false,
         ),
       ),
-      home: const OnboardingFlowScreen(),
+      home: const SargamStartupGate(),
     );
   }
 }
