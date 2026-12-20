@@ -112,9 +112,13 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
               )
             else if (_videoController?.value.isInitialized == true)
               Positioned.fill(
-                // Key out the MP4's black canvas so the Party Room remains
-                // visible underneath premium full-screen gift animations.
-                child: ColorFiltered(
+                // Keep the room visible even when the source MP4 contains a
+                // baked-in black background. The luminance alpha removes pure
+                // black; the opacity guarantees the room still shows through
+                // on video textures/devices where alpha filtering is limited.
+                child: Opacity(
+                  opacity: 0.72,
+                  child: ColorFiltered(
                   colorFilter: const ColorFilter.matrix(<double>[
                     1, 0, 0, 0, 0,
                     0, 1, 0, 0, 0,
@@ -128,6 +132,7 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
                       height: _videoController!.value.size.height,
                       child: VideoPlayer(_videoController!),
                     ),
+                  ),
                   ),
                 ),
               )
