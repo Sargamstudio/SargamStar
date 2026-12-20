@@ -11,7 +11,10 @@ alter table public.reels
   add column if not exists poll_data jsonb,
   add column if not exists prompt_text text,
   add column if not exists audio_url text,
-  add column if not exists storage_path text;
+  add column if not exists storage_path text,
+  add column if not exists editor_data jsonb not null default '{}'::jsonb,
+  add column if not exists product_data jsonb,
+  add column if not exists gift_goal jsonb;
 
 create table if not exists public.follows (
   follower_id uuid not null references auth.users(id) on delete cascade,
