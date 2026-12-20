@@ -20,3 +20,7 @@ create policy "upload own reel video" on storage.objects for insert to authentic
 create or replace function public.add_reel_gift_counter() returns trigger language plpgsql security definer set search_path='' as $$ begin if new.context_type='reel' and new.context_id is not null then update public.reels set total_gift_coins=total_gift_coins+greatest(0,new.gift_star_value) where id=new.context_id and creator_id=new.recipient_id; end if; return new; end $$;
 drop trigger if exists reel_gift_counter_trigger on public.gift_transactions;
 create trigger reel_gift_counter_trigger after insert on public.gift_transactions for each row execute function public.add_reel_gift_counter();
+
+create or replace function public.add_reel_gift_counter() returns trigger language plpgsql security definer set search_path='' as $$ begin if new.context_type='reel' and new.context_id is not null then update public.reels set total_gift_coins=total_gift_coins+greatest(0,new.gift_star_value) where id=new.context_id and creator_id=new.recipient_id; end if; return new; end $$;
+drop trigger if exists reel_gift_counter_trigger on public.gift_transactions;
+create trigger reel_gift_counter_trigger after insert on public.gift_transactions for each row execute function public.add_reel_gift_counter();
