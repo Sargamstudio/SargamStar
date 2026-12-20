@@ -184,7 +184,7 @@ class _PitchOverlayPainter extends CustomPainter {
         final rect = RRect.fromRectAndRadius(Rect.fromCenter(
           center: Offset(x, y), width: 12, height: 7), const Radius.circular(4));
         canvas.drawRRect(rect, hit ? hitGlow : glow);
-        canvas.drawRRect(rect, hit ? gold : cyan);
+        canvas.drawRRect(rect, hit ? gold : pink);
       }
     }
 
@@ -228,5 +228,6 @@ class _PitchOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant _PitchOverlayPainter old) =>
     old.positionMs != positionMs || old.points != points ||
     old.vocalLines != vocalLines || old.liveMidi != liveMidi ||
-    old.hasLivePitch != hasLivePitch;
+    old.hasLivePitch != hasLivePitch ||
+    old.fallbackPhaseMs != fallbackPhaseMs;
 }
