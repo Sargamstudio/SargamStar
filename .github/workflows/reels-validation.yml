@@ -21,19 +21,6 @@ jobs:
           channel: stable
           cache: true
       - run: flutter create --platforms=android .
-      - name: Configure legacy JNI packaging for audio effects
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("android/app/build.gradle.kts")
-          s = p.read_text()
-          if "useLegacyPackaging = true" not in s:
-              marker = "\n}\n\nflutter {"
-              if marker not in s:
-                  raise SystemExit("Could not locate Android block in generated Gradle file")
-              s = s.replace(marker, "\n    packaging { jniLibs { useLegacyPackaging = true } }\n}\n\nflutter {", 1)
-          p.write_text(s)
-          PY
       - name: Set Android minimum SDK required by audio effects
         run: |
           python3 - <<'PY'
