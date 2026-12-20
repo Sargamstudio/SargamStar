@@ -187,8 +187,8 @@ class _UploadSongScreenState extends State<UploadSongScreen> {
       final hasLyrics = _lyrics.text.trim().isNotEmpty;
       if (!mounted) return;
       _notice(hasLyrics
-          ? 'Song uploaded and visible in Songbook. Vocal matching is queued; synced lyrics will appear after the AI worker processes it.'
-          : 'Song uploaded and visible in Songbook. Add lyrics later to enable vocal matching.');
+          ? 'Song uploaded and playable. Real vocal pitch + lyric alignment is queued.'
+          : 'Song uploaded and playable. Real vocal pitch analysis is queued; add lyrics later for lyric sync.');
       Navigator.of(context).pop(result.songId);
     } catch (e) {
       _notice('Upload failed: $e');
