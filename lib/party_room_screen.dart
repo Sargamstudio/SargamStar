@@ -1423,6 +1423,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final prefix = const <String>{'Owner', 'Co-owner', 'Admin', 'Lead Singer'}.contains(role) ? '[$role] ' : '';
       await _partyService.sendMessage(widget.room.dbId, '$prefix$author', text);
       _chatController.clear();
+      if (mounted) FocusScope.of(context).unfocus();
     } catch (e) { _info('Message not sent: ' + e.toString()); }
   }
 
@@ -2598,6 +2599,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   // ignore: unused_element
   Future<void> _showChatComposer() async {
     await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      barrierColor: const Color(0x66000000),
       backgroundColor: _partyPanel,
       builder: (sheetContext) => SafeArea(child: Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
