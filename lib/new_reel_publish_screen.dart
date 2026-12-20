@@ -52,6 +52,7 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
   final _link = TextEditingController();
   VideoPlayerController? _preview;
   XFile? _cover;
+  Uint8List? _coverBytes;
   bool _ready = false;
   bool _busy = false;
   String _stage = '';
@@ -88,7 +89,10 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
 
   Future<void> _editCover() async {
     final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 90);
-    if (image != null && mounted) setState(() => _cover = image);
+    if (image != null) {
+      final bytes = await image.readAsBytes();
+      if (mounted) setState(() { _cover = image; _coverBytes = bytes; });
+    }
   }
 
   Future<void> _quickInsert(String value) async {
@@ -470,7 +474,7 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
                   borderRadius: BorderRadius.circular(14),
                   child: Stack(fit: StackFit.expand, children: [
                     if (_cover != null)
-                      Image.memory(_cover!.readAsBytesSync(), fit: BoxFit.cover)
+                      Image.memory(_coverBytes!, fit: BoxFit.cover)
                     else if (_ready && _preview != null)
                       FittedBox(fit: BoxFit.cover, child: SizedBox(
                         width: _preview!.value.size.width,
