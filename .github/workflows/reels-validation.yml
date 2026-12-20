@@ -9,7 +9,8 @@ on:
       - "pubspec.yaml"
       - "pubspec.lock"
       - "supabase/**"
-      - ".github/workflows/reels-validation.yml"\n      - ".github/workflows/android-build.yml"
+      - ".github/workflows/reels-validation.yml"
+      - ".github/workflows/android-build.yml"
 jobs:
   validate:
     runs-on: ubuntu-24.04
