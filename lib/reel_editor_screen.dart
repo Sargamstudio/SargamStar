@@ -199,7 +199,7 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
               RangeSlider(
                 min: 0,
                 max: duration,
-                values: RangeValues(_trimStart.clamp(0, duration), _trimEnd.clamp(0, duration)),
+                values: RangeValues(_trimStart.clamp(0, duration).toDouble(), _trimEnd.clamp(0, duration).toDouble()),
                 onChanged: (range) => setSheet(() {
                   _trimStart = range.start;
                   _trimEnd = range.end;
@@ -344,8 +344,8 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
                     top: (overlay.y * size.height).clamp(0, size.height - 70),
                     child: GestureDetector(
                       onPanUpdate: (details) => setState(() {
-                        overlay.x = (overlay.x + details.delta.dx / size.width).clamp(0, 1);
-                        overlay.y = (overlay.y + details.delta.dy / size.height).clamp(0, 1);
+                        overlay.x = (overlay.x + details.delta.dx / size.width).clamp(0, 1).toDouble();
+                        overlay.y = (overlay.y + details.delta.dy / size.height).clamp(0, 1).toDouble();
                       }),
                       onLongPress: () => setState(() => _texts.remove(overlay)),
                       child: Text(overlay.text, style: TextStyle(color: overlay.color, fontSize: 22, fontWeight: FontWeight.bold, shadows: const [Shadow(color: Colors.black, blurRadius: 5)])),
