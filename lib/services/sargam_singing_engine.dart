@@ -26,19 +26,22 @@ class SargamSingingEngine {
   final AudioPlayer guide;
   StreamSubscription<Duration>? _clock;
   bool _guideEnabled = false;
+  bool _hasGuide = false;
   bool _disposed = false;
   List<SargamPitchPoint> pitchMap = const [];
 
   bool get guideEnabled => _guideEnabled;
-  bool get hasGuide => guide.duration != null;
+  bool get hasGuide => _hasGuide;
 
   Future<void> loadGuide(String? url, {List<dynamic>? pitchData}) async {
+    await clearGuide();
     pitchMap = (pitchData ?? const [])
         .whereType<Map>()
         .map((e) => SargamPitchPoint.fromJson(Map<String, dynamic>.from(e)))
         .toList(growable: false);
     if (url == null || url.trim().isEmpty) return;
     await guide.setUrl(url);
+    _hasGuide = true;
     await guide.setVolume(0);
     _clock?.cancel();
     _clock = master.positionStream.listen(_syncGuideClock);
@@ -51,7 +54,7 @@ class SargamSingingEngine {
   }
 
   Future<void> toggleOriginal() async {
-    if (_disposed || guide.duration == null) return;
+    if (_disposed || !_hasGuide) return;
     final position = master.position;
     if (_guideEnabled) {
       _guideEnabled = false;
@@ -73,6 +76,15 @@ class SargamSingingEngine {
       await guide.setVolume(from + (to - from) * i / steps);
       await Future<void>.delayed(const Duration(milliseconds: 22));
     }
+  }
+
+  Future<void> clearGuide() async {
+    _guideEnabled = false;
+    _hasGuide = false;
+    pitchMap = const [];
+    await _clock?.cancel();
+    _clock = null;
+    try { await guide.stop(); } catch (_) {}
   }
 
   Future<void> pauseGuide() async {

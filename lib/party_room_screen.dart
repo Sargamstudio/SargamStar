@@ -3088,7 +3088,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _nobleProfileSubscriptions.containsKey(userId)) return;
     _nobleLookupsInFlight.add(userId);
     try {
-      final profile = await _partyService.loadPublicProfile(userId);
+      final profile = await _partyService.loadMiniProfile(userId);
       final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
       if (mounted) setState(() {
         if (isNobleTier(tier)) {
@@ -3164,6 +3164,134 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         (song['requested_by'] == userId || widget.room.hostUserId == userId);
   }
 
+  Future<void> _showSongQueueDrawer() async {
+    final items = List<Map<String, dynamic>>.from(_queuedPartySongs);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF161622),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * .62,
+          child: Column(children: [
+            const SizedBox(height: 10),
+            Container(width: 42, height: 4,
+              decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(8))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
+              child: Row(children: [
+                const Expanded(child: Text('Song Queue',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
+                Text('${items.length} songs',
+                  style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                IconButton(onPressed: () => Navigator.pop(sheetContext),
+                  icon: const Icon(Icons.close, color: Colors.white70)),
+              ]),
+            ),
+            Expanded(
+              child: items.isEmpty
+                ? const Center(child: Text('No songs in the queue yet.',
+                    style: TextStyle(color: Colors.white54)))
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(14, 2, 14, 16),
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const Divider(color: Colors.white10, height: 12),
+                    itemBuilder: (context, index) {
+                      final song = items[index];
+                      final userId = song['requested_by']?.toString();
+                      final requester = song['requester_name']?.toString() ?? 'Singer';
+                      final title = song['title']?.toString() ?? 'Song';
+                      final active = song['playback_started_at'] != null;
+                      final profileFuture = userId == null
+                          ? Future<Map<String, dynamic>>.value(<String, dynamic>{})
+                          : _partyService.loadPublicProfile(userId);
+                      return FutureBuilder<Map<String, dynamic>>(
+                        future: profileFuture,
+                        builder: (context, snapshot) {
+                          final profile = snapshot.data ?? const <String, dynamic>{};
+                          final avatar = profile['avatar_url']?.toString() ?? '';
+                          final level = (profile['account_level'] as num?)?.toInt() ?? 1;
+                          final vip = (profile['vip_level'] as num?)?.toInt() ?? 0;
+                          final frame = profile['room_frame_url']?.toString() ?? '';
+                          final framed = profile['has_active_room_level_frame'] == true && frame.isNotEmpty;
+                          return Material(
+                            color: Colors.white.withOpacity(.045),
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: userId == null ? null : () {
+                                Navigator.pop(sheetContext);
+                                unawaited(_showUserProfile(userId, fallbackName: requester));
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Row(children: [
+                                  SizedBox(width: 42, height: 42,
+                                    child: Stack(clipBehavior: Clip.none, children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: const BoxDecoration(shape: BoxShape.circle,
+                                          gradient: LinearGradient(colors: [Color(0xFFFFC66D), Color(0xFFFF4D83)])),
+                                        child: CircleAvatar(
+                                          backgroundColor: const Color(0xFF41314F),
+                                          backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar),
+                                          child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white70) : null,
+                                        ),
+                                      ),
+                                      if (framed)
+                                        Positioned.fill(child: IgnorePointer(child: CachedNetworkImage(
+                                          imageUrl: frame, fit: BoxFit.contain,
+                                          errorWidget: (_, __, ___) => const SizedBox.shrink()))),
+                                      Positioned(right: -4, bottom: -4,
+                                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                          decoration: BoxDecoration(color: const Color(0xFF198F9D),
+                                            borderRadius: BorderRadius.circular(7), border: Border.all(color: const Color(0xFF161622))),
+                                          child: Text('Lv.$level', style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)))),
+                                    ]),
+                                  ),
+                                  const SizedBox(width: 11),
+                                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Row(children: [
+                                      Flexible(child: Text(requester, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))),
+                                      if (vip > 0) ...[
+                                        const SizedBox(width: 6),
+                                        Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                          decoration: BoxDecoration(color: const Color(0xFFFFC66D).withOpacity(.18),
+                                            borderRadius: BorderRadius.circular(6)),
+                                          child: Text('VIP $vip', style: const TextStyle(color: Color(0xFFFFD17A), fontSize: 8, fontWeight: FontWeight.w900))),
+                                      ],
+                                    ]),
+                                    const SizedBox(height: 3),
+                                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                                  ])),
+                                  const SizedBox(width: 8),
+                                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                    Text('${index + 1}',
+                                      style: const TextStyle(color: Color(0xFFFF91AD), fontSize: 17, fontWeight: FontWeight.w900)),
+                                    Text(active ? 'PLAYING' : 'QUEUED',
+                                      style: TextStyle(color: active ? const Color(0xFF71E5B5) : Colors.white38,
+                                        fontSize: 7, fontWeight: FontWeight.w900)),
+                                  ]),
+                                ]),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSongQueuePanel() => Container(
     padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
     decoration: BoxDecoration(
@@ -3177,6 +3305,13 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         const SizedBox(width: 5),
         Text('SONG QUEUE · ${_queuedPartySongs.length}',
           style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
+        const Spacer(),
+        InkWell(onTap: _showSongQueueDrawer, borderRadius: BorderRadius.circular(12),
+          child: const Padding(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('View all', style: TextStyle(color: Color(0xFFFF91AD), fontSize: 8, fontWeight: FontWeight.w900)),
+              Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFFFF91AD), size: 15),
+            ]))),
       ]),
       const SizedBox(height: 4),
       Expanded(child: ListView(

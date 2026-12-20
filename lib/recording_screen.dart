@@ -66,7 +66,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   int _pitchShift = 0;
   int _seconds = 0;
   String? _recordingError;
-  bool _paused = false, _hook = true, _finished = false, _recording = false, _pitchAnalyzed = false;
+  bool _paused = false, _hook = true, _finished = false, _recording = false, _pitchAnalyzed = false, _pitchVisible = true;
 
   late List<LrcLyricLine> _lyrics;
   int _activeLyricIndex = -1;
@@ -360,27 +360,57 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: bg,
+        backgroundColor: const Color(0xFF17131B).withValues(alpha: .72),
         foregroundColor: Colors.white,
         elevation: 0,
-        titleSpacing: 4,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.songName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            Text(widget.mode.toUpperCase(),
-                style: const TextStyle(color: muted, fontSize: 9, letterSpacing: 1.2)),
-          ],
+        centerTitle: true,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded),
+          onPressed: _confirmDiscard,
         ),
-        leading: IconButton(icon: const Icon(Icons.close), onPressed: _confirmDiscard),
+        title: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.music_note_rounded, color: Color(0xFFFF7C9D), size: 18),
+          const SizedBox(width: 6),
+          Flexible(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(widget.songName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            Text(widget.artistName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white60, fontSize: 9)),
+          ])),
+        ]),
         actions: [
-          Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: const Color(0xFF30243A), borderRadius: BorderRadius.circular(20)),
-            child: Center(child: Text(_hook ? '40s HOOK' : 'FULL SONG',
-                style: const TextStyle(color: Color(0xFFFF82B0), fontSize: 10, fontWeight: FontWeight.w900))),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded),
+            color: const Color(0xFF211B29),
+            onSelected: (value) async {
+              switch (value) {
+                case 'key_down':
+                  setState(() => _pitchShift = (_pitchShift - 1).clamp(-4, 4).toInt());
+                  break;
+                case 'key_up':
+                  setState(() => _pitchShift = (_pitchShift + 1).clamp(-4, 4).toInt());
+                  break;
+                case 'original':
+                  await _toggleOriginal();
+                  break;
+                case 'hook':
+                  setState(() => _hook = !_hook);
+                  if (_hook && _seconds >= 40) await _finish();
+                  break;
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(enabled: false,
+                child: Text('Vocal key: ${_pitchShift >= 0 ? '+' : ''}$_pitchShift',
+                  style: const TextStyle(color: Color(0xFFFF91AD), fontWeight: FontWeight.w800))),
+              const PopupMenuItem(value: 'key_down', child: Text('Key −')),
+              const PopupMenuItem(value: 'key_up', child: Text('Key +')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'original', child: Text('Toggle original vocal')),
+              PopupMenuItem(value: 'hook',
+                child: Text(_hook ? 'Turn off 40s Hook' : 'Turn on 40s Hook')),
+            ],
           ),
         ],
       ),
@@ -416,7 +446,7 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           Text(_grade, style: const TextStyle(color: Color(0xFFFFD45C), fontWeight: FontWeight.w900, fontSize: 14)),
         ]),
         SargamPitchLineControl(player: _musicPlayer, pitchMap: widget.pitchMap,
-          liveMidiPitch: _liveMidiPitch, height: 78),
+          liveMidiPitch: _liveMidiPitch, height: 78, showToggle: false),
       ]),
     );
   }

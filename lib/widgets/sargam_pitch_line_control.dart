@@ -7,14 +7,20 @@ import 'sargam_pitch_overlay.dart';
 /// Drop-in top control row with an animated Pitch Line show/hide toggle.
 class SargamPitchLineControl extends StatefulWidget {
   const SargamPitchLineControl({
-    super.key, required this.player, required this.pitchMap,
-    this.vocalLines = const [], this.liveMidiPitch, this.height = 88,
+    super.key,
+    required this.player,
+    required this.pitchMap,
+    this.vocalLines = const [],
+    this.liveMidiPitch,
+    this.height = 88,
+    this.showToggle = true,
   });
   final AudioPlayer player;
   final List<dynamic> pitchMap;
   final List<VocalSyncLine> vocalLines;
   final ValueListenable<double?>? liveMidiPitch;
   final double height;
+  final bool showToggle;
 
   @override
   State<SargamPitchLineControl> createState() => _SargamPitchLineControlState();
@@ -25,7 +31,7 @@ class _SargamPitchLineControlState extends State<SargamPitchLineControl> {
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-    Align(alignment: Alignment.centerRight, child: IconButton(
+    if (widget.showToggle) Align(alignment: Alignment.centerRight, child: IconButton(
       tooltip: _visible ? 'Hide pitch line' : 'Show pitch line',
       visualDensity: VisualDensity.compact,
       onPressed: () => setState(() => _visible = !_visible),
