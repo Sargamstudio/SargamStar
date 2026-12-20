@@ -93,6 +93,7 @@ class _SargamPitchOverlayState extends State<SargamPitchOverlay>
                     positionMs: positionMs, points: widget.pitchMap,
                     vocalLines: widget.vocalLines,
                     liveMidi: live ?? fallbackMidi, hasLivePitch: live != null,
+                    fallbackPhaseMs: (_fallback.value * 1800).round(),
                   ),
                 )),
                 Positioned(top: 5, right: 7, child: DecoratedBox(
@@ -124,18 +125,19 @@ class _NullPitchListenable extends ValueNotifier<double?> {
 class _PitchOverlayPainter extends CustomPainter {
   const _PitchOverlayPainter({
     required this.positionMs, required this.points, required this.vocalLines,
-    required this.liveMidi, required this.hasLivePitch,
+    required this.liveMidi, required this.hasLivePitch, required this.fallbackPhaseMs,
   });
   final int positionMs;
   final List<dynamic> points;
   final List<VocalSyncLine> vocalLines;
   final double liveMidi;
   final bool hasLivePitch;
+  final int fallbackPhaseMs;
 
   @override
   void paint(Canvas canvas, Size size) {
     const windowMs = 8000.0;
-    const playheadX = 0.50;
+    const playheadX = 0.15;
     final centerX = size.width * playheadX;
     final grid = Paint()..color = Colors.white.withValues(alpha: .07)..strokeWidth = 1;
     for (var i = 1; i < 6; i++) {
@@ -145,8 +147,8 @@ class _PitchOverlayPainter extends CustomPainter {
     double yForMidi(double midi) =>
       size.height - ((midi - 36) / 48).clamp(0.0, 1.0).toDouble() * size.height;
 
-    final cyan = Paint()..color = const Color(0xFF48DFFF);
-    final glow = Paint()..color = const Color(0xFF32D9FF).withValues(alpha: .30)
+    final pink = Paint()..color = const Color(0xFFFF4D9D);
+    final glow = Paint()..color = const Color(0xFFFF2E93).withValues(alpha: .34)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
     final gold = Paint()..color = const Color(0xFFFFD05A);
     final hitGlow = Paint()..color = const Color(0xFFFFC64A).withValues(alpha: .5)
@@ -165,7 +167,7 @@ class _PitchOverlayPainter extends CustomPainter {
         const Radius.circular(4),
       );
       canvas.drawRRect(rect, hit ? hitGlow : glow);
-      canvas.drawRRect(rect, hit ? gold : cyan);
+      canvas.drawRRect(rect, hit ? gold : pink);
     }
 
     if (vocalLines.isEmpty) {
@@ -186,14 +188,39 @@ class _PitchOverlayPainter extends CustomPainter {
       }
     }
 
+    // If a song has no analysed pitch map yet, keep the classic moving
+    // pink note lane visible as a visual guide. These demo notes are NOT
+    // used for pitch scoring; scoring remains unavailable until real pitch
+    // targets and a microphone pitch are both present.
+    if (vocalLines.isEmpty && points.isEmpty) {
+      const demoNotes = <List<double>>[
+        [520, 60], [1450, 65], [2350, 62], [3250, 67],
+        [4200, 64], [5150, 69], [6200, 66], [7100, 63],
+      ];
+      final visualPosition = positionMs + fallbackPhaseMs;
+      for (final note in demoNotes) {
+        final relative = note[0] - visualPosition;
+        if (relative < -windowMs * playheadX ||
+            relative > windowMs * (1 - playheadX)) continue;
+        final x = centerX + relative / windowMs * size.width;
+        final y = yForMidi(note[1]);
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(x, y), width: size.width * .105, height: 7),
+          const Radius.circular(5),
+        );
+        canvas.drawRRect(rect, glow);
+        canvas.drawRRect(rect, pink);
+      }
+    }
+
     canvas.drawLine(Offset(centerX, 0), Offset(centerX, size.height),
       Paint()..color = Colors.white.withValues(alpha: .9)..strokeWidth = 1.7);
     final cursorY = yForMidi(liveMidi);
     canvas.drawCircle(Offset(centerX, cursorY), 10,
-      Paint()..color = const Color(0xFF37DFFF).withValues(alpha: .22)
+      Paint()..color = const Color(0xFFFF4D9D).withValues(alpha: .24)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
     canvas.drawCircle(Offset(centerX, cursorY), 5,
-      Paint()..color = hasLivePitch ? const Color(0xFFFFD05A) : const Color(0xFF56DFFF));
+      Paint()..color = hasLivePitch ? const Color(0xFFFFD05A) : const Color(0xFFFF78B7));
     canvas.drawCircle(Offset(centerX - 1.4, cursorY - 1.5), 1.5, Paint()..color = Colors.white);
   }
 
