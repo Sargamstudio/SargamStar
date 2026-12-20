@@ -5,7 +5,6 @@ import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'global_gift_box.dart';
-import 'profile_screen.dart';
 
 const _pink=Color(0xFFFF2E55);
 class ReelsScreen extends StatefulWidget {const ReelsScreen({super.key});@override State<ReelsScreen> createState()=>_ReelsScreenState();}
