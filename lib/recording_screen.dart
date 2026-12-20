@@ -384,7 +384,12 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0xFF33231F), Color(0xFF401B2B), Color(0xFF101018), Color(0xFF18131E)],
+        )),
+        child: SafeArea(
         top: false,
         child: Column(
           children: [
@@ -393,7 +398,6 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             _pitchBar(),
             _recordingHeader(),
             Expanded(child: _lyricsPanel()),
-            _effectBar(),
             _controls(),
           ],
         ),
@@ -402,152 +406,73 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   }
 
   Widget _pitchBar() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF201C2C),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Row(children: [
-        const Icon(Icons.music_note_rounded, color: Color(0xFFFF82B0), size: 16),
-        const SizedBox(width: 8),
-        const Expanded(child: Text('KEY', style: TextStyle(
-          color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: _pitchShift <= -4 ? null : () => setState(() => _pitchShift--),
-          icon: const Icon(Icons.remove_circle_outline_rounded, size: 18),
-          color: Colors.white70,
-        ),
-        Text(_pitchShift > 0 ? '+$_pitchShift' : '$_pitchShift',
-          style: const TextStyle(color: Color(0xFFFFD45C), fontSize: 12, fontWeight: FontWeight.w900)),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: _pitchShift >= 4 ? null : () => setState(() => _pitchShift++),
-          icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-          color: Colors.white70,
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+      child: Column(children: [
+        Row(children: [
+          Text('${_score.round()} Points', style: const TextStyle(color: Color(0xFFFF7CA6), fontWeight: FontWeight.w900, fontSize: 12)),
+          const Spacer(),
+          Text(_grade, style: const TextStyle(color: Color(0xFFFFD45C), fontWeight: FontWeight.w900, fontSize: 14)),
+        ]),
+        SargamPitchLineControl(player: _musicPlayer, pitchMap: widget.pitchMap,
+          liveMidiPitch: _liveMidiPitch, height: 78),
       ]),
     );
   }
 
   Widget _recordingHeader() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 3, 16, 6),
       child: Row(children: [
-        Container(
-          width: 42, height: 42,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [Color(0xFFFF4D85), Color(0xFFFF8A5B)],
-            ),
-          ),
-          child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 23),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.songName, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 3),
-            Text(widget.artistName, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: muted, fontSize: 10)),
-          ],
-        )),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFF4D85).withValues(alpha: .13),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.fiber_manual_record_rounded,
-              color: _recording && !_paused ? const Color(0xFFFF526F) : muted, size: 9),
-            const SizedBox(width: 5),
-            Text(_time, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
-          ]),
-        ),
+        Container(width: 7, height: 7, decoration: BoxDecoration(
+          color: _recording && !_paused ? const Color(0xFFFF4D6D) : Colors.white38,
+          shape: BoxShape.circle)),
+        const SizedBox(width: 7),
+        Text('$_time', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+        const Spacer(),
+        Text(widget.artistName, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white54, fontSize: 10)),
       ]),
     );
   }
 
   Widget _lyricsPanel() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
-      child: Column(children: [
-        Row(children: [
-          const Text('LYRICS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          const Spacer(),
-          _legend(const Color(0xFF58B7FF), 'Part A'),
-          const SizedBox(width: 8),
-          _legend(const Color(0xFFFF75B5), 'Part B'),
-          const SizedBox(width: 8),
-          _legend(const Color(0xFFFFD45C), 'Together'),
+    if (_lyrics.isEmpty) {
+      return Center(child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 30),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF829F), size: 34),
+          const SizedBox(height: 12),
+          Text(widget.songName, textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          const Text('Instrumental • follow the beat and sing',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
         ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          const Icon(Icons.multiline_chart_rounded, color: Color(0xFFFFD45C), size: 13),
-          const SizedBox(width: 5),
-          const Text('MELODY / PITCH GUIDE', style: TextStyle(
-            color: Color(0xFFFFD45C), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
-          const Spacer(),
-          Text(widget.pitchMap.isEmpty ? 'NOT AVAILABLE' : 'FOLLOW THE LINE',
-            style: const TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w700)),
-        ]),
-        const SizedBox(height: 4),
-        SargamPitchLineControl(
-          player: _musicPlayer,
-          pitchMap: widget.pitchMap,
-          liveMidiPitch: _liveMidiPitch,
-          height: 68,
-        ),
-        const SizedBox(height: 8),
-        Expanded(child: ShaderMask(
-          shaderCallback: (rect) => const LinearGradient(
-            begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-            stops: [0, .12, .88, 1],
-          ).createShader(rect),
-          blendMode: BlendMode.dstIn,
-          child: ListView.builder(
-            controller: _lyricsScroll,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            itemCount: _lyrics.length,
-            itemBuilder: (_, index) {
-              final line = _lyrics[index];
-              final active = index == _activeLyricIndex;
-              return Padding(padding: const EdgeInsets.symmetric(vertical: 11),
-                child: Text(line.text, textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: active ? const Color(0xFFFFD45C) : const Color(0xFF9A9AAC),
-                      fontSize: active ? 22 : 19,
-                      fontWeight: FontWeight.w800,
-                    )));
-            },
-          ),
-        )),
-        if (_lyrics.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 22),
-            child: Text(
-              'Lyrics are not available for this track yet',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: muted, fontSize: 12),
-            ),
-          ),
-      ]),
+      ));
+    }
+    return ShaderMask(
+      shaderCallback: (rect) => const LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+        stops: [0, .16, .84, 1],
+      ).createShader(rect),
+      blendMode: BlendMode.dstIn,
+      child: ListView.builder(
+        controller: _lyricsScroll,
+        padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 20),
+        itemCount: _lyrics.length,
+        itemBuilder: (_, index) {
+          final active = index == _activeLyricIndex;
+          return Padding(padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(_lyrics[index].text, textAlign: TextAlign.center,
+              style: TextStyle(
+                color: active ? const Color(0xFFFF4D6D) : Colors.white.withValues(alpha: .45),
+                fontSize: active ? 23 : 17,
+                fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+              )));
+        },
+      ),
     );
   }
 
@@ -595,72 +520,33 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
   }
 
   Widget _controls() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: const BoxDecoration(
-        color: Color(0xFF171721),
-        border: Border(top: BorderSide(color: Colors.white10)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            if (widget.originalAudioUrl != null && widget.originalAudioUrl!.isNotEmpty)
-              _action(Icons.volume_up_rounded, 'Original', _toggleOriginal, active: _singingEngine.guideEnabled),
-            _action(Icons.restart_alt_rounded, 'Restart', _restart),
-            _action(Icons.short_text_rounded, _hook ? '40s Hook' : 'Full song',
-              () => setState(() => _hook = !_hook), active: _hook),
-            _action(Icons.videocam_outlined, 'Video',
-              _captureUnavailable),
-          ]),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _roundControl(
-                icon: Icons.check_rounded,
-                label: 'Finish',
-                color: const Color(0xFF343443),
-                onTap: _finish,
-                size: 48,
-              ),
-              const SizedBox(width: 28),
-              GestureDetector(
-                onTap: _togglePause,
-                child: Container(
-                  width: 76, height: 76,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFFF416C),
-                    border: Border.all(color: Colors.white, width: 4),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF416C).withValues(alpha: .35),
-                        blurRadius: 18, spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    !_recording || _paused ? Icons.mic_rounded : Icons.pause_rounded,
-                    color: Colors.white, size: 34,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 28),
-              _roundControl(
-                icon: _paused ? Icons.play_arrow_rounded : Icons.stop_rounded,
-                label: _paused ? 'Resume' : 'Pause',
-                color: const Color(0xFF343443),
-                onTap: _togglePause,
-                size: 48,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            !_recording ? 'Tap the microphone to start' : _paused ? 'Recording paused' : 'Recording • sing along',
-            style: const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600),
-          ),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          _roundControl(icon: Icons.headphones_rounded, label: 'Monitor',
+            color: const Color(0xFF292431), onTap: _toggleOriginal, size: 44),
+          _roundControl(icon: Icons.tune_rounded, label: 'Effects',
+            color: const Color(0xFF292431), onTap: () => LiveVoiceEffectSheet.show(
+              context, initialEffect: _liveEffect, voiceVolume: _voiceVolume,
+              musicVolume: _music, pitchShift: _pitchShift,
+              onEffectChanged: (v) => setState(() => _liveEffect = v),
+              onVoiceVolumeChanged: (v) => setState(() => _voiceVolume = v),
+              onMusicVolumeChanged: (v) { setState(() => _music = v); _musicPlayer.setVolume(v); },
+              onPitchShiftChanged: (v) => setState(() => _pitchShift = v),
+            ), size: 44),
+          GestureDetector(onTap: _togglePause, child: Container(
+            width: 56, height: 56,
+            decoration: BoxDecoration(shape: BoxShape.circle,
+              color: const Color(0xFFFF4D6D),
+              boxShadow: [BoxShadow(color: const Color(0xFFFF4D6D).withValues(alpha: .3), blurRadius: 16)]),
+            child: Icon(_recording && !_paused ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              color: Colors.white, size: 30))),
+          _roundControl(icon: Icons.refresh_rounded, label: 'Restart',
+            color: const Color(0xFF292431), onTap: _restart, size: 44),
+          _roundControl(icon: Icons.check_rounded, label: 'Finish',
+            color: const Color(0xFF292431), onTap: _finish, size: 44),
         ]),
       ),
     );
