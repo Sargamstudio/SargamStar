@@ -135,6 +135,10 @@ class _SimpleSavePublishScreenState extends State<SimpleSavePublishScreen> {
   @override
   void dispose() {
     _player.dispose();
+    // Release the app-owned browser Blob URL only after preview/publish screen exits.
+    if (widget.recordingPath.startsWith('blob:')) {
+      unawaited(deleteRecordingFile(widget.recordingPath));
+    }
     super.dispose();
   }
 
