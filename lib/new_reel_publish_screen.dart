@@ -374,7 +374,7 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
         'editor_data': _editorJson(assets['voice_path']),
       });
       _toast('Draft saved.');
-      if (mounted) Navigator.pop(context, false);
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       _toast('Draft save failed: $error');
     } finally {
@@ -399,7 +399,7 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
           .maybeSingle();
       final meta = user.userMetadata ?? {};
       final duration = (_preview?.value.duration.inSeconds ?? 0);
-      final row = await _db.from('reels').insert({
+      await _db.from('reels').insert({
         'creator_id': user.id,
         'creator_name': (profile?['display_name'] ?? profile?['username'] ?? meta['display_name'] ?? 'Singer').toString(),
         'creator_avatar': (profile?['avatar_url'] ?? meta['avatar_url'] ?? '').toString(),
@@ -420,7 +420,7 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
         'product_data': _product,
         'gift_goal': _giftGoal,
         'editor_data': _editorJson(assets['voice_path']),
-      }).select('id').single();
+      });
       if (mounted) {
         _toast('Your Reel is live.');
         Navigator.pop(context, true);
