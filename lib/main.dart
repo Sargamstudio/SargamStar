@@ -110,7 +110,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 // The navigation labels rebuild immediately when AppLanguage changes.
 class _MainNavigationScreenState extends State<MainNavigationScreen> with WidgetsBindingObserver {
-  int _selectedIndex = 2;
+  int _selectedIndex = 0;
   Timer? _presenceTimer;
   bool _appForeground = true;
 
@@ -164,18 +164,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
   // Build tabs only when first opened. This avoids initializing the
   // Moment feed, Party room, chat and Profile together at app startup.
   late final List<Widget?> _pages = List<Widget?>.filled(5, null)
-    ..[2] = const SingHomeScreen();
+    ..[0] = const SingHomeScreen();
 
   Widget _pageForIndex(int index) {
     switch (index) {
       case 0:
-        return const ReelsScreen();
-      case 1:
-        return const PartyScreen();
-      case 2:
         return const SingHomeScreen();
-      case 3:
+      case 1:
+        return const ReelsScreen();
+      case 2:
         return const MessageScreen();
+      case 3:
+        return const _SargamSearchScreen();
       case 4:
         return const ProfileScreen();
       default:
@@ -205,134 +205,101 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
   }
 
   Widget _buildBottomBar() {
+    final user = Supabase.instance.client.auth.currentUser;
+    final avatar = (user?.userMetadata?['avatar_url'] ?? '').toString();
     return SafeArea(
       top: false,
       child: Container(
-        height: 70,
+        height: 66,
         decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
+          color: Colors.black,
+          border: Border(top: BorderSide(color: Color(0xFF242424), width: .6)),
         ),
         child: Row(
           children: [
-            _NavItem(
-              icon: Icons.video_library_outlined,
-              activeIcon: Icons.video_library_rounded,
-              label: AppLanguage.text('Reels', 'रील्स'),
-              selected: _selectedIndex == 0,
-              onTap: () => _selectTab(0),
-            ),
-            _NavItem(
-              icon: Icons.groups_outlined,
-              activeIcon: Icons.groups,
-              label: AppLanguage.text('Party', 'पार्टी'),
-              selected: _selectedIndex == 1,
-              onTap: () => _selectTab(1),
-            ),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _selectTab(2),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        gradient: AppColors.brandGradient,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.28),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.mic_rounded,
-                        color: Colors.white,
-                        size: 29,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      AppLanguage.text('Sing', 'गाएं'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: _selectedIndex == 2
-                            ? AppColors.primary
-                            : AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _NavItem(
-              icon: Icons.chat_bubble_outline_rounded,
-              activeIcon: Icons.chat_bubble_rounded,
-              label: AppLanguage.text('Message', 'संदेश'),
-              selected: _selectedIndex == 3,
-              onTap: () => _selectTab(3),
-            ),
-            _NavItem(
-              icon: Icons.person_outline_rounded,
-              activeIcon: Icons.person_rounded,
-              label: AppLanguage.text('Me', 'मैं'),
-              selected: _selectedIndex == 4,
+            _InstagramNavItem(icon: Icons.home_outlined, selected: _selectedIndex == 0, onTap: () => _selectTab(0)),
+            _InstagramNavItem(icon: Icons.smart_display_outlined, selected: _selectedIndex == 1, onTap: () => _selectTab(1), reels: true),
+            Expanded(child: InkWell(
+              onTap: () => _selectTab(2),
+              child: Stack(alignment: Alignment.center, children: [
+                const Icon(Icons.send_outlined, color: Colors.white, size: 25),
+                Positioned(right: 26, top: 17, child: Container(width: 7, height: 7, decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle))),
+              ]),
+            )),
+            _InstagramNavItem(icon: Icons.search, selected: _selectedIndex == 3, onTap: () => _selectTab(3)),
+            Expanded(child: InkWell(
               onTap: () => _selectTab(4),
-            ),
+              child: Center(child: Stack(clipBehavior: Clip.none, children: [
+                CircleAvatar(radius: 14, backgroundImage: avatar.isEmpty ? null : NetworkImage(avatar), child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white, size: 18) : null, backgroundColor: const Color(0xFF333333)),
+                Positioned(right: -2, bottom: -1, child: Container(width: 7, height: 7, decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle))),
+              ])),
+            )),
           ],
         ),
       ),
     );
   }
+
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
+class _InstagramNavItem extends StatelessWidget {
+  const _InstagramNavItem({required this.icon, required this.selected, required this.onTap, this.reels = false});
   final IconData icon;
-  final IconData activeIcon;
-  final String label;
   final bool selected;
+  final bool reels;
   final VoidCallback onTap;
-
   @override
-  Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.muted;
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(selected ? activeIcon : icon, color: color, size: 23),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                color: color,
-                fontSize: 10,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => Expanded(
+    child: InkWell(
+      onTap: onTap,
+      child: Center(
+        child: Container(
+          width: reels ? 58 : 48,
+          height: reels ? 42 : 48,
+          decoration: BoxDecoration(
+            color: reels && selected ? const Color(0xFF262626) : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Icon(icon, color: Colors.white, size: reels ? 27 : 26),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
+
+class _SargamSearchScreen extends StatefulWidget {
+  const _SargamSearchScreen();
+  @override State<_SargamSearchScreen> createState() => _SargamSearchScreenState();
+}
+class _SargamSearchScreenState extends State<_SargamSearchScreen> {
+  final controller = TextEditingController();
+  List<Map<String,dynamic>> results = [];
+  bool loading = false;
+  Future<void> search(String value) async {
+    final q = value.trim();
+    if (q.length < 2) { setState(() => results=[]); return; }
+    setState(() => loading=true);
+    try {
+      final rows = await Supabase.instance.client.from('profiles').select('id,username,display_name,avatar_url').or('username.ilike.%$q%,display_name.ilike.%$q%').limit(30);
+      if (mounted) setState(() => results=(rows as List).map((e)=>Map<String,dynamic>.from(e)).toList());
+    } catch (e) { debugPrint('Search failed: $e'); }
+    finally { if (mounted) setState(()=>loading=false); }
+  }
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(backgroundColor: Colors.black,foregroundColor: Colors.white,title: const Text('Search')),
+    body: Column(children:[
+      Padding(padding: const EdgeInsets.all(14),child:TextField(controller:controller,onChanged:search,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:'Search people',hintStyle:const TextStyle(color:Colors.white54),prefixIcon:const Icon(Icons.search,color:Colors.white70),filled:true,fillColor:const Color(0xFF202020),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+      if(loading) const LinearProgressIndicator(),
+      Expanded(child:ListView.builder(itemCount:results.length,itemBuilder:(context,i){
+        final p=results[i];final avatar=(p['avatar_url']??'').toString();
+        return ListTile(leading:CircleAvatar(backgroundImage:avatar.isEmpty?null:NetworkImage(avatar),child:avatar.isEmpty?const Icon(Icons.person):null),title:Text((p['display_name']??p['username']??'Singer').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('@${p['username']??''}',style:const TextStyle(color:Colors.white54)),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ReelCreatorProfileScreen(userId:p['id'].toString()))));
+      })),
+    ]),
+  );
+}
+
 
 // -----------------------------------------------------------------------------
 // SING HOME
