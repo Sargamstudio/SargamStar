@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:just_audio/just_audio.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -21,16 +22,26 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
  Future<void> upload()async{
   final u=db.auth.currentUser;
   if(u==null){msg('Login first');return;}
-  final source=await showModalBottomSheet<ImageSource>(
+  final source=await showModalBottomSheet<String>(
    context:context,backgroundColor:const Color(0xFF191923),
    builder:(c)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    ListTile(leading:const Icon(Icons.camera_alt,color:Colors.white),title:const Text('Record with camera',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,ImageSource.camera)),
-    ListTile(leading:const Icon(Icons.video_library,color:Colors.white),title:const Text('Choose from gallery',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,ImageSource.gallery)),
+    ListTile(leading:const Icon(Icons.camera_alt,color:Colors.white),title:const Text('Record with camera',style:TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(c,'camera')),
+    ListTile(leading:const Icon(Icons.video_library,color:Colors.white),title:const Text('Choose from gallery',style:TextStyle(color:Colors.white)),subtitle:const Text('Phone video gallery',style:TextStyle(color:Colors.white54)),onTap:()=>Navigator.pop(c,'gallery')),
+    ListTile(leading:const Icon(Icons.folder_open,color:Colors.white),title:const Text('Browse all video formats',style:TextStyle(color:Colors.white)),subtitle:const Text('MP4, MOV, MKV, AVI, 3GP, WEBM and more',style:TextStyle(color:Colors.white54)),onTap:()=>Navigator.pop(c,'files')),
    ])));
   if(source==null)return;
-  final picked=await ImagePicker().pickVideo(source:source,maxDuration:const Duration(seconds:90));
+  XFile? picked;
+  if(source=='files'){
+   final result=await FilePicker.platform.pickFiles(type:FileType.video,allowMultiple:false,withData:kIsWeb);
+   if(result==null||result.files.isEmpty)return;
+   final file=result.files.single;
+   if(file.path!=null){picked=XFile(file.path!,name:file.name,mimeType:file.mimeType);}
+   else if(file.bytes!=null){picked=XFile.fromData(file.bytes!,name:file.name,mimeType:file.mimeType);}
+  }else{
+   picked=await ImagePicker().pickVideo(source:source=='camera'?ImageSource.camera:ImageSource.gallery,maxDuration:const Duration(seconds:90));
+  }
   if(picked==null||!mounted)return;
-  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelCreateScreen(video:picked)));
+  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelCreateScreen(video:picked!)));
   if(posted==true)await load();
  }
 
