@@ -44,9 +44,11 @@ def now_iso() -> str:
 
 
 def clean_lines(text: str) -> list[str]:
-    return [re.sub(r"\s+", " ", line).strip()
-            for line in text.replace("\r", "").split("\n") if line.strip()]
-
+    # Existing catalog rows may store LRC text in the legacy lyrics field.
+    # Strip timestamp tags before forced-aligning the actual words.
+    without_stamps = re.sub(r"\\[\\d{1,2}:\\d{2}(?:[.:]\\d{1,3})?\\]", "", text)
+    return [re.sub(r"\\s+", " ", line).strip()
+            for line in without_stamps.replace("\\r", "").split("\\n") if line.strip()]
 
 def lrc_stamp(milliseconds: int) -> str:
     centiseconds = max(0, milliseconds) // 10
