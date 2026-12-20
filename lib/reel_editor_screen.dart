@@ -286,8 +286,15 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
           IconButton(onPressed: _addCaption, icon: const Icon(Icons.subtitles, color: Colors.white)),
         ]);
       default:
-        return Wrap(spacing: 8, children: ['✨', '❤️', '🎤', '🎶', '🌟', '🔥', '💫'].map((emoji) =>
-          ActionChip(label: Text(emoji, style: const TextStyle(fontSize: 20)), onPressed: () => setState(() => _stickers.add(emoji))).toList());
+        return Wrap(
+          spacing: 8,
+          children: ['✨', '❤️', '🎤', '🎶', '🌟', '🔥', '💫']
+              .map((emoji) => ActionChip(
+                    label: Text(emoji, style: const TextStyle(fontSize: 20)),
+                    onPressed: () => setState(() => _stickers.add(emoji)),
+                  ))
+              .toList(),
+        );
     }
   }
 
