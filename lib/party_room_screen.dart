@@ -3088,7 +3088,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         _nobleProfileSubscriptions.containsKey(userId)) return;
     _nobleLookupsInFlight.add(userId);
     try {
-      final profile = await _partyService.loadPublicProfile(userId);
+      final profile = await _partyService.loadMiniProfile(userId);
       final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
       if (mounted) setState(() {
         if (isNobleTier(tier)) {
