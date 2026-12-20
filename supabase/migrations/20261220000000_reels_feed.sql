@@ -17,7 +17,27 @@ insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) v
 create policy "public reel video read" on storage.objects for select to anon,authenticated using(bucket_id='reels');
 create policy "upload own reel video" on storage.objects for insert to authenticated with check(bucket_id='reels' and (storage.foldername(name))[1]=(select auth.uid())::text);
 
-create or replace function public.add_reel_gift_counter() returns trigger language plpgsql security definer set search_path='' as $$ begin if new.context_type='reel' and new.context_id is not null then update public.reels set total_gift_coins=total_gift_coins+greatest(0,new.gift_star_value) where id=new.context_id and creator_id=new.recipient_id; end if; return new; end $$;
+create table if not exists public.reel_gift_events(
+ id uuid primary key default gen_random_uuid(), reel_id uuid not null references public.reels(id) on delete cascade,
+ sender_name text not null default 'Singer',sender_avatar text,receiver_name text not null default 'Singer',receiver_avatar text,
+ gift_name text not null default 'Gift',gift_icon text not null default '🎁',gift_code text not null,
+ quantity integer not null default 1,coin_price integer not null default 0,animation_video_url text,created_at timestamptz not null default now());
+alter table public.reel_gift_events enable row level security;
+create policy "reel gift effects public read" on public.reel_gift_events for select to anon,authenticated using(true);
+create index if not exists reel_gift_events_reel_created_idx on public.reel_gift_events(reel_id,created_at desc);
+create or replace function public.add_reel_gift_counter() returns trigger language plpgsql security definer set search_path='' as $
+declare g record; sender record; receiver record;
+begin
+ if new.context_type='reel' and new.context_id is not null then
+  update public.reels set total_gift_coins=total_gift_coins+greatest(0,new.gift_star_value) where id=new.context_id and creator_id=new.recipient_id;
+  select name,icon,coin_price,animation_video_url into g from public.gifts where gift_code=new.gift_code;
+  select display_name,avatar_url into sender from public.profiles where id=new.sender_id;
+  select display_name,avatar_url into receiver from public.profiles where id=new.recipient_id;
+  insert into public.reel_gift_events(reel_id,sender_name,sender_avatar,receiver_name,receiver_avatar,gift_name,gift_icon,gift_code,quantity,coin_price,animation_video_url)
+  values(new.context_id,coalesce(sender.display_name,'Singer'),sender.avatar_url,coalesce(receiver.display_name,'Singer'),receiver.avatar_url,coalesce(g.name,'Gift'),coalesce(g.icon,'🎁'),new.gift_code,new.quantity,coalesce(g.coin_price,0),g.animation_video_url);
+ end if;
+ return new;
+end $;
 drop trigger if exists reel_gift_counter_trigger on public.gift_transactions;
 create trigger reel_gift_counter_trigger after insert on public.gift_transactions for each row execute function public.add_reel_gift_counter();
 
@@ -29,3 +49,5 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname='su
 
 revoke all on function public.add_reel_gift_counter() from public, anon, authenticated;
 revoke all on function public.sync_reel_comment_count() from public, anon, authenticated;
+
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime' AND schemaname='public' AND tablename='reel_gift_events') THEN ALTER PUBLICATION supabase_realtime ADD TABLE public.reel_gift_events; END IF; END $$;
