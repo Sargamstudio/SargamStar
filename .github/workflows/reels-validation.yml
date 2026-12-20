@@ -28,10 +28,10 @@ jobs:
           from pathlib import Path
           p = Path("android/gradle/wrapper/gradle-wrapper.properties")
           s = p.read_text()
-          match = re.search(r"gradle-[0-9][^/]*-all\\.zip", s)
+          match = re.search(r"gradle-[0-9][^/]*-all\.zip", s)
           if not match:
               raise SystemExit("Could not locate generated Gradle distribution filename")
-          url = "distributionUrl=https\\\\://downloads.gradle.org/distributions/" + match.group(0)
+          url = "distributionUrl=https\\://downloads.gradle.org/distributions/" + match.group(0)
           s = re.sub(r"^distributionUrl=.*$", url, s, flags=re.M)
           p.write_text(s)
           PY
