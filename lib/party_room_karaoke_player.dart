@@ -42,6 +42,9 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
   late final AudioPlayer _player;
   late final SargamSingingEngine _singingEngine;
   Timer? _scheduledStart;
+  StreamSubscription<PlayerState>? _completionSubscription;
+  int _loadGeneration = 0;
+  bool _finished = false;
   bool _loading = true;
   bool _hasOriginalGuide = false;
   List<dynamic> _pitchMap = const [];
@@ -59,6 +62,9 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     super.initState();
     _player = AudioPlayer();
     _singingEngine = SargamSingingEngine(master: _player);
+    _completionSubscription = _player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) unawaited(_finishSong());
+    });
     _prepareAndPlay();
   }
 
@@ -67,13 +73,22 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.song['id'] != widget.song['id']) {
       _scheduledStart?.cancel();
-      _player.stop();
-      _prepareAndPlay();
+      _finished = false;
+      unawaited(_resetAndPrepare());
     }
+  }
+
+  Future<void> _resetAndPrepare() async {
+    _loadGeneration++;
+    _hasOriginalGuide = false;
+    try { await _player.stop(); } catch (_) {}
+    try { await _singingEngine.pauseGuide(); } catch (_) {}
+    if (mounted) await _prepareAndPlay();
   }
 
   Future<void> _prepareAndPlay() async {
     if (!mounted) return;
+    final generation = ++_loadGeneration;
     setState(() { _loading = true; _error = null; _pitchMap = const []; _vocalLines = const []; _displayLyrics = ''; });
     try {
       final audioPath = widget.song['audio_path'] as String?;
@@ -81,8 +96,10 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
         throw StateError('This queue item has no karaoke audio file.');
       }
       final audioUrl = await SongCatalogService().createAudioUrl(audioPath);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
+      await _player.stop();
       await _player.setUrl(audioUrl);
+      if (!mounted || generation != _loadGeneration) return;
       String? originalPath = widget.song['original_audio_path'] as String?;
       List<dynamic>? pitchData = widget.song['pitch_map'] as List<dynamic>?;
       String lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? widget.song['lyrics'] ?? '').toString().trim();
@@ -90,7 +107,8 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       if (catalogSongId != null && catalogSongId.isNotEmpty) {
         final catalog = await Supabase.instance.client.from('song_catalog')
             .select('original_audio_path,pitch_map,auto_synced_lrc,lyrics_lrc,vocal_sync_lines')
-            .eq('id', catalogSongId).eq('is_ready', true).maybeSingle();
+            .eq('id', catalogSongId).maybeSingle();
+        if (!mounted || generation != _loadGeneration) return;
         originalPath ??= catalog?['original_audio_path'] as String?;
         pitchData ??= catalog?['pitch_map'] as List<dynamic>?;
         if (lrcText.isEmpty) lrcText = (catalog?['auto_synced_lrc'] ?? catalog?['lyrics_lrc'] ?? catalog?['lyrics'] ?? '').toString().trim();
@@ -104,11 +122,11 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       if (originalPath != null && originalPath.isNotEmpty) {
         final originalUrl = await SongCatalogService().createOriginalAudioUrl(originalPath);
         await _singingEngine.loadGuide(originalUrl, pitchData: pitchData);
+        if (!mounted || generation != _loadGeneration) return;
         _hasOriginalGuide = true;
       }
       // Never fabricate lyric timestamps from line count or song duration.
       // Plain lyrics remain available as text while the AI worker is processing.
-      if (LrcParser.parse(lrcText).isEmpty) lrcText = '';
       _displayLyrics = lrcText;
       await _player.setVolume(_musicVolume);
 
@@ -120,21 +138,21 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
 
       if (elapsedMs > 0) {
         await _player.seek(Duration(milliseconds: elapsedMs));
-        if (!mounted) return;
+        if (!mounted || generation != _loadGeneration) return;
         setState(() => _loading = false);
         await _player.play();
       } else {
         final delay = Duration(milliseconds: -elapsedMs);
         setState(() => _loading = false);
         _scheduledStart = Timer(delay, () async {
-          if (!mounted) return;
+          if (!mounted || generation != _loadGeneration) return;
           try { await _player.play(); } catch (error) {
             if (mounted) setState(() => _error = error.toString());
           }
         });
       }
     } catch (error) {
-      if (mounted) setState(() { _loading = false; _error = error.toString(); });
+      if (mounted && generation == _loadGeneration) setState(() { _loading = false; _error = error.toString(); });
     }
   }
 
@@ -170,13 +188,17 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
 
   @override
   void dispose() {
+    _loadGeneration++;
     _scheduledStart?.cancel();
+    _completionSubscription?.cancel();
     _player.dispose();
     _singingEngine.dispose();
     super.dispose();
   }
 
   Future<void> _finishSong() async {
+    if (_finished) return;
+    _finished = true;
     _scheduledStart?.cancel();
     try { await _player.stop(); } catch (_) {}
     await _singingEngine.pauseGuide();
