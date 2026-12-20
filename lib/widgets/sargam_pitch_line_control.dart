@@ -14,7 +14,7 @@ class SargamPitchLineControl extends StatefulWidget {
   final List<dynamic> pitchMap;
   final List<VocalSyncLine> vocalLines;
   final ValueListenable<double?>? liveMidiPitch;
-  final double height;
+  final double height;\n  final bool showToggle;
 
   @override
   State<SargamPitchLineControl> createState() => _SargamPitchLineControlState();
@@ -25,7 +25,7 @@ class _SargamPitchLineControlState extends State<SargamPitchLineControl> {
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-    Align(alignment: Alignment.centerRight, child: IconButton(
+    if (widget.showToggle) Align(alignment: Alignment.centerRight, child: IconButton(
       tooltip: _visible ? 'Hide pitch line' : 'Show pitch line',
       visualDensity: VisualDensity.compact,
       onPressed: () => setState(() => _visible = !_visible),
