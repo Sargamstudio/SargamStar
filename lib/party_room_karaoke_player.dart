@@ -85,7 +85,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
       await _player.setUrl(audioUrl);
       String? originalPath = widget.song['original_audio_path'] as String?;
       List<dynamic>? pitchData = widget.song['pitch_map'] as List<dynamic>?;
-      String lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? '').toString().trim();
+      String lrcText = (widget.song['auto_synced_lrc'] ?? widget.song['lyrics_lrc'] ?? widget.song['lyrics'] ?? '').toString().trim();
       final catalogSongId = widget.song['song_id']?.toString();
       if (catalogSongId != null && catalogSongId.isNotEmpty) {
         final catalog = await Supabase.instance.client.from('song_catalog')
@@ -93,7 +93,7 @@ class _PartyRoomKaraokePlayerState extends State<PartyRoomKaraokePlayer> {
             .eq('id', catalogSongId).eq('is_ready', true).maybeSingle();
         originalPath ??= catalog?['original_audio_path'] as String?;
         pitchData ??= catalog?['pitch_map'] as List<dynamic>?;
-        if (lrcText.isEmpty) lrcText = (catalog?['auto_synced_lrc'] ?? catalog?['lyrics_lrc'] ?? '').toString().trim();
+        if (lrcText.isEmpty) lrcText = (catalog?['auto_synced_lrc'] ?? catalog?['lyrics_lrc'] ?? catalog?['lyrics'] ?? '').toString().trim();
         final rawSync = catalog?['vocal_sync_lines'];
         if (rawSync is List) {
           _vocalLines = rawSync.whereType<Map>().map((item) =>
