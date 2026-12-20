@@ -43,8 +43,9 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
   }else{
    picked=await ImagePicker().pickVideo(source:source==_ReelPickSource.camera?ImageSource.camera:ImageSource.gallery,maxDuration:const Duration(seconds:90));
   }
-  if(picked==null||!mounted)return;
-  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelEditorScreen(video:picked)));
+  final video=picked;
+  if(video==null||!mounted)return;
+  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelEditorScreen(video:video)));
   if(posted==true)await load();
  }
 
