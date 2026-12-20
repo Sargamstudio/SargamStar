@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, feature/vocal-pitch-lyrics-sync]
+    branches: [main, feature/vocal-pitch-lyrics-sync, feat/classic-singing-stage-queue]
   workflow_dispatch:
 
 permissions:
