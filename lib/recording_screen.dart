@@ -386,10 +386,10 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
             onSelected: (value) async {
               switch (value) {
                 case 'key_down':
-                  setState(() => _pitchShift = (_pitchShift - 1).clamp(-4, 4));
+                  setState(() => _pitchShift = (_pitchShift - 1).clamp(-4, 4).toInt());
                   break;
                 case 'key_up':
-                  setState(() => _pitchShift = (_pitchShift + 1).clamp(-4, 4));
+                  setState(() => _pitchShift = (_pitchShift + 1).clamp(-4, 4).toInt());
                   break;
                 case 'original':
                   await _toggleOriginal();
