@@ -260,7 +260,7 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
       case 'avi': return 'video/x-msvideo';
       case '3gp': return 'video/3gpp';
       case 'm4v': return 'video/x-m4v';
-      default: return 'video/mp4';
+      default: return 'application/octet-stream';
     }
   }
 
