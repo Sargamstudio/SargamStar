@@ -59,7 +59,40 @@ class _TransparentSyncedLyricsWidgetState extends State<TransparentSyncedLyricsW
   @override
   Widget build(BuildContext context) {
     if (_lines.isEmpty) {
-      return const Center(child: Text('Lyrics are not available', style: TextStyle(color: Colors.white70)));
+      final plainLyrics = widget.lyrics.trim();
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: plainLyrics.isNotEmpty
+              ? SingleChildScrollView(
+                  child: Text(plainLyrics,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 18,
+                      height: 1.8, fontWeight: FontWeight.w600)),
+                )
+              : StreamBuilder<Duration>(
+                  stream: _positionStream,
+                  initialData: widget.player.position,
+                  builder: (context, snapshot) {
+                    final position = snapshot.data ?? Duration.zero;
+                    final total = widget.player.duration ?? Duration.zero;
+                    String clock(Duration d) =>
+                        '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+                    return Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.graphic_eq_rounded,
+                        color: Color(0xFFFF829F), size: 34),
+                      const SizedBox(height: 12),
+                      const Text('♪ Instrumental',
+                        style: TextStyle(color: Colors.white, fontSize: 20,
+                          fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 6),
+                      Text('${clock(position)} / ${clock(total)} • Follow the beat',
+                        style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                    ]);
+                  },
+                ),
+        ),
+      );
     }
     return Column(children: [
       Expanded(child: StreamBuilder<Duration>(
