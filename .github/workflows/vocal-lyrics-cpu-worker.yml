@@ -1,6 +1,11 @@
 name: Sargam Star CPU Vocal Lyrics Sync
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/**"
+      - ".github/workflows/vocal-lyrics-cpu-worker.yml"
   workflow_dispatch:
   schedule:
     - cron: "*/15 * * * *"

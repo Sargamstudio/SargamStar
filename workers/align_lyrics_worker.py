@@ -44,9 +44,11 @@ def now_iso() -> str:
 
 
 def clean_lines(text: str) -> list[str]:
-    return [re.sub(r"\s+", " ", line).strip()
-            for line in text.replace("\r", "").split("\n") if line.strip()]
-
+    # Existing catalog rows may store LRC text in the legacy lyrics field.
+    # Strip timestamp tags before forced-aligning the actual words.
+    without_stamps = re.sub(r"\\[\\d{1,2}:\\d{2}(?:[.:]\\d{1,3})?\\]", "", text)
+    return [re.sub(r"\\s+", " ", line).strip()
+            for line in without_stamps.replace("\\r", "").split("\\n") if line.strip()]
 
 def lrc_stamp(milliseconds: int) -> str:
     centiseconds = max(0, milliseconds) // 10
@@ -88,52 +90,54 @@ def align_song(song: dict[str, Any], align_cache: dict[str, Any]) -> tuple[str, 
         raise ValueError("No plain lyrics supplied.")
     with tempfile.TemporaryDirectory(prefix="sargam-star-") as temp:
         vocal_file = vocal_source(song, Path(temp))
-        audio = whisperx.load_audio(str(vocal_file))
-        duration = len(audio) / SAMPLE_RATE
-        language = (song.get("language") or "Hindi").lower()
-        language = {"hindi": "hi", "punjabi": "pa", "bhojpuri": "hi",
-                    "marathi": "mr", "tamil": "ta", "telugu": "te",
-                    "bengali": "bn"}.get(language, language)
-        if language not in align_cache:
-            model, metadata = whisperx.load_align_model(language_code=language, device=DEVICE)
-            align_cache[language] = (model, metadata)
-        align_model, metadata = align_cache[language]
-
-        # Do not use ASR transcription as the lyric source: align the uploader's
-        # exact words. A single broad segment lets the acoustic aligner find
-        # word boundaries across instrumental gaps.
-        result = whisperx.align(
-            [{"start": 0.0, "end": duration, "text": " ".join(lines)}],
-            align_model, metadata, audio, DEVICE, return_char_alignments=False,
-        )
-        words = [word for segment in result.get("segments", [])
-                 for word in segment.get("words", [])
-                 if word.get("start") is not None and word.get("end") is not None]
-        if not words:
-            raise RuntimeError("WhisperX returned no aligned words.")
-
-        # Recover each original line boundary from the sequential word stream.
-        cursor = 0
+        auto_lrc = ""
         line_segments: list[dict[str, Any]] = []
-        for line in lines:
-            expected = [word_key(token) for token in re.findall(r"\S+", line)]
-            first = cursor
-            matched = 0
-            while cursor < len(words) and matched < len(expected):
-                token = word_key(str(words[cursor].get("word", "")))
-                cursor += 1
-                if token:
-                    matched += 1
-            selected = words[first:cursor]
-            if matched != len(expected) or not selected:
-                raise RuntimeError(f"Could not align every word in lyric line: {line[:80]}")
-            line_segments.append({"text": line, "start_ms": int(round(float(selected[0]["start"]) * 1000)),
-                                  "end_ms": int(round(float(selected[-1]["end"]) * 1000))})
+        if lines:
+            audio = whisperx.load_audio(str(vocal_file))
+            duration = len(audio) / SAMPLE_RATE
+            language = (song.get("language") or "Hindi").lower()
+            language = {"hindi": "hi", "punjabi": "pa", "bhojpuri": "hi",
+                        "marathi": "mr", "tamil": "ta", "telugu": "te",
+                        "bengali": "bn"}.get(language, language)
+            if language not in align_cache:
+                model, metadata = whisperx.load_align_model(language_code=language, device=DEVICE)
+                align_cache[language] = (model, metadata)
+            align_model, metadata = align_cache[language]
 
-        auto_lrc = "\n".join(
-            f"{lrc_stamp(segment['start_ms'])} {segment['text']}"
-            for segment in line_segments
-        )
+            # Align the uploader's exact lyrics; do not substitute ASR guesses.
+            result = whisperx.align(
+                [{"start": 0.0, "end": duration, "text": " ".join(lines)}],
+                align_model, metadata, audio, DEVICE, return_char_alignments=False,
+            )
+            words = [word for segment in result.get("segments", [])
+                     for word in segment.get("words", [])
+                     if word.get("start") is not None and word.get("end") is not None]
+            if not words:
+                raise RuntimeError("WhisperX returned no aligned words.")
+
+            cursor = 0
+            for line in lines:
+                expected = [word_key(token) for token in re.findall(r"\\S+", line)]
+                first = cursor
+                matched = 0
+                while cursor < len(words) and matched < len(expected):
+                    token = word_key(str(words[cursor].get("word", "")))
+                    cursor += 1
+                    if token:
+                        matched += 1
+                selected = words[first:cursor]
+                if matched != len(expected) or not selected:
+                    raise RuntimeError(f"Could not align every word in lyric line: {line[:80]}")
+                line_segments.append({
+                    "text": line,
+                    "start_ms": int(round(float(selected[0]["start"]) * 1000)),
+                    "end_ms": int(round(float(selected[-1]["end"]) * 1000)),
+                })
+
+            auto_lrc = "\\n".join(
+                f"{lrc_stamp(segment['start_ms'])} {segment['text']}"
+                for segment in line_segments
+            )
 
         y, sr = librosa.load(str(vocal_file), sr=SAMPLE_RATE, mono=True)
         f0, voiced, probability = librosa.pyin(
@@ -192,7 +196,7 @@ def process_song(song: dict[str, Any], align_cache: dict[str, Any]) -> None:
             "alignment_started_at": None,
             "alignment_updated_at": now_iso(),
         }).eq("id", song_id).execute()
-        log.info("Song %s aligned; %d pitch frames", song_id, len(pitch_map))
+        log.info("Song %s analyzed; %d pitch frames and %d lyric lines", song_id, len(pitch_map), len(aligned_lyrics))
     except Exception as error:
         log.exception("AI alignment failed for song %s", song_id)
         db.table("song_catalog").update({

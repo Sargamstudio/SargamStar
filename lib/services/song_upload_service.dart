@@ -102,10 +102,11 @@ class SongUploadService {
         'original_audio_path': originalAudioPath,
         // The worker polls only `processing`; never enqueue the unsupported
         // `syncing` value. Songs without pending alignment are immediately ready.
-        'sync_status': rawLyrics.trim().isEmpty || timestamped || vocalSyncLines.isNotEmpty
-            ? 'ready'
-            : 'processing',
-        'is_ready': rawLyrics.trim().isEmpty || timestamped || vocalSyncLines.isNotEmpty,
+        // Always queue one-time reference-pitch extraction. The worker uses
+        // the original vocal when supplied, otherwise attempts vocal isolation.
+        // Songs remain playable in the catalog while analysis runs.
+        'sync_status': 'processing',
+        'is_ready': true,
         'pitch_map': [],
         if (vocalSyncLines.isNotEmpty) 'vocal_sync_lines': vocalSyncLines.map((line) => line.toJson()).toList(),
         'cover_path': coverPath,
@@ -115,7 +116,7 @@ class SongUploadService {
         'is_active': true,
       }).select('id').single();
 
-      onStage?.call(timestamped ? 'Upload complete' : 'Uploaded — AI sync is queued');
+      onStage?.call('Uploaded — real vocal pitch analysis is queued');
       return SongUploadResult(songId: row['id'].toString(), audioPath: audioPath, coverPath: coverPath);
     } catch (_) {
       if (uploadedPaths.isNotEmpty) {
