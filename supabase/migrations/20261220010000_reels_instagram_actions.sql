@@ -6,6 +6,10 @@ create table if not exists public.reel_likes (
   created_at timestamptz not null default now(),
   primary key (reel_id, user_id)
 );
+insert into public.reel_likes(reel_id,user_id)
+select r.id, liked_user from public.reels r cross join lateral unnest(r.liked_by) as liked_user
+on conflict (reel_id,user_id) do nothing;
+
 create table if not exists public.reel_reposts (
   reel_id uuid not null references public.reels(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
