@@ -330,6 +330,22 @@ class _KaraokeRecordingScreenState extends State<KaraokeRecordingScreen> {
         }
       }
     }
+    // The browser recorder owns its MediaRecorder blob URL and may revoke it
+    // when this screen is disposed. Copy the bytes into an app-owned Blob URL
+    // before navigating, so preview/publish remain valid after recorder.dispose().
+    if (finalPath.startsWith('blob:')) {
+      try {
+        final recordingBytes = await readRecordingBytes(finalPath);
+        finalPath = await createRecordingFromBytes(recordingBytes);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not preserve browser recording for publishing: $error')),
+          );
+        }
+        return;
+      }
+    }
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => SimpleSavePublishScreen(
