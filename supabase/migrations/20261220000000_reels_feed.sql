@@ -51,3 +51,11 @@ revoke all on function public.add_reel_gift_counter() from public, anon, authent
 revoke all on function public.sync_reel_comment_count() from public, anon, authenticated;
 
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime' AND schemaname='public' AND tablename='reel_gift_events') THEN ALTER PUBLICATION supabase_realtime ADD TABLE public.reel_gift_events; END IF; END $$;
+
+-- Explicit Data API privileges (Supabase no longer auto-exposes newly created public tables).
+-- RLS policies above remain the row-level security boundary.
+grant select on table public.reels, public.reel_comments, public.reel_gift_events to anon, authenticated;
+grant insert, delete on table public.reels to authenticated;
+grant insert on table public.reel_comments to authenticated;
+grant select, insert, update, delete on table public.reel_likes, public.reel_comment_likes, public.reel_reposts, public.reels_follows, public.saved_reels, public.hidden_reels to authenticated;
+grant select, insert on table public.reel_reports to authenticated;
