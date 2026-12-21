@@ -864,7 +864,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           physics: const BouncingScrollPhysics(),
           children: [
             SizedBox(width: 84, child: _gridItem('DRAFTS', Icons.mic_none_outlined, () => _sheet('Drafts', 'Local unfinished recordings saved on this device will appear here.'))),
-            SizedBox(width: 84, child: _gridItem('MY SONGS', Icons.audio_file_outlined, () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n'))),
+            SizedBox(width: 84, child: _gridItem('MY SONGS', Icons.audio_file_outlined, () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n')))),
             SizedBox(width: 84, child: _gridItem('RINGTONES', Icons.notifications_active_outlined, () => _sheet('Ringtones', 'Ringtone trimming and setting as a phone ringtone require audio editing and device permissions; this feature is not enabled yet.'))),
             SizedBox(width: 84, child: _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask, compact: true)),
             SizedBox(width: 84, child: _gridItem('GAME', Icons.sports_esports_outlined, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesCenterScreen())))),
