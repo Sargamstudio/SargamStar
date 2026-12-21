@@ -872,7 +872,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SizedBox(width: 84, child: _gridItem('RECHARGE', Icons.monetization_on_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(
               initialCoins: coins,
               onBalanceChanged: (value) => setState(() => coins = value),
-            )))),
+            ))))),
             SizedBox(width: 84, child: _gridItem('NOBLE', Icons.workspace_premium_rounded, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleStoreScreen())))),
             SizedBox(width: 84, child: _gridItem('FRAME', Icons.auto_awesome_rounded, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleCenterScreen())))),
           ],
