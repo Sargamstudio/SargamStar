@@ -854,40 +854,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ])),
   );
 
-  Widget _shortcutGrid() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 13),
-    child: SizedBox(
-      height: 88,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        children: [
-          SizedBox(width: 82, child: _gridItem('DRAFTS', Icons.mic_none_outlined,
-            () => _sheet('Drafts', 'Local unfinished recordings saved on this device will appear here.'))),
-          SizedBox(width: 82, child: _gridItem('MY SONGS', Icons.audio_file_outlined,
-            () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n')))),
-          SizedBox(width: 82, child: _gridItem('RINGTONES', Icons.notifications_active_outlined,
-            () => _sheet('Ringtones', 'Ringtone trimming and setting as a phone ringtone require audio editing and device permissions; this feature is not enabled yet.'))),
-          SizedBox(width: 82, child: _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask, compact: true)),
-          SizedBox(width: 82, child: _gridItem('GAME', Icons.sports_esports_outlined,
-            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesCenterScreen())))),
-          SizedBox(width: 82, child: _gridItem('BADGE', Icons.military_tech_outlined,
-            () => _sheet('Achievement Badges', 'Badges will be awarded from verified SargamStar achievements. No unearned badges are shown.'))),
-          SizedBox(width: 82, child: _gridItem('RECHARGE', Icons.monetization_on_outlined,
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(
-              initialCoins: coins,
-              onBalanceChanged: (value) => setState(() => coins = value),
-            ))))),
-          SizedBox(width: 82, child: _gridItem('NOBLE', Icons.workspace_premium_rounded,
-            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleStoreScreen())))),
-          SizedBox(width: 82, child: _gridItem('FRIENDSHIP', Icons.people_outline_rounded,
-            () => _sheet('Friendship', 'Your Sargam Star friendship connections will appear here.'))),
-          SizedBox(width: 82, child: _gridItem('FRAME', Icons.auto_awesome_rounded,
-            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleCenterScreen())))),
-        ],
-      ),
-    ),
-  );
+  Widget _shortcutGrid() => Padding(padding: const EdgeInsets.symmetric(horizontal: 13), child: Column(children: [
+    GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 4, mainAxisSpacing: 2, childAspectRatio: 1.12, children: [
+      _gridItem('DRAFTS', Icons.mic_none_outlined, () => _sheet('Drafts', 'Local unfinished recordings saved on this device will appear here.')),
+      _gridItem('MY SONGS', Icons.audio_file_outlined, () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\n'))),
+      _gridItem('RINGTONES', Icons.notifications_active_outlined, () => _sheet('Ringtones', 'Ringtone trimming and setting as a phone ringtone require audio editing and device permissions; this feature is not enabled yet.')),
+      _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask, compact: true),
+      _gridItem('GAME', Icons.sports_esports_outlined, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesCenterScreen()))),
+      _gridItem('BADGE', Icons.military_tech_outlined, () => _sheet('Achievement Badges', 'Badges will be awarded from verified SargamStar achievements. No unearned badges are shown.')),
+      _gridItem('RECHARGE', Icons.monetization_on_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(
+        initialCoins: coins,
+        onBalanceChanged: (value) => setState(() => coins = value),
+      )))),
+      _gridItem('NOBLE', Icons.workspace_premium_rounded, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleStoreScreen()))),
+    ]),
+    const SizedBox(height: 4),
+    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Text('•', style: TextStyle(color: coral, fontSize: 20)),
+      Text('  •  •', style: TextStyle(color: Colors.grey.shade300, fontSize: 20)),
+    ]),
+  ]));
 
   Future<void> _dailyTask() async {
     if (!mounted) return;
