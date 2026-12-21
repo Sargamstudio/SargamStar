@@ -24,7 +24,18 @@ class _NobleCenterScreenState extends State<NobleCenterScreen>{
   Wrap(spacing:10,runSpacing:12,children:[
    for(final item in const [
     ['noble_frame_gold','Gold'],['noble_frame_red','Red'],['noble_frame_purple','Purple'],['noble_frame_green','Green'],['noble_frame_blue','Blue'],['noble_frame_pink','Pink'],['noble_frame_cyan','Cyan']
-   ]) InkWell(onTap:owned.isEmpty||busy?null:()=>_equipFrame(item[0]),child:Container(width:104,padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF211B2E),borderRadius:BorderRadius.circular(13),border:Border.all(color:selectedFrame==item[0]?const Color(0xFFFFD76A):Colors.white12,width:selectedFrame==item[0]?2:1)),child:Column(children:[SizedBox(height:82,width:82,child:NobleAnimatedAvatarFrame(tier:item[0],size:54,avatar:const CircleAvatar(backgroundColor:Color(0xFF51435F),child:Icon(Icons.person,color:Colors.white,size:25)))),const SizedBox(height:4),Text(item[1],style:TextStyle(color:selectedFrame==item[0]?const Color(0xFFFFD76A):Colors.white,fontSize:11,fontWeight:FontWeight.w800)),if(selectedFrame==item[0])const Text('SELECTED',style:TextStyle(color:Color(0xFFFFD76A),fontSize:8,fontWeight:FontWeight.w900))]))),
+   ]) Container(width:104,padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF211B2E),borderRadius:BorderRadius.circular(13),border:Border.all(color:selectedFrame==item[0]?const Color(0xFFFFD76A):Colors.white12,width:selectedFrame==item[0]?2:1)),child:Column(children:[
+    SizedBox(height:82,width:82,child:NobleAnimatedAvatarFrame(tier:item[0],size:54,avatar:const CircleAvatar(backgroundColor:Color(0xFF51435F),child:Icon(Icons.person,color:Colors.white,size:25)))),
+    const SizedBox(height:4),
+    Text(item[1],style:TextStyle(color:selectedFrame==item[0]?const Color(0xFFFFD76A):Colors.white,fontSize:11,fontWeight:FontWeight.w800)),
+    if(selectedFrame==item[0])const Text('SELECTED',style:TextStyle(color:Color(0xFFFFD76A),fontSize:8,fontWeight:FontWeight.w900)),
+    const SizedBox(height:4),
+    SizedBox(height:27,width:double.infinity,child:OutlinedButton(
+      onPressed:owned.isEmpty||busy?null:()=>_equipFrame(selectedFrame==item[0]?'none':item[0]),
+      style:OutlinedButton.styleFrom(foregroundColor:selectedFrame==item[0]?const Color(0xFFFF9B9B):const Color(0xFFFFD76A),side:BorderSide(color:selectedFrame==item[0]?const Color(0xFFFF9B9B):const Color(0xFFFFD76A)),padding:EdgeInsets.zero,tapTargetSize:MaterialTapTargetSize.shrinkWrap),
+      child:Text(selectedFrame==item[0]?'UNSELECT':'SELECT',style:const TextStyle(fontSize:9,fontWeight:FontWeight.w900)),
+    )),
+   ])),
   ]),
   const SizedBox(height:16),
 ...codes.keys.map((tier){final c=royalNobleColors[tier]!;final title=royalNobleNames[tier]!;final price=royalNoblePrices[tier]!;return Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xFF211B2E),borderRadius:BorderRadius.circular(17),border:Border.all(color:c.first.withOpacity(.7))),child:Row(children:[
