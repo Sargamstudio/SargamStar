@@ -60,6 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? activeFamilyTag;
   String? activeNobleEffect;
   String equippedNobleTier = 'none';
+  String equippedNobleFrame = 'none';
   int coverPresetIndex = 0;
   int level = 1, exp = 0, coins = 0, diamonds = 0, vipLevel = 0;
   int followers = 0, following = 0, userStars = 0;
@@ -138,6 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           hasActiveAvatarFrame = row['has_active_avatar_frame'] == true ||
               row['has_active_room_level_frame'] == true;
           equippedNobleTier = isNobleTier(row['equipped_noble_tier']?.toString()) ? row['equipped_noble_tier'].toString() : 'none';
+          equippedNobleFrame = royalNobleColors.containsKey(row['equipped_noble_profile_frame']?.toString()) ? row['equipped_noble_profile_frame'].toString() : 'none';
         });
       }, onError: (Object error) {
         debugPrint('SargamStar profile realtime stream: $error');
@@ -266,6 +268,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       activeFamilyTag = familyTag;
       activeNobleEffect = nobleEffectLabels.containsKey(validNobleCode) ? validNobleCode : null;
       equippedNobleTier = isNobleTier(profile?['equipped_noble_tier']?.toString()) ? profile!['equipped_noble_tier'].toString() : 'none';
+      equippedNobleFrame = royalNobleColors.containsKey(profile?['equipped_noble_profile_frame']?.toString()) ? profile!['equipped_noble_profile_frame'].toString() : 'none';
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
       userStars = stats?['user_stars'] ?? stats?['gift_value'] ?? 0;
@@ -652,8 +655,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         InkWell(
           onTap: () => _showPhotoViewer(cover: false),
           borderRadius: BorderRadius.circular(50),
-          child: isNobleTier(equippedNobleTier)
-              ? NobleAnimatedAvatarFrame(tier: equippedNobleTier, size: 104, avatar: _avatar(36))
+          child: royalNobleColors.containsKey(equippedNobleFrame)
+              ? NobleAnimatedAvatarFrame(tier: equippedNobleFrame, size: 104, avatar: _avatar(36))
+              : isNobleTier(equippedNobleTier)
+                  ? NobleAnimatedAvatarFrame(tier: equippedNobleTier, size: 104, avatar: _avatar(36))
               : hasActiveAvatarFrame
                   ? Stack(alignment: Alignment.center, children: [
                       Container(width: 88, height: 88, decoration: const BoxDecoration(
