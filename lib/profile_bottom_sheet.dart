@@ -80,21 +80,24 @@ class ProfileBottomSheet extends StatelessWidget {
       const SizedBox(height: 14),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9),
-        child: Column(children: [
-          Row(children: [
-            _Action(icon: Icons.mic_none_rounded, label: 'DRAFTS', onTap: () => onAction?.call('drafts')),
-            _Action(icon: Icons.library_music_outlined, label: 'MY SONGS', onTap: () => onAction?.call('my_songs')),
-            _Action(icon: Icons.workspace_premium_outlined, label: 'VIP CENTER', onTap: () => onAction?.call('vip_center')),
-            _Action(icon: Icons.notifications_active_outlined, label: 'DAILY TASK', onTap: () => onAction?.call('daily_task')),
-          ]),
-          const SizedBox(height: 14),
-          Row(children: [
-            _Action(icon: Icons.sports_esports_outlined, label: 'GAME', onTap: () => onAction?.call('game')),
-            _Action(icon: Icons.emoji_events_outlined, label: 'BADGE', onTap: () => onAction?.call('badge')),
-            _Action(icon: Icons.monetization_on_outlined, label: 'RECHARGE', onTap: () => onAction?.call('recharge')),
-            _Action(icon: Icons.people_outline_rounded, label: 'FRIENDSHIP', onTap: () => onAction?.call('friendship')),
-          ]),
-        ]),
+        child: SizedBox(
+          height: 82,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _Action(icon: Icons.mic_none_rounded, label: 'DRAFTS', onTap: () => onAction?.call('drafts')),
+              _Action(icon: Icons.library_music_outlined, label: 'MY SONGS', onTap: () => onAction?.call('my_songs')),
+              _Action(icon: Icons.workspace_premium_outlined, label: 'VIP CENTER', onTap: () => onAction?.call('vip_center')),
+              _Action(icon: Icons.notifications_active_outlined, label: 'DAILY TASK', onTap: () => onAction?.call('daily_task')),
+              _Action(icon: Icons.sports_esports_outlined, label: 'GAME', onTap: () => onAction?.call('game')),
+              _Action(icon: Icons.emoji_events_outlined, label: 'BADGE', onTap: () => onAction?.call('badge')),
+              _Action(icon: Icons.monetization_on_outlined, label: 'RECHARGE', onTap: () => onAction?.call('recharge')),
+              _Action(icon: Icons.people_outline_rounded, label: 'FRIENDSHIP', onTap: () => onAction?.call('friendship')),
+              _Action(icon: Icons.auto_awesome_rounded, label: 'FRAME', onTap: () => onAction?.call('profile_frames')),
+            ],
+          ),
+        ),
       ),
       const SizedBox(height: 12),
       Stack(clipBehavior: Clip.none, children: [
