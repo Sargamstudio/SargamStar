@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
@@ -45,7 +46,16 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
   }
   final video=picked;
   if(video==null||!mounted)return;
-  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelEditorScreen(video:video)));
+  late final Uint8List videoBytes;
+  try {
+   // Snapshot the selected media before preview controllers can release a web blob URL.
+   videoBytes=await video.readAsBytes();
+  } catch(e) {
+   msg('Video file could not be read. Please choose it again. $e');
+   return;
+  }
+  if(!mounted)return;
+  final posted=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>ReelEditorScreen(video:video,videoBytes:videoBytes)));
   if(posted==true)await load();
  }
 

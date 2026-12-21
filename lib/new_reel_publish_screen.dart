@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 class ReelEditorData {
   const ReelEditorData({
     required this.video,
+    required this.videoBytes,
     required this.overlays,
     required this.stickers,
     required this.subtitle,
@@ -24,6 +25,7 @@ class ReelEditorData {
   });
 
   final XFile video;
+  final Uint8List videoBytes;
   final Uint8List? audioBytes;
   final String? audioName;
   final Uint8List? voiceBytes;
@@ -288,7 +290,7 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
     final videoUrl = await _uploadBytes(
       bucket: 'reels_videos',
       path: videoPath,
-      bytes: await widget.editorData.video.readAsBytes(),
+      bytes: widget.editorData.videoBytes,
       contentType: _videoMime(ext),
     );
 
