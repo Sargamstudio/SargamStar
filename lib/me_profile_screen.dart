@@ -29,6 +29,7 @@ class MeProfileScreen extends StatelessWidget {
     this.coverUrl,
     this.bio = '',
     this.nobleTier = 'none',
+    this.nobleProfileFrame = 'none',
     this.profileId = '',
     this.honorBadges = const [],
     this.hasActiveAvatarFrame = false,
@@ -58,7 +59,7 @@ class MeProfileScreen extends StatelessWidget {
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
   final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender, isAppDeveloper, isOwnProfile;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
-  final String bio, nobleTier, profileId;
+  final String bio, nobleTier, profileId, nobleProfileFrame;
   final List<dynamic> honorBadges;
   final int followers, following, rank, gifts, selectedTab;
   final VoidCallback? onEditNickname, onEditAvatar, onFamilyTap, onSing;
@@ -82,8 +83,8 @@ class MeProfileScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  isNobleTier(nobleTier)
-                      ? InkWell(onTap: onEditAvatar, child: NobleAnimatedAvatarFrame(tier: nobleTier, size: 104, avatar: _avatarPhoto()))
+                  royalNobleColors.containsKey(nobleProfileFrame)
+                      ? InkWell(onTap: onEditAvatar, child: NobleAnimatedAvatarFrame(tier: nobleProfileFrame, size: 104, avatar: _avatarPhoto()))
                       : _avatar(),
                   const SizedBox(height: 13),
                   Row(mainAxisSize: MainAxisSize.min, children: [

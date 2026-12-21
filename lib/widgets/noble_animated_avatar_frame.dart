@@ -6,12 +6,26 @@ const royalNobleColors = <String, List<Color>>{
   'noble_2': [Color(0xFFFF2A5F), Color(0xFFFF9E00), Color(0xFFFFE6A8)],
   'noble_3': [Color(0xFF9D4EDD), Color(0xFF4CC9F0), Color(0xFFF2DFFF)],
   'noble_4': [Color(0xFFFFD166), Color(0xFFE63946), Color(0xFF06D6A0)],
+  'noble_frame_gold': [Color(0xFFFFC928), Color(0xFFB66A08), Color(0xFFFFF1A8)],
+  'noble_frame_red': [Color(0xFFFF4B2B), Color(0xFFB51236), Color(0xFFFFD0A0)],
+  'noble_frame_purple': [Color(0xFFB34CFF), Color(0xFF6120B8), Color(0xFFE8B7FF)],
+  'noble_frame_green': [Color(0xFF39D98A), Color(0xFF087A4B), Color(0xFFCAFFD9)],
+  'noble_frame_blue': [Color(0xFF35A7FF), Color(0xFF164FA8), Color(0xFFC5E8FF)],
+  'noble_frame_pink': [Color(0xFFFF5BC8), Color(0xFFB51A78), Color(0xFFFFD4F1)],
+  'noble_frame_cyan': [Color(0xFF38E4E8), Color(0xFF087E9A), Color(0xFFC9FFFF)],
 };
 const royalNobleNames = <String, String>{
   'noble_1': 'BARON',
   'noble_2': 'PHOENIX',
   'noble_3': 'PEGASUS',
   'noble_4': 'SOVEREIGN',
+  'noble_frame_gold': 'GOLD',
+  'noble_frame_red': 'RUBY RED',
+  'noble_frame_purple': 'ROYAL PURPLE',
+  'noble_frame_green': 'EMERALD',
+  'noble_frame_blue': 'SAPPHIRE',
+  'noble_frame_pink': 'ROSE PINK',
+  'noble_frame_cyan': 'ICE CYAN',
 };
 const royalNoblePrices = <String, int>{
   'noble_1': 3000,
