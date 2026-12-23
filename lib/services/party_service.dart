@@ -454,7 +454,9 @@ class PartyService {
   /// Recent gifts from every open party room, visible to signed-in users.
   /// The database policy limits this feed to the last 30 minutes.
   Stream<List<Map<String, dynamic>>> watchGlobalGiftFeed() {
+    final cutoff = DateTime.now().toUtc().subtract(const Duration(minutes: 30)).toIso8601String();
     return _client.from('party_gift_feed').stream(primaryKey: ['id'])
+      .gte('created_at', cutoff)
       .order('created_at', ascending: false)
       .map((rows) => rows.map((r) => Map<String, dynamic>.from(r)).toList());
   }
