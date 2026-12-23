@@ -3,6 +3,7 @@ import 'widgets/noble_animated_avatar_frame.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'me_profile_screen.dart';
+import 'profile_frame_center_screen.dart';
 import 'widgets/noble_fire_effects.dart';
 
 /// Public profile stays synchronized with the canonical Supabase profile row.
@@ -65,6 +66,8 @@ class UserProfileScreen extends StatelessWidget {
                 ? List<dynamic>.from(p['profile_honor_badges'] as List)
                 : const [],
             nobleProfileFrame: royalNobleColors.containsKey(p['equipped_noble_profile_frame']?.toString()) ? p['equipped_noble_profile_frame'].toString() : 'none',
+            profileFrameId: p['equipped_profile_frame_id']?.toString() ?? '01',
+            onOpenFrameCenter: isOwnProfile ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfileFrameCenterScreen(avatarUrl: p['avatar_url'] as String?, nickname: (p['display_name'] ?? p['username'] ?? 'Sargam Singer').toString()))) : null,
             nobleTier: isNobleTier(p['equipped_noble_tier']?.toString())
                 ? p['equipped_noble_tier'].toString() : 'none',
             hasActiveAvatarFrame: p['has_active_avatar_frame'] == true ||
