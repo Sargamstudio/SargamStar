@@ -133,3 +133,41 @@ revoke all on function public.award_gift_spend_singer_exp() from public,anon,aut
 grant execute on function public.award_singer_level_exp(integer) to authenticated;
 grant execute on function public.complete_daily_singer_task(text) to authenticated;
 grant execute on function public.claim_singer_level_reward(integer) to authenticated;
+-- Realtime profile badge updates.
+alter table public.singer_progress enable row level security;
+drop policy if exists "Users read own singer progress" on public.singer_progress;
+create policy "Users read own singer progress" on public.singer_progress for select to authenticated using(user_id=auth.uid());
+do $$ begin
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='singer_progress') then
+  alter publication supabase_realtime add table public.singer_progress;
+ end if;
+end $$;
+
+-- One published recording unlocks one 50 EXP claim; max three daily.
+create or replace function public.complete_daily_singer_task(p_task text)
+returns table(level integer,exp integer,total_exp bigint,task_key text)
+language plpgsql security definer set search_path=''
+as $$
+declare v_uid uuid:=auth.uid(); v_reward integer; v_key text; v_done integer; v_posts integer;
+begin
+ if v_uid is null then raise exception 'Sign in required'; end if;
+ if p_task='checkin' then v_key:='checkin'; v_reward:=20;
+ elsif p_task='record' then
+  select count(*)::integer into v_done from public.daily_task_completions
+   where user_id=v_uid and task_day=(now() at time zone 'Asia/Kolkata')::date and task_key like 'song_publish_%';
+  if v_done>=3 then raise exception 'Daily song EXP limit reached'; end if;
+  select count(*)::integer into v_posts from public.recordings r where r.user_id=v_uid
+   and r.created_at >= ((now() at time zone 'Asia/Kolkata')::date at time zone 'Asia/Kolkata')
+   and r.created_at < (((now() at time zone 'Asia/Kolkata')::date+1) at time zone 'Asia/Kolkata');
+  if v_posts<=v_done then raise exception 'Publish another song before claiming this EXP'; end if;
+  v_key:='song_publish_'||(v_done+1)::text; v_reward:=50;
+ elsif p_task='share' then
+  select count(*)::integer into v_done from public.daily_task_completions
+   where user_id=v_uid and task_day=(now() at time zone 'Asia/Kolkata')::date and task_key like 'share_%';
+  if v_done>=3 then raise exception 'Daily share EXP limit reached'; end if;
+  v_key:='share_'||(v_done+1)::text; v_reward:=30;
+ else raise exception 'This EXP task is not available through this action'; end if;
+ if exists(select 1 from public.singer_level_reward_claims where user_id=v_uid and milestone_level=30) then v_reward:=ceil(v_reward*1.4)::integer; end if;
+ insert into public.daily_task_completions(user_id,task_key,task_day,reward_exp) values(v_uid,v_key,(now() at time zone 'Asia/Kolkata')::date,v_reward);
+ return query select a.level,a.exp,a.total_exp,v_key from public.award_singer_level_exp(v_reward) a;
+end; $$;
