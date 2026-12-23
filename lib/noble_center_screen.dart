@@ -23,7 +23,7 @@ class _NobleCenterScreenState extends State<NobleCenterScreen>{
   if(owned.isEmpty) const Text('Active Noble membership required to equip these frames.',style:TextStyle(color:Colors.white54,fontSize:11)),
   Wrap(spacing:10,runSpacing:12,children:[
    for(final item in const [
-    ['noble_frame_gold','Gold'],['noble_frame_red','Red'],['noble_frame_purple','Purple'],['noble_frame_green','Green'],['noble_frame_blue','Blue'],['noble_frame_pink','Pink'],['noble_frame_cyan','Cyan']
+    ['noble_frame_turquoise','Turquoise'],['noble_frame_pink','Pink'],['noble_frame_blue','Blue'],['noble_frame_gold','Gold'],['noble_frame_red','Red'],['noble_frame_purple','Purple'],['noble_frame_green','Green']
    ]) Container(width:104,padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF211B2E),borderRadius:BorderRadius.circular(13),border:Border.all(color:selectedFrame==item[0]?const Color(0xFFFFD76A):Colors.white12,width:selectedFrame==item[0]?2:1)),child:Column(children:[
     SizedBox(height:82,width:82,child:NobleAnimatedAvatarFrame(tier:item[0],size:54,avatar:const CircleAvatar(backgroundColor:Color(0xFF51435F),child:Icon(Icons.person,color:Colors.white,size:25)))),
     const SizedBox(height:4),
