@@ -64,9 +64,9 @@ class _ProfileFrameCenterScreenState extends State<ProfileFrameCenterScreen> {
         _client.from('wallets').select('coin_balance,silver_coin_balance').eq('user_id',uid).maybeSingle(),
         _client.from('user_profile_frame_inventory').select('frame_id,expires_at').eq('user_id',uid),
       ]);
-      final p=results[0] as Map<String,dynamic>???{};
-      final progress=results[1] as Map<String,dynamic>???{};
-      final wallet=results[2] as Map<String,dynamic>???{};
+      final p=results[0] as Map<String,dynamic>? ?? <String,dynamic>{};
+      final progress=results[1] as Map<String,dynamic>? ?? <String,dynamic>{};
+      final wallet=results[2] as Map<String,dynamic>? ?? <String,dynamic>{};
       final rows=results[3] as List;
       if(!mounted)return;
       setState((){
