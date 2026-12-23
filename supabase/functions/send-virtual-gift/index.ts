@@ -84,12 +84,11 @@ Deno.serve(async (req: Request) => {
           admin.from("profiles").select("display_name,username,avatar_url").eq("id", senderId).maybeSingle(),
         ]);
         const recipientIds = requestedRecipientIds.length ? requestedRecipientIds : (recipientId ? [recipientId] : []);
-        const {data: recipientProfiles} = recipientIds.length
-          ? await admin.from("profiles").select("id,display_name,username").in("id", recipientIds)
-          : {data: [] as any[]};
-        const namesById = new Map((recipientProfiles ?? []).map((p: any) => [
-          p.id, p.display_name || p.username || "Singer",
-        ]));
+        const recipientProfiles = recipientIds.length
+          ? ((await admin.from("profiles").select("id,display_name,username").in("id", recipientIds)).data ?? [])
+          : [];
+        const namesById = new Map<string, string>(recipientProfiles.map((p: any) =>
+          [p.id, p.display_name || p.username || "Singer"] as [string, string]));
         const receiverNames = recipientIds.map((id: string) => namesById.get(id) ?? "Singer").join(", ");
         const giftMeta: Record<string, {icon: string; price: number}> = {
           red_rose:{icon:"🌹",price:1}, heart:{icon:"💗",price:2}, golden_mic:{icon:"🎤",price:5},
