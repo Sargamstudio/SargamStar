@@ -75,6 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int tab = 0;
   bool busy = true;
   StreamSubscription<List<Map<String, dynamic>>>? _profileSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _progressSubscription;
   List<Map<String, dynamic>> songs = [];
   final List<Map<String, dynamic>> moments = [
     {'caption':'Aaj dil se ek naya geet ❤️', 'time':'2 hours ago', 'likes':128, 'liked':false, 'comments':<String>[], 'tone':0},
@@ -110,6 +111,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _load();
     final uid = Supabase.instance.client.auth.currentUser?.id;
     if (uid != null) {
+      _progressSubscription = Supabase.instance.client
+          .from('singer_progress').stream(primaryKey: ['user_id']).eq('user_id', uid)
+          .listen((rows) {
+        if (!mounted || rows.isEmpty) return;
+        final progress = rows.first;
+        setState(() {
+          level = (progress['level'] as num?)?.toInt() ?? level;
+          exp = (progress['exp'] as num?)?.toInt() ?? exp;
+        });
+      }, onError: (Object error) {
+        debugPrint('SargamStar level realtime stream: $error');
+      });
       _profileSubscription = Supabase.instance.client
           .from('profiles').stream(primaryKey: ['id']).eq('id', uid)
           .listen((rows) {
@@ -152,6 +165,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _profileSubscription?.cancel();
+    _progressSubscription?.cancel();
     super.dispose();
   }
 
