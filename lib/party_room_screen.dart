@@ -343,6 +343,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _seatLockSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _memberSubscription;
   Timer? _presenceTimer;
+  Timer? _singerExpTimer;
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
   final Map<String, String> _seatNobleTiers = <String, String>{};
@@ -528,8 +529,23 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       ));
     });
     _guardianAngelTick = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); });
+    _singerExpTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_roomJoinSucceeded && _micOn && _selectedSeat >= 0 && !_myMuted) {
+        unawaited(_awardSingerPartyMinuteExp());
+      }
+    });
   }
 
+
+  Future<void> _awardSingerPartyMinuteExp() async {
+    try {
+      await Supabase.instance.client.rpc('award_party_room_minute_exp', params: {
+        'p_room_id': widget.room.dbId,
+      });
+    } catch (error) {
+      debugPrint('Party singer EXP minute was not awarded: $error');
+    }
+  }
 
   void _onGiftQueueChanged() { if (mounted) setState(() {}); }
 
@@ -723,6 +739,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       // Gift totals are secondary UI; load them in the background.
       _refreshRoomGiftRanking().catchError((_) => <Map<String, dynamic>>[]);
       _presenceTimer?.cancel();
+    _singerExpTimer?.cancel();
       _presenceTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
         try { await _partyService.touchRoomPresence(widget.room.dbId); } catch (_) {}
       });
