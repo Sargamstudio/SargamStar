@@ -451,6 +451,22 @@ class PartyService {
       .map((rows) => rows.map((r) => Map<String, dynamic>.from(r)).toList());
   }
 
+  /// Recent gifts from every open party room, visible to signed-in users.
+  /// The database policy limits this feed to the last 30 minutes.
+  Stream<List<Map<String, dynamic>>> watchGlobalGiftFeed() {
+    return _client.from('party_gift_feed').stream(primaryKey: ['id'])
+      .order('created_at', ascending: false)
+      .map((rows) => rows.map((r) => Map<String, dynamic>.from(r)).toList());
+  }
+
+  Future<Map<String, dynamic>?> loadOpenRoomForGift(String roomId) async {
+    final row = await _client.from('party_rooms')
+      .select('id,room_code,room_name,host_id,status,room_level,room_language,room_photo_url,room_background_url,room_mode')
+      .eq('id', roomId).eq('status', 'open').maybeSingle();
+    if (row == null) return null;
+    return Map<String, dynamic>.from(row);
+  }
+
   Future<void> postRoomEvent(String roomId, String eventType, Map<String, dynamic> payload) async {
     await _client.from('party_room_events').insert({
       'room_id': roomId, 'user_id': _uid, 'event_type': eventType, 'payload': payload,
