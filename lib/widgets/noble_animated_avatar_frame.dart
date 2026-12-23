@@ -50,10 +50,19 @@ class _NobleAnimatedAvatarFrameState extends State<NobleAnimatedAvatarFrame> wit
     if (gifAsset != null) {
       return RepaintBoundary(child: SizedBox(width: d * 1.48, height: d * 1.42,
         child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          SizedBox.square(dimension: d * .62, child: ClipOval(child: widget.avatar)),
-          // Preserve original GIF RGBA pixels; white SCREEN tint erased the opaque frame artwork.
-          Image.asset(gifAsset, width: d * 1.48, height: d * 1.42, fit: BoxFit.contain,
-            filterQuality: FilterQuality.high, gaplessPlayback: true),
+          // Key near-black background pixels to alpha; keep the coloured metallic artwork.
+          ColorFiltered(
+            colorFilter: const ColorFilter.matrix(<double>[
+              1, 0, 0, 0, 0,
+              0, 1, 0, 0, 0,
+              0, 0, 1, 0, 0,
+              .333, .333, .333, 0, 0,
+            ]),
+            child: Image.asset(gifAsset, width: d * 1.48, height: d * 1.42,
+              fit: BoxFit.contain, filterQuality: FilterQuality.high, gaplessPlayback: true),
+          ),
+          // The avatar is always the top layer, leaving the frame centre hollow.
+          SizedBox.square(dimension: d * .68, child: ClipOval(child: widget.avatar)),
         ])));
     }
     final colors = royalNobleColors[widget.tier];
