@@ -614,11 +614,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Text(text, style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w900))),
   );
 
-  Widget _avatar(double radius) => CircleAvatar(
-    radius: radius, backgroundColor: const Color(0xFF51435F),
-    backgroundImage: avatarUrl == null || avatarUrl!.isEmpty ? null : CachedNetworkImageProvider(avatarUrl!, maxWidth: 150, maxHeight: 150),
-    child: avatarUrl == null || avatarUrl!.isEmpty ? Icon(Icons.person, size: radius, color: Colors.white70) : null,
-  );
+  Widget _avatar(double radius) {
+    final url = avatarUrl?.trim() ?? '';
+    if (url.isEmpty) return CircleAvatar(radius: radius, backgroundColor: const Color(0xFF51435F),
+      child: Icon(Icons.person, size: radius, color: Colors.white70));
+    return SizedBox(width: radius * 2, height: radius * 2, child: ClipOval(
+      child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, alignment: Alignment.topCenter,
+        memCacheWidth: 180, memCacheHeight: 180,
+        errorWidget: (_, __, ___) => Container(color: const Color(0xFF51435F),
+          child: Icon(Icons.person, size: radius, color: Colors.white70))),
+    ));
+  }
 
   Widget _cover() => GestureDetector(
     behavior: HitTestBehavior.opaque,
@@ -697,8 +703,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             borderRadius: BorderRadius.circular(60),
             child: ProfileFrameAvatar(
               frameId: equippedProfileFrameId,
-              size: 104,
-              avatar: _avatar(36),
+              size: 96,
+              avatar: _avatar(33),
             ),
           ),
           Positioned(right: 1, bottom: 3, child: Material(
