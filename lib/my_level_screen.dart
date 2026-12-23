@@ -193,7 +193,7 @@ class _MyLevelScreenState extends State<MyLevelScreen> {
       gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF42304F), Color(0xFF1C1930), Color(0xFF171326)]),
       border: Border.all(color: _gold.withOpacity(.38)),
     ), child: Column(children: [
-      ProfileFrameAvatar(frameId: widget.frameId, size: 78, avatar: CircleAvatar(backgroundColor: Colors.white12, backgroundImage: widget.avatarUrl?.isNotEmpty == true ? NetworkImage(widget.avatarUrl!) : null, child: widget.avatarUrl?.isNotEmpty == true ? null : const Icon(Icons.person, color: Colors.white70, size: 38))),
+      ProfileFrameAvatar(frameId: widget.frameId, size: 78, avatar: widget.avatarUrl?.isNotEmpty == true ? Container(decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12, image: DecorationImage(image: NetworkImage(widget.avatarUrl!), fit: BoxFit.cover, alignment: Alignment.topCenter))) : const CircleAvatar(backgroundColor: Colors.white12, child: Icon(Icons.person, color: Colors.white70, size: 38))),
       const SizedBox(height: 8),
       Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF16B879), Color(0xFF087C69)]), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white70)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.diamond, color: Colors.white, size: 15), const SizedBox(width: 5), Text('Lv. $_level', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))])),
       const SizedBox(height: 12),
