@@ -74,6 +74,44 @@ Deno.serve(async (req: Request) => {
             p_quantity:quantity,p_context_type:contextType,p_context_id:contextId,
           });
     if(error) throw error;
+
+    // Publish a compact, room-wide gift notification after the gift transaction
+    // has succeeded. Failure to publish must never reverse or fail a paid gift.
+    if (roomId) {
+      try {
+        const [{data: roomMeta}, {data: senderProfile}] = await Promise.all([
+          admin.from("party_rooms").select("room_code,room_name,host_id").eq("id", roomId).maybeSingle(),
+          admin.from("profiles").select("display_name,username,avatar_url").eq("id", senderId).maybeSingle(),
+        ]);
+        const recipientIds = requestedRecipientIds.length ? requestedRecipientIds : (recipientId ? [recipientId] : []);
+        const {data: recipientProfiles} = recipientIds.length
+          ? await admin.from("profiles").select("id,display_name,username").in("id", recipientIds)
+          : {data: [] as any[]};
+        const namesById = new Map((recipientProfiles ?? []).map((p: any) => [
+          p.id, p.display_name || p.username || "Singer",
+        ]));
+        const receiverNames = recipientIds.map((id: string) => namesById.get(id) ?? "Singer").join(", ");
+        const giftMeta: Record<string, {icon: string; price: number}> = {
+          red_rose:{icon:"🌹",price:1}, heart:{icon:"💗",price:2}, golden_mic:{icon:"🎤",price:5},
+          lollipop:{icon:"🍭",price:10}, teddy_bear:{icon:"🧸",price:50}, rose_bouquet:{icon:"💐",price:99},
+          love_perfume:{icon:"🧴",price:199}, sports_car:{icon:"🏎️",price:500}, love_yacht:{icon:"🛥️",price:1000},
+          love_ferris_wheel:{icon:"🎡",price:2000}, royal_castle:{icon:"🏰",price:5000},
+          golden_dragon:{icon:"🐉",price:8000}, galaxy_phoenix:{icon:"🦅",price:10000},
+        };
+        const meta = giftMeta[giftCode] ?? {icon:"🎁",price:0};
+        await admin.from("party_gift_feed").insert({
+          room_id: roomId, room_code: roomMeta?.room_code ?? "",
+          room_name: roomMeta?.room_name ?? "Sargam Party", room_host_id: roomMeta?.host_id ?? null,
+          sender_id: senderId,
+          sender_name: senderProfile?.display_name || senderProfile?.username || "Singer",
+          sender_avatar_url: senderProfile?.avatar_url ?? null,
+          recipient_ids: recipientIds, receiver_names: receiverNames || "room members",
+          gift_code: giftCode, gift_icon: meta.icon, coin_price: meta.price, quantity,
+        });
+      } catch (feedError) {
+        console.error("Global party gift feed publish failed:", feedError);
+      }
+    }
     return new Response(JSON.stringify(data),{status:200,headers});
   }catch(error){
     return new Response(JSON.stringify({error:error instanceof Error?error.message:"Gift could not be sent."}),{status:400,headers});
