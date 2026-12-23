@@ -33,7 +33,7 @@ class _MyLevelScreenState extends State<MyLevelScreen> {
   late int _level = widget.level;
   late int _exp = widget.exp;
   int _totalExp = 0;
-  int _checkin = 0, _songs = 0, _shares = 0;
+  int _checkin = 0, _songs = 0, _shares = 0, _partyExp = 0;
   bool _loading = true, _busy = false;
   Set<int> _claimed = {};
 
@@ -61,7 +61,7 @@ class _MyLevelScreenState extends State<MyLevelScreen> {
         _level = p['level'] ?? _level; _exp = p['exp'] ?? _exp;
         _totalExp = p['total_exp'] ?? 0;
         _checkin = p['checkin'] ?? 0; _songs = p['record_count'] ?? 0;
-        _shares = p['share_count'] ?? 0;
+        _shares = p['share_count'] ?? 0; _partyExp = p['party_exp'] ?? 0;
         _claimed = c.map((e) => (e['milestone_level'] as num).toInt()).toSet();
         _loading = false;
       });
@@ -174,7 +174,7 @@ class _MyLevelScreenState extends State<MyLevelScreen> {
           const SizedBox(height: 10),
           _task('Daily Check-in / Login', '+20 EXP', 'Once per day · $_checkin/1 claimed', _checkin == 1, 'Claim', () => _claimTask('checkin')),
           _task('Sing & Publish a Song', '+50 EXP / post', 'Up to 150 EXP/day · $_songs/3 posts', _songs >= 3, 'Go', _goSing),
-          _task('Stay in Party Room / On Mic', '+10 EXP / minute', 'Up to 200 EXP/day · seat time', false, 'Go', () { Navigator.pop(context); widget.onPartyRooms?.call(); }),
+          _task('Stay in Party Room / On Mic', '+10 EXP / minute', 'Up to 200 EXP/day · $_partyExp/200 EXP', _partyExp >= 200, 'Go', () { Navigator.pop(context); widget.onPartyRooms?.call(); }),
           _task('Send Gifts to Singers', '+2 EXP / coin', 'Unlimited · tracked from verified gift spend', false, 'Go', () { Navigator.pop(context); widget.onLiveRooms?.call(); }),
           _task('Share Songs / Invite Friends', '+30 EXP / share', 'Up to 90 EXP/day · $_shares/3 shares', _shares >= 3, 'Share', _share),
           const SizedBox(height: 12),
