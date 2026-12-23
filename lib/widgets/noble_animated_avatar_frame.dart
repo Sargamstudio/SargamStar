@@ -13,6 +13,7 @@ const royalNobleColors = <String, List<Color>>{
   'noble_frame_blue': [Color(0xFF35A7FF), Color(0xFF164FA8), Color(0xFFC5E8FF)],
   'noble_frame_pink': [Color(0xFFFF5BC8), Color(0xFFB51A78), Color(0xFFFFD4F1)],
   'noble_frame_cyan': [Color(0xFF38E4E8), Color(0xFF087E9A), Color(0xFFC9FFFF)],
+  'noble_frame_turquoise': [Color(0xFF20D7D0), Color(0xFF087E9A), Color(0xFFFFD76A)],
 };
 const royalNobleNames = <String, String>{
   'noble_1': 'BARON',
@@ -26,6 +27,7 @@ const royalNobleNames = <String, String>{
   'noble_frame_blue': 'SAPPHIRE',
   'noble_frame_pink': 'ROSE PINK',
   'noble_frame_cyan': 'ICE CYAN',
+  'noble_frame_turquoise': 'TURQUOISE',
 };
 const royalNoblePrices = <String, int>{
   'noble_1': 3000,
