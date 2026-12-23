@@ -10,6 +10,7 @@ import 'widgets/noble_fire_effects.dart';
 import 'widgets/noble_enhanced_name_widget.dart';
 import 'widgets/noble_animated_avatar_frame.dart';
 import 'widgets/noble_honor_badges.dart';
+import 'widgets/profile_frame_avatar.dart';
 
 /// Reusable 2020–2021-style Me screen. Connect these properties to the signed-in
 /// account/profile service; it deliberately contains no Firebase dependency.
@@ -30,6 +31,7 @@ class MeProfileScreen extends StatelessWidget {
     this.bio = '',
     this.nobleTier = 'none',
     this.nobleProfileFrame = 'none',
+    this.profileFrameId = '01',
     this.profileId = '',
     this.honorBadges = const [],
     this.hasActiveAvatarFrame = false,
@@ -47,6 +49,7 @@ class MeProfileScreen extends StatelessWidget {
     this.gifts = 0,
     this.onEditNickname,
     this.onEditAvatar,
+    this.onOpenFrameCenter,
     this.onAction,
     this.onFamilyTap,
     this.onTabChanged,
@@ -59,10 +62,10 @@ class MeProfileScreen extends StatelessWidget {
   final bool vipActive, hasFamily, hasActiveAvatarFrame, isVerifiedSinger;
   final bool isDeveloper, isOfficial, hasTrendingSong, isTopSpender, isAppDeveloper, isOwnProfile;
   final String? familyName, familyRole, familyThumbnailUrl, avatarUrl, coverUrl, verifiedDetail;
-  final String bio, nobleTier, profileId, nobleProfileFrame;
+  final String bio, nobleTier, profileId, nobleProfileFrame, profileFrameId;
   final List<dynamic> honorBadges;
   final int followers, following, rank, gifts, selectedTab;
-  final VoidCallback? onEditNickname, onEditAvatar, onFamilyTap, onSing;
+  final VoidCallback? onEditNickname, onEditAvatar, onOpenFrameCenter, onFamilyTap, onSing;
   final ValueChanged<String>? onAction;
   final ValueChanged<int>? onTabChanged;
 
@@ -83,9 +86,17 @@ class MeProfileScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  royalNobleColors.containsKey(nobleProfileFrame)
-                      ? InkWell(onTap: onEditAvatar, child: NobleAnimatedAvatarFrame(tier: nobleProfileFrame, size: 104, avatar: _avatarPhoto()))
-                      : _avatar(),
+                  SizedBox(width: 132, height: 132, child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                    InkWell(onTap: onEditAvatar, borderRadius: BorderRadius.circular(60),
+                      child: ProfileFrameAvatar(frameId: profileFrameId, size: 104, avatar: _avatarPhoto())),
+                    if (isOwnProfile && onOpenFrameCenter != null)
+                      Positioned(right: 1, bottom: 3, child: Material(
+                        color: const Color(0xFF211A31), shape: const CircleBorder(),
+                        child: InkWell(customBorder: const CircleBorder(), onTap: onOpenFrameCenter,
+                          child: const Padding(padding: EdgeInsets.all(9),
+                            child: Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFD36A), size: 19))),
+                      )),
+                  ])),
                   const SizedBox(height: 13),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(child: NobleEnhancedNameWidget(name: name, tier: nobleTier,
