@@ -305,7 +305,7 @@ class PartyService {
 
   Future<Map<String, dynamic>> loadPublicProfile(String userId) async {
     final row = await _client.from('profiles')
-        .select('id,display_name,username,avatar_url,sid,gender,age,bio,user_stars,has_active_room_level_frame,room_frame_url,vip_level,vip_expires_at,active_entry_effect,equipped_noble_tier,is_developer,is_official,has_trending_song,is_top_spender')
+        .select('id,display_name,username,avatar_url,sid,gender,age,bio,user_stars,has_active_room_level_frame,room_frame_url,vip_level,vip_expires_at,active_entry_effect,equipped_noble_tier,equipped_profile_frame_id,is_developer,is_official,has_trending_song,is_top_spender')
         .eq('id', userId).maybeSingle();
     return row == null ? <String, dynamic>{'id': userId} : Map<String, dynamic>.from(row);
   }
