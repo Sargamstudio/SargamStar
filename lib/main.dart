@@ -154,6 +154,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     if (mounted) setState(() {});
   }
 
+  void _onExternalTabRequest() {
+    final requested = appSelectedTab.value;
+    if (requested >= 0 && requested < 5 && requested != _selectedIndex) {
+      _selectTab(requested);
+    }
+  }
+
   @override
   void dispose() {
     _presenceTimer?.cancel();
@@ -192,6 +199,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
       _selectedIndex = index;
       _pages[index] ??= _pageForIndex(index);
     });
+    if (appSelectedTab.value != index) appSelectedTab.value = index;
   }
 
   @override
