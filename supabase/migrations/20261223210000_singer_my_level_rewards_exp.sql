@@ -171,3 +171,52 @@ begin
  insert into public.daily_task_completions(user_id,task_key,task_day,reward_exp) values(v_uid,v_key,(now() at time zone 'Asia/Kolkata')::date,v_reward);
  return query select a.level,a.exp,a.total_exp,v_key from public.award_singer_level_exp(v_reward) a;
 end; $$;
+
+-- Award +10 singer EXP once per minute while seated and unmuted in a live room.
+create table if not exists public.singer_party_minute_exp_awards(
+ user_id uuid not null references auth.users(id) on delete cascade,
+ minute_bucket timestamptz not null, room_id uuid not null,
+ awarded_at timestamptz not null default now(), primary key(user_id,minute_bucket)
+);
+alter table public.singer_party_minute_exp_awards enable row level security;
+drop policy if exists "Users read own party minute EXP awards" on public.singer_party_minute_exp_awards;
+create policy "Users read own party minute EXP awards" on public.singer_party_minute_exp_awards for select to authenticated using(user_id=auth.uid());
+grant select on public.singer_party_minute_exp_awards to authenticated;
+create or replace function public.award_party_room_minute_exp(p_room_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_uid uuid:=auth.uid(); v_count integer; v_bucket timestamptz:=date_trunc('minute',now());
+begin
+ if v_uid is null then raise exception 'Sign in required'; end if;
+ if not exists(select 1 from public.party_room_seats s join public.party_room_members m on m.room_id=s.room_id and m.user_id=s.user_id
+  where s.room_id=p_room_id and s.user_id=v_uid and coalesce(s.muted,false)=false
+   and s.last_seen_at>now()-interval '65 seconds' and m.last_seen_at>now()-interval '65 seconds') then
+  raise exception 'Stay seated and unmuted in the Party Room to earn EXP';
+ end if;
+ select count(*)::integer into v_count from public.singer_party_minute_exp_awards
+  where user_id=v_uid and awarded_at >= (now() at time zone 'Asia/Kolkata')::date at time zone 'Asia/Kolkata';
+ if v_count>=20 then return jsonb_build_object('awarded',false,'daily_cap',200); end if;
+ insert into public.singer_party_minute_exp_awards(user_id,minute_bucket,room_id) values(v_uid,v_bucket,p_room_id) on conflict do nothing;
+ if not found then return jsonb_build_object('awarded',false,'duplicate_minute',true); end if;
+ insert into public.daily_task_completions(user_id,task_key,task_day,reward_exp)
+ values(v_uid,'party_minute_'||(v_count+1)::text,(now() at time zone 'Asia/Kolkata')::date,10)
+ on conflict(user_id,task_key,task_day) do nothing;
+ perform public.award_singer_exp_for_user(v_uid,10);
+ return jsonb_build_object('awarded',true,'exp',10,'daily_total',(v_count+1)*10);
+end; $$;
+revoke all on function public.award_party_room_minute_exp(uuid) from public,anon;
+grant execute on function public.award_party_room_minute_exp(uuid) to authenticated;
+
+-- Correct first-time progress rows for high-value gift EXP.
+create or replace function public.award_singer_exp_for_user(p_user uuid,p_amount bigint)
+returns void language plpgsql security definer set search_path=''
+as $$
+begin
+ if p_user is null or p_amount<=0 then return; end if;
+ insert into public.singer_progress(user_id,level,exp,total_exp)
+ values(p_user,greatest(1,(p_amount/2000)::integer+1),mod(p_amount,2000)::integer,p_amount)
+ on conflict(user_id) do update set total_exp=public.singer_progress.total_exp+p_amount,
+ level=greatest(1,((public.singer_progress.total_exp+p_amount)/2000)::integer+1),
+ exp=mod(public.singer_progress.total_exp+p_amount,2000)::integer,updated_at=now();
+end; $$;
+revoke all on function public.award_singer_exp_for_user(uuid,bigint) from public,anon,authenticated;
