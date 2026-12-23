@@ -70,10 +70,24 @@ class _NewReelPublishScreenState extends State<NewReelPublishScreen> {
     _initPreview();
   }
 
+  String _previewMimeType(XFile file) {
+    final name = file.name.toLowerCase();
+    if (name.endsWith('.webm')) return 'video/webm';
+    if (name.endsWith('.mov')) return 'video/quicktime';
+    if (name.endsWith('.m4v')) return 'video/x-m4v';
+    if (name.endsWith('.ogv')) return 'video/ogg';
+    return 'video/mp4';
+  }
+
   Future<void> _initPreview() async {
     final file = widget.editorData.video;
     final controller = kIsWeb
-        ? VideoPlayerController.networkUrl(Uri.parse(file.path))
+        ? VideoPlayerController.networkUrl(
+            Uri.dataFromBytes(
+              widget.editorData.videoBytes,
+              mimeType: _previewMimeType(file),
+            ),
+          )
         : VideoPlayerController.file(File(file.path));
     _preview = controller;
     try {
