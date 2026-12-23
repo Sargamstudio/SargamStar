@@ -2437,7 +2437,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         coverUrl: (row['room_photo_url'] ?? row['room_background_url'])?.toString(),
         roomMode: row['room_mode']?.toString() ?? 'solo',
       );
-      Navigator.of(context).push(MaterialPageRoute<void>(
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
         builder: (_) => LivePartyRoomScreen(room: room),
       ));
     } catch (e) {
@@ -2453,6 +2453,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final icon = gift['gift_icon']?.toString() ?? '🎁';
     final quantity = (gift['quantity'] as num?)?.toInt() ?? 1;
     final roomName = gift['room_name']?.toString() ?? 'Party Room';
+    final avatarUrl = gift['sender_avatar_url']?.toString() ?? '';
     return Positioned(
       top: MediaQuery.of(context).padding.top + 54,
       left: 12, right: 12,
@@ -2470,7 +2471,12 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               boxShadow: const [BoxShadow(color: Color(0x66FF4D83), blurRadius: 16, spreadRadius: 1)],
             ),
             child: Row(children: [
-              const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD47A), size: 20),
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: const Color(0xFF40304D),
+                backgroundImage: avatarUrl.isNotEmpty ? CachedNetworkImageProvider(avatarUrl) : null,
+                child: avatarUrl.isEmpty ? const Icon(Icons.person, color: Colors.white70, size: 18) : null,
+              ),
               const SizedBox(width: 9),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text('$sender sent $icon ×$quantity to $receiver',
