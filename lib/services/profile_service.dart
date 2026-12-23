@@ -150,7 +150,7 @@ class ProfileService {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Please sign in again.');
     final row = await _client.from('profiles')
-        .select('sid,display_name,bio,gender,age,avatar_url,cover_url,vip_level,vip_expires_at,cover_preset_index,interest_tags,active_entry_effect,equipped_noble_tier,is_developer,is_official,has_trending_song,is_top_spender')
+        .select('sid,display_name,bio,gender,age,avatar_url,cover_url,vip_level,vip_expires_at,cover_preset_index,interest_tags,active_entry_effect,equipped_noble_tier,equipped_profile_frame_id,is_developer,is_official,has_trending_song,is_top_spender')
         .eq('id', user.id)
         .maybeSingle();
     if (row == null) return null;
