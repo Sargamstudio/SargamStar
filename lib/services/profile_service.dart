@@ -118,6 +118,7 @@ class ProfileService {
       'checkin': (completed.contains('checkin') || (checkinState is Map && checkinState['checked_in_today'] == true)) ? 1 : 0,
       'record_count': completed.where((k) => k.startsWith('song_publish_')).length,
       'share_count': completed.where((k) => k.startsWith('share_')).length,
+      'party_exp': completed.where((k) => k.startsWith('party_minute_')).length * 10,
     };
   }
 
