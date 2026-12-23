@@ -20,6 +20,7 @@ import 'vip_entry_effect.dart';
 import 'party_room_entry_overlay.dart';
 import 'widgets/noble_fire_effects.dart';
 import 'widgets/noble_animated_avatar_frame.dart';
+import 'widgets/profile_frame_avatar.dart';
 import 'widgets/noble_enhanced_name_widget.dart';
 import 'widgets/party_room_noble_chat_bubble.dart';
 import 'widgets/galaxy_cover_background.dart';
@@ -347,6 +348,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   final List<Map<String, dynamic>> activeUsers = <Map<String, dynamic>>[];
   final Map<String, String> _seatAvatarUrls = <String, String>{};
   final Map<String, String> _seatNobleTiers = <String, String>{};
+  final Map<String, String> _seatProfileFrameIds = <String, String>{};
+  String? _hostProfileFrameId;
   final Set<String> _nobleLookupsInFlight = <String>{};
   final Set<String> _seatAvatarLoadsInFlight = <String>{};
   final Map<String, StreamSubscription<List<Map<String, dynamic>>>> _nobleProfileSubscriptions = {};
@@ -687,7 +690,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     try {
       final profile = await _partyService.loadPublicProfile(widget.room.hostUserId);
       final url = profile['avatar_url'] as String? ?? '';
-      if (mounted && url.isNotEmpty) setState(() => _hostAvatarUrl = url);
+      if (mounted) setState(() { if (url.isNotEmpty) _hostAvatarUrl = url; _hostProfileFrameId = profile['equipped_profile_frame_id']?.toString() ?? '01'; });
     } catch (_) {}
   }
 
@@ -3053,6 +3056,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final occupied = seat != null;
     final avatar = occupied ? _seatAvatarUrls[seat.userId] : null;
     final tier = occupied ? _seatNobleTiers[seat.userId] : null;
+    final frameId = occupied ? (_seatProfileFrameIds[seat.userId] ?? '01') : '01';
     final photo = CircleAvatar(
       backgroundColor: const Color(0xFF30223B),
       backgroundImage: avatar == null || avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
@@ -3062,8 +3066,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))
             : null),
     );
-    final portrait = occupied && isNobleTier(tier)
-        ? NobleAnimatedAvatarFrame(tier: tier!, size: 82, avatar: photo)
+    final portrait = occupied
+        ? ProfileFrameAvatar(frameId: frameId, size: 56, avatar: photo)
         : Container(width: 56, height: 56,
             decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12,
               border: Border.all(color: const Color(0xFFFFD77D), width: 1.5)),
@@ -3094,6 +3098,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _SeatWidget(index: firstIndex, seat: left, size: seatSize,
         avatarUrl: left == null ? null : _seatAvatarUrls[left.userId],
         nobleTier: left == null ? null : _seatNobleTiers[left.userId],
+        frameId: left == null ? null : _seatProfileFrameIds[left.userId],
         selected: _selectedSeat == firstIndex, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 1), onTap: () => _seatOptions(firstIndex)),
       SizedBox(width: 18, child: linked
         ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -3105,6 +3110,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _SeatWidget(index: firstIndex + 1, seat: right, size: seatSize,
         avatarUrl: right == null ? null : _seatAvatarUrls[right.userId],
         nobleTier: right == null ? null : _seatNobleTiers[right.userId],
+        frameId: right == null ? null : _seatProfileFrameIds[right.userId],
         selected: _selectedSeat == firstIndex + 1, locked: _roomLocked || _lockedSeatNumbers.contains(firstIndex + 2), onTap: () => _seatOptions(firstIndex + 1)),
     ]);
   }
@@ -3115,7 +3121,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         .stream(primaryKey: ['id']).eq('id', userId).listen((rows) {
       if (!mounted || rows.isEmpty) return;
       final tier = rows.first['equipped_noble_tier']?.toString() ?? 'none';
+      final frameId = rows.first['equipped_profile_frame_id']?.toString() ?? '01';
       setState(() {
+        _seatProfileFrameIds[userId] = frameId;
         if (isNobleTier(tier)) {
           _seatNobleTiers[userId] = tier;
         } else {
@@ -3139,7 +3147,9 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
         final profile = await _partyService.loadPublicProfile(id);
         final url = profile['avatar_url'] as String? ?? '';
         final tier = profile['equipped_noble_tier']?.toString() ?? 'none';
+        final frameId = profile['equipped_profile_frame_id']?.toString() ?? '01';
         if (mounted) setState(() {
+          _seatProfileFrameIds[id] = frameId;
           if (url.isNotEmpty) _seatAvatarUrls[id] = url;
           if (isNobleTier(tier)) {
             _seatNobleTiers[id] = tier;
@@ -3843,7 +3853,7 @@ class _SeatWidget extends StatelessWidget {
   const _SeatWidget({
     required this.index, required this.seat, required this.onTap,
     required this.locked, required this.size, this.avatarUrl,
-    this.nobleTier, this.selected = false,
+    this.nobleTier, this.frameId, this.selected = false,
   });
   final int index;
   final _PartySeat? seat;
@@ -3852,6 +3862,7 @@ class _SeatWidget extends StatelessWidget {
   final double size;
   final String? avatarUrl;
   final String? nobleTier;
+  final String? frameId;
   final bool selected;
 
   @override
@@ -3867,9 +3878,11 @@ class _SeatWidget extends StatelessWidget {
             : _avatarFallback(seat!.name))
         : Icon(locked ? Icons.lock : Icons.workspace_premium,
             color: Colors.white54, size: size * .25);
-    final avatarVisual = occupied && isNobleTier(nobleTier)
-        ? NobleAnimatedAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
-        : Container(
+    final avatarVisual = occupied && (frameId != null && frameId != '01')
+        ? ProfileFrameAvatar(frameId: frameId!, size: size, avatar: photo)
+        : occupied && isNobleTier(nobleTier)
+            ? NobleAnimatedAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
+            : Container(
             width: avatarSize, height: avatarSize,
             padding: EdgeInsets.all(size * .045),
             decoration: BoxDecoration(
