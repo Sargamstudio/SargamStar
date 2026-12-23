@@ -116,16 +116,33 @@ class ProfileService {
       'exp': (row?['exp'] as num?)?.toInt() ?? 0,
       'total_exp': (row?['total_exp'] as num?)?.toInt() ?? 0,
       'checkin': checkinState is Map && checkinState['checked_in_today'] == true ? 1 : 0,
-      'record': completed.contains('record') ? 1 : 0,
+      'record_count': completed.where((k) => k.startsWith('song_publish_')).length,
+      'share_count': completed.where((k) => k.startsWith('share_')).length,
     };
   }
 
   Future<Map<String, int>> completeDailyTask(String task) async {
-    if (task != 'checkin' && task != 'record') {
+    if (!['checkin', 'record', 'share'].contains(task)) {
       throw const FormatException('This task is not available yet.');
     }
     await _client.rpc('complete_daily_singer_task', params: {'p_task': task});
     return loadProgress();
+  }
+
+  Future<List<Map<String, dynamic>>> loadLevelRewardClaims() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in again.');
+    final rows = await _client.from('singer_level_reward_claims')
+        .select('milestone_level,reward_key,claimed_at')
+        .eq('user_id', user.id);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<Map<String, dynamic>> claimLevelReward(int milestoneLevel) async {
+    final result = await _client.rpc('claim_singer_level_reward',
+        params: {'p_level': milestoneLevel});
+    if (result is! Map) throw StateError('Reward claim could not be confirmed.');
+    return Map<String, dynamic>.from(result);
   }
 
   Future<Map<String, dynamic>?> loadProfileDetails() async {
