@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'widgets/sargam_ad_banner.dart';
 import 'app_state.dart';
+import 'app_navigation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
 import 'recording_screen.dart';
@@ -119,6 +120,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AppLanguage.language.addListener(_onLanguageChanged);
+    appSelectedTab.addListener(_onExternalTabRequest);
     unawaited(_touchOnlinePresence());
     _presenceTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (_appForeground) unawaited(_touchOnlinePresence());
@@ -158,6 +160,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_touchOnlinePresence(online: false));
     AppLanguage.language.removeListener(_onLanguageChanged);
+    appSelectedTab.removeListener(_onExternalTabRequest);
     super.dispose();
   }
 
