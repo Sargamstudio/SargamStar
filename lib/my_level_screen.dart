@@ -129,8 +129,10 @@ class _MyLevelScreenState extends State<MyLevelScreen> {
   }
 
   Future<void> _share() async {
-    await Share.share('Join me on Sargam Star! My singer level is Lv. $_level.');
-    await _claimTask('share');
+    final result = await Share.share('Join me on Sargam Star! My singer level is Lv. $_level.');
+    if (result.status == ShareResultStatus.success) {
+      await _claimTask('share');
+    }
   }
 
   @override
