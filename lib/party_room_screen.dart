@@ -691,6 +691,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       final profile = await _partyService.loadPublicProfile(widget.room.hostUserId);
       final url = profile['avatar_url'] as String? ?? '';
       if (mounted) setState(() { if (url.isNotEmpty) _hostAvatarUrl = url; _hostProfileFrameId = profile['equipped_profile_frame_id']?.toString() ?? '01'; });
+      _watchNobleProfile(widget.room.hostUserId);
     } catch (_) {}
   }
 
@@ -3056,7 +3057,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     final occupied = seat != null;
     final avatar = occupied ? _seatAvatarUrls[seat.userId] : null;
     final tier = occupied ? _seatNobleTiers[seat.userId] : null;
-    final frameId = occupied ? (_seatProfileFrameIds[seat.userId] ?? '01') : '01';
+    final frameId = occupied ? (_seatProfileFrameIds[seat.userId] ?? _hostProfileFrameId ?? '01') : '01';
     final photo = CircleAvatar(
       backgroundColor: const Color(0xFF30223B),
       backgroundImage: avatar == null || avatar.isEmpty ? null : CachedNetworkImageProvider(avatar, maxWidth: 150, maxHeight: 150),
