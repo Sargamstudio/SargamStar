@@ -1,5 +1,11 @@
 -- Sargam Star numbered profile frame center and secure purchases/equipping.
 alter table public.profiles add column if not exists equipped_profile_frame_id text not null default '01';
+-- Keep the three previously equipped animated metallic frames selected in the new catalog.
+update public.profiles set equipped_profile_frame_id = case equipped_noble_profile_frame
+  when 'noble_frame_blue' then '14' when 'noble_frame_pink' then '13'
+  when 'noble_frame_turquoise' then '12' else equipped_profile_frame_id end
+where equipped_profile_frame_id='01' and equipped_noble_profile_frame in
+  ('noble_frame_blue','noble_frame_pink','noble_frame_turquoise');
 create table if not exists public.user_profile_frame_inventory (
   user_id uuid not null references auth.users(id) on delete cascade,
   frame_id text not null check (frame_id in ('05','07','08','10','16')),
