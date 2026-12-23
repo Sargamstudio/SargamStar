@@ -40,327 +40,257 @@ InputDecoration _partyInputDecoration(String hint) => InputDecoration(
 );
 
 class PartyRoomInfo {
-  PartyRoomInfo({required this.id, String? dbId, required this.name, required this.host, this.hostUserId = '', required this.online, required this.level, required this.tags, this.coverUrl, this.todayGiftCoinsReceived = 0}) : dbId = dbId ?? id;
-  final String id;
-  final String dbId;
-  final String hostUserId;
-  final String name;
-  final String host;
-  final int online;
-  final int level;
-  final String tags;
+  PartyRoomInfo({required this.id,String? dbId,required this.name,required this.host,this.hostUserId='',required this.online,required this.level,required this.tags,this.coverUrl,this.todayGiftCoinsReceived=0,this.roomMode='solo',this.isLive=true}) : dbId=dbId??id;
+  final String id,dbId,hostUserId,name,host,tags,roomMode;
+  final int online,level,todayGiftCoinsReceived;
   final String? coverUrl;
-  final int todayGiftCoinsReceived;
-  PartyRoomInfo copyWith({String? coverUrl}) => PartyRoomInfo(id: id, dbId: dbId, name: name, host: host, hostUserId: hostUserId, online: online, level: level, tags: tags, coverUrl: coverUrl ?? this.coverUrl, todayGiftCoinsReceived: todayGiftCoinsReceived);
+  final bool isLive;
+  PartyRoomInfo copyWith({String? coverUrl}) => PartyRoomInfo(id:id,dbId:dbId,name:name,host:host,hostUserId:hostUserId,online:online,level:level,tags:tags,coverUrl:coverUrl??this.coverUrl,todayGiftCoinsReceived:todayGiftCoinsReceived,roomMode:roomMode,isLive:isLive);
 }
 
-/// Party discovery. Rooms are local sample data until the realtime backend is connected.
+/// Supabase-backed classic Party discovery.
 class PartyDiscoveryScreen extends StatefulWidget {
   const PartyDiscoveryScreen({super.key});
   @override
   State<PartyDiscoveryScreen> createState() => _PartyDiscoveryScreenState();
 }
-
 class _PartyDiscoveryScreenState extends State<PartyDiscoveryScreen> {
-  int _tab = 0;
-  final TapThrottle _roomNavigationThrottle = TapThrottle();
-  final PartyService _service = PartyService();
+  int _tab = 0, _shortcut = 0, currentUserLevel = 1;
+  final _search = TextEditingController();
+  final _service = PartyService();
+  final _throttle = TapThrottle();
   final List<PartyRoomInfo> _rooms = [];
-  bool _loadingRooms = true;
-  Set<String> _followingIds = <String>{};
-  int currentUserLevel = 1;
-  bool hasCreatedRoom = false;
+  final Set<String> _history = {};
+  Set<String> _following = {};
+  bool _loading = true, hasCreatedRoom = false;
   PartyRoomInfo? _myRoom;
 
-  int _asInt(dynamic value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
-
+  int _int(dynamic v) => v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0;
   @override
-  void initState() { super.initState(); _loadRooms(); }
+  void initState() { super.initState(); _load(); }
+  @override
+  void dispose() { _search.dispose(); super.dispose(); }
 
-  Future<void> _loadRooms() async {
+  Future<void> _load() async {
     try {
-      final client = Supabase.instance.client;
-      final user = client.auth.currentUser;
-      final tasks = <Future<dynamic>>[_service.loadOpenRooms(), _service.loadFollowingIds()];
+      final c = Supabase.instance.client, user = Supabase.instance.client.auth.currentUser;
+      final jobs = <Future<dynamic>>[_service.loadOpenRooms(), _service.loadFollowingIds()];
       if (user != null) {
-        tasks.add(client.from('singer_progress').select('level').eq('user_id', user.id).maybeSingle());
-        tasks.add(client.from('party_rooms').select().eq('host_id', user.id).eq('status', 'open').order('created_at', ascending: false).limit(1).maybeSingle());
+        jobs.add(c.from('singer_progress').select('level').eq('user_id', user.id).maybeSingle());
+        jobs.add(c.from('party_rooms').select().eq('host_id', user.id).eq('status', 'open').order('created_at', ascending: false).limit(1).maybeSingle());
       }
-      final values = await Future.wait(tasks);
-      final rows = values[0] as List<Map<String, dynamic>>;
-      final following = values[1] as Set<String>;
-      final levelRow = user == null ? null : values[2] as Map<String, dynamic>?;
-      final ownRow = user == null ? null : values[3] as Map<String, dynamic>?;
-      final mapped = <PartyRoomInfo>[];
-      for (final row in rows) {
-        final hostId = row['host_id'] as String? ?? '';
-        mapped.add(PartyRoomInfo(
-          id: row['room_code']?.toString() ?? '',
-          dbId: row['id'] as String,
-          name: row['room_name'] as String? ?? 'Sargam Party',
-          host: row['host_name'] as String? ?? (hostId.length > 6 ? hostId.substring(0, 6) : 'Singer'),
-          hostUserId: hostId,
-          online: _asInt(row['online_count']),
-          level: _asInt(row['room_level']) < 1 ? 1 : _asInt(row['room_level']),
-          tags: row['room_language'] as String? ?? 'Open mic',
-          coverUrl: row['room_background_url'] as String?,
-          todayGiftCoinsReceived: _asInt(row['today_gift_coins'] ?? row['gift_coins_today']),
-        ));
-      }
+      final v = await Future.wait(jobs);
+      final rows = v[0] as List<Map<String,dynamic>>;
+      final mapped = rows.map((r) {
+        final host = r['host_id']?.toString() ?? '';
+        return PartyRoomInfo(
+          id: r['room_code']?.toString() ?? '', dbId: r['id']?.toString() ?? '',
+          name: r['room_name']?.toString() ?? 'Sargam Party',
+          host: r['host_name']?.toString() ?? (host.length > 6 ? host.substring(0,6) : 'Singer'),
+          hostUserId: host, online: _int(r['online_count']),
+          level: _int(r['room_level']) < 1 ? 1 : _int(r['room_level']),
+          tags: r['room_language']?.toString() ?? 'Open mic',
+          coverUrl: (r['room_photo_url'] ?? r['room_background_url'])?.toString(),
+          todayGiftCoinsReceived: _int(r['today_gift_coins'] ?? r['gift_coins_today']),
+          roomMode: r['room_mode']?.toString() ?? 'solo',
+          isLive: (r['status']?.toString().toLowerCase() ?? '') == 'open',
+        );
+      }).toList();
+      final ownRow = user == null ? null : v[3] as Map<String,dynamic>?;
       PartyRoomInfo? own;
       if (ownRow != null) {
-        final hostId = ownRow['host_id'] as String? ?? '';
-        var ownOnline = 0;
-        for (final room in mapped) {
-          if (room.dbId == ownRow['id']) { ownOnline = room.online; break; }
-        }
+        final host = ownRow['host_id']?.toString() ?? '';
         own = PartyRoomInfo(
-          id: ownRow['room_code']?.toString() ?? '',
-          dbId: ownRow['id'] as String,
-          name: ownRow['room_name'] as String? ?? 'My Party Room',
-          host: 'You', hostUserId: hostId, online: ownOnline,
-          level: _asInt(ownRow['room_level']) < 1 ? 1 : _asInt(ownRow['room_level']),
-          tags: ownRow['room_language'] as String? ?? 'Open mic',
-          coverUrl: ownRow['room_background_url'] as String?,
+          id: ownRow['room_code']?.toString() ?? '', dbId: ownRow['id']?.toString() ?? '',
+          name: ownRow['room_name']?.toString() ?? 'My Room', host: 'You', hostUserId: host,
+          online: 0, level: _int(ownRow['room_level']) < 1 ? 1 : _int(ownRow['room_level']),
+          tags: ownRow['room_language']?.toString() ?? 'Open mic',
+          coverUrl: (ownRow['room_photo_url'] ?? ownRow['room_background_url'])?.toString(),
+          roomMode: ownRow['room_mode']?.toString() ?? 'solo',
         );
-        if (!mapped.any((room) => room.dbId == own!.dbId)) mapped.insert(0, own);
+        if (!mapped.any((r) => r.dbId == own!.dbId)) mapped.insert(0, own);
       }
       if (!mounted) return;
       setState(() {
         _rooms..clear()..addAll(mapped);
-        _followingIds = following;
-        currentUserLevel = _asInt(levelRow?['level']);
+        _following = v[1] as Set<String>;
+        currentUserLevel = user == null ? 1 : _int((v[2] as Map<String,dynamic>?)?['level']);
         if (currentUserLevel < 1) currentUserLevel = 1;
-        _myRoom = own;
-        hasCreatedRoom = own != null;
-        _loadingRooms = false;
+        _myRoom = own; hasCreatedRoom = own != null; _loading = false;
       });
     } catch (e) {
-      if (mounted) {
-        setState(() => _loadingRooms = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load rooms: ' + e.toString())));
-      }
+      if (mounted) { setState(() => _loading = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load rooms: $e'))); }
     }
   }
 
-  List<PartyRoomInfo> get _visibleRooms {
-    if (_tab == 1) return _rooms.where((r) => _followingIds.contains(r.hostUserId)).toList();
-    if (_tab == 3) return _rooms.where((r) => r.hostUserId == Supabase.instance.client.auth.currentUser?.id).toList();
-    final result = [..._rooms];
-    if (_tab == 0 || _tab == 2) {
-      result.sort((a, b) => ((b.online * 100) + b.todayGiftCoinsReceived).compareTo((a.online * 100) + a.todayGiftCoinsReceived));
+  List<PartyRoomInfo> get _visible {
+    var list = List<PartyRoomInfo>.from(_rooms);
+    if (_shortcut == 1) list = list.where((r) => _following.contains(r.hostUserId)).toList();
+    if (_shortcut == 2) list = list.where((r) => _history.contains(r.dbId)).toList();
+    if (_shortcut == 3) list = list.where((r) => r.hostUserId == Supabase.instance.client.auth.currentUser?.id).toList();
+    if (_shortcut == 0) {
+      if (_tab == 0) list = list.where((r) => r.roomMode.toLowerCase().contains('solo')).toList();
+      if (_tab == 1) list = list.where((r) => r.isLive).toList();
+      if (_tab == 2) list = list.where((r) => r.roomMode.toLowerCase().contains('multi')).toList();
     }
-    return result;
+    final q = _search.text.trim().toLowerCase();
+    if (q.isNotEmpty) list = list.where((r) => r.name.toLowerCase().contains(q) || r.id.toLowerCase().contains(q)).toList();
+    list.sort((x,y) => _tab == 3
+      ? ((y.todayGiftCoinsReceived * 1000) + y.online).compareTo((x.todayGiftCoinsReceived * 1000) + x.online)
+      : y.online.compareTo(x.online));
+    return list;
   }
 
-  String _coins(int value) {
-    if (value >= 1000000) return (value / 1000000).toStringAsFixed(1) + 'M';
-    if (value >= 1000) return (value / 1000).toStringAsFixed(value >= 10000 ? 0 : 1) + 'K';
-    return value.toString();
-  }
-
-  Future<void> _showLevelRequired() => showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: const Color(0xFF22213A),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFFFC857))),
-      title: const Text('Level 10 Required', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-      content: Text('Level 10 Required: Your ID must reach Level 10 to create a Party Room (Current: Lv.' + currentUserLevel.toString() + ').',
-        style: const TextStyle(color: Colors.white70, height: 1.45)),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Got it'))],
-    ),
-  );
-
-  Future<void> _createRoom() async {
-    if (hasCreatedRoom) {
-      if (_myRoom != null) _openRoom(_myRoom!);
-      return;
-    }
-    if (currentUserLevel < 10) { await _showLevelRequired(); return; }
-    final name = TextEditingController();
-    bool privateRoom = false;
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(builder: (context, setDialogState) => AlertDialog(
-        backgroundColor: _partyPanel,
-        title: const Text('Create Party Room', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, maxLength: 32, style: const TextStyle(color: Colors.white), decoration: _partyInputDecoration('Room name')),
-          SwitchListTile(contentPadding: EdgeInsets.zero, value: privateRoom, activeColor: _partyPink,
-            title: const Text('Followers only', style: TextStyle(color: Colors.white)),
-            onChanged: (v) => setDialogState(() => privateRoom = v)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white),
-            onPressed: () { if (name.text.trim().isNotEmpty) Navigator.pop(dialogContext, {'name': name.text.trim(), 'private': privateRoom}); },
-            child: const Text('Create'),
-          ),
-        ],
-      )),
-    );
-    name.dispose();
-    if (!mounted || result == null) return;
-    try {
-      final row = await _service.createRoom(result['name'] as String, roomLevel: 1, followersOnly: result['private'] == true);
-      final room = PartyRoomInfo(
-        id: row['room_code']?.toString() ?? '', dbId: row['id'] as String,
-        name: row['room_name'] as String, host: 'You',
-        hostUserId: Supabase.instance.client.auth.currentUser?.id ?? '',
-        online: 1, level: _asInt(row['room_level']) < 1 ? 1 : _asInt(row['room_level']),
-        tags: result['private'] == true ? 'Followers only • Open mic' : 'Open mic',
-        coverUrl: row['room_background_url'] as String?,
-      );
-      if (!mounted) return;
-      setState(() { _rooms.insert(0, room); _myRoom = room; hasCreatedRoom = true; });
-      _openRoom(room);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Room creation failed: ' + e.toString())));
-    }
-  }
-
-  void _openRoom(PartyRoomInfo room) {
-    if (!_roomNavigationThrottle.tryAcquire()) return;
+  void _open(PartyRoomInfo room) {
+    if (!_throttle.tryAcquire()) return;
+    _history.add(room.dbId);
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivePartyRoomScreen(room: room)));
   }
+  void _tabTo(int i) => setState(() { _tab = i; _shortcut = 0; });
+
+  Future<void> _createRoom() async {
+    if (_myRoom != null) { _open(_myRoom!); return; }
+    if (currentUserLevel < 10) {
+      await showDialog<void>(context: context, builder: (c) => AlertDialog(
+        title: const Text('Level 10 Required'),
+        content: Text('Your ID must reach Level 10 to create a room. Current level: $currentUserLevel.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+      ));
+      return;
+    }
+    final name = TextEditingController();
+    bool followersOnly = false;
+    final data = await showDialog<Map<String,dynamic>>(context: context, builder: (d) =>
+      StatefulBuilder(builder: (ctx, setD) => AlertDialog(
+        title: const Text('Create My Room'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 32, decoration: const InputDecoration(hintText: 'Room name')),
+          SwitchListTile(value: followersOnly, contentPadding: EdgeInsets.zero, title: const Text('Followers only'),
+            onChanged: (v) => setD(() => followersOnly = v)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () { if (name.text.trim().isNotEmpty) Navigator.pop(d, {'name': name.text.trim(), 'private': followersOnly}); }, child: const Text('Create')),
+        ],
+      )));
+    final roomName = name.text.trim(); name.dispose();
+    if (!mounted || data == null || roomName.isEmpty) return;
+    try {
+      final row = await _service.createRoom(roomName, roomLevel: 1, followersOnly: data['private'] == true);
+      final room = PartyRoomInfo(
+        id: row['room_code']?.toString() ?? '', dbId: row['id']?.toString() ?? '',
+        name: row['room_name']?.toString() ?? roomName, host: 'You',
+        hostUserId: Supabase.instance.client.auth.currentUser?.id ?? '', online: 1,
+        level: _int(row['room_level']) < 1 ? 1 : _int(row['room_level']),
+        tags: data['private'] == true ? 'Followers only' : 'Open mic',
+        coverUrl: (row['room_photo_url'] ?? row['room_background_url'])?.toString(),
+        roomMode: row['room_mode']?.toString() ?? 'solo');
+      if (!mounted) return;
+      setState(() { _rooms.insert(0, room); _myRoom = room; hasCreatedRoom = true; _shortcut = 3; });
+      _open(room);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Room creation failed: $e')));
+    }
+  }
+
+  Widget _action(IconData icon, String label, int index) => Expanded(child: InkWell(
+    onTap: () {
+      if (index == 0) {
+        setState(() { _shortcut = 0; _tab = 1; });
+        final choices = _rooms.where((r) => r.isLive && r.online < 8).toList();
+        if (choices.isNotEmpty) _open(choices[math.Random().nextInt(choices.length)]);
+      } else if (index == 3 && _myRoom == null) { _createRoom(); }
+      else { setState(() => _shortcut = index); }
+    },
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 25, color: const Color(0xFFFF2E7E)),
+      const SizedBox(height: 5),
+      Text(label, style: TextStyle(fontSize: 11, color: _shortcut == index ? const Color(0xFFFF2E7E) : const Color(0xFF777777))),
+    ]),
+  ));
 
   @override
   Widget build(BuildContext context) {
-    final rooms = _visibleRooms;
-    return Theme(
-      data: ThemeData.dark().copyWith(scaffoldBackgroundColor: _partyBg, colorScheme: const ColorScheme.dark(primary: _partyPink, surface: _partyPanel)),
-      child: Scaffold(
-        backgroundColor: _partyBg,
-        body: SafeArea(child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-            child: Row(children: [
-              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Party', style: TextStyle(fontSize: 27, color: Colors.white, fontWeight: FontWeight.w900)),
-                SizedBox(height: 3),
-                Text('Meet people • Sing together • Have fun', style: TextStyle(color: Colors.white54, fontSize: 11)),
-              ])),
-            ]),
-          ),
-          SizedBox(height: 46, child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 12), scrollDirection: Axis.horizontal,
-            children: List.generate(4, (i) {
-              const labels = ['Popular', 'Following', 'Active', 'My Room'];
-              final selected = _tab == i;
-              return GestureDetector(
-                onTap: () => setState(() => _tab = i),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 19), alignment: Alignment.center,
-                  decoration: BoxDecoration(color: selected ? _partyPink : _partyPanel, borderRadius: BorderRadius.circular(22)),
-                  child: Text(labels[i], style: TextStyle(color: selected ? Colors.white : Colors.white70, fontWeight: selected ? FontWeight.w800 : FontWeight.w500, fontSize: 12)),
-                ),
-              );
-            }),
-          )),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 15, 16, 9),
-            child: Row(children: [
-              Text(_tab == 3 ? 'My Room' : _tab == 1 ? 'Following Rooms' : _tab == 2 ? 'Active Rooms' : 'Popular Rooms',
-                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-              const Spacer(), Text(rooms.length.toString() + ' rooms', style: const TextStyle(color: Colors.white38, fontSize: 11)),
-            ]),
-          ),
-          Expanded(child: _loadingRooms
-            ? const Center(child: CircularProgressIndicator(color: _partyPink))
-            : rooms.isEmpty
-              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.meeting_room_outlined, color: Colors.white30, size: 54),
-                  const SizedBox(height: 12),
-                  const Text('No rooms here yet', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
-                  if (hasCreatedRoom && _myRoom != null) TextButton(onPressed: () => _openRoom(_myRoom!), child: const Text('Enter My Room')),
-                ]))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 18), itemCount: rooms.length,
-                  itemBuilder: (context, i) => _PartyRoomCard(room: rooms[i], rank: i + 1, giftHeat: _coins(rooms[i].todayGiftCoinsReceived), onTap: () => _openRoom(rooms[i])),
-                ),
-          ),
-          const SargamAdBanner(adUnitId: 'ca-app-pub-9915425221287241/9971225213'),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: SizedBox(width: double.infinity, height: 49,
-              child: hasCreatedRoom
-                ? OutlinedButton(onPressed: _myRoom == null ? _loadRooms : () => _openRoom(_myRoom!),
-                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD36B), side: const BorderSide(color: Color(0xFFFFD36B)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                    child: const Text('Enter My Room', style: TextStyle(fontWeight: FontWeight.w900)))
-                : ElevatedButton.icon(onPressed: _createRoom, icon: const Icon(Icons.add_rounded),
-                    label: const Text('Create Room', style: TextStyle(fontWeight: FontWeight.w900)),
-                    style: ElevatedButton.styleFrom(backgroundColor: _partyPink, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)))),
-            ),
-          ),
+    final rooms = _visible;
+    const tabs = ['Solo','Live','Multi-Guest','Ranking'];
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(14,10,10,8), child: Row(children: [
+          Expanded(child: Row(children: List.generate(4, (i) => Padding(
+            padding: EdgeInsets.only(right: i == 3 ? 0 : 15),
+            child: GestureDetector(onTap: () => _tabTo(i), child: Text(tabs[i],
+              style: TextStyle(fontSize: _tab == i ? 20 : 16, fontWeight: _tab == i ? FontWeight.bold : FontWeight.w500,
+                color: _tab == i ? const Color(0xFFFF2E7E) : const Color(0xFF888888)))),
+          )))),
+          const Icon(Icons.graphic_eq_rounded, size: 23, color: Color(0xFF888888)),
         ])),
-      ),
+        Padding(padding: const EdgeInsets.fromLTRB(14,0,14,8), child: SizedBox(height:38, child: TextField(
+          controller: _search, onChanged: (_) => setState(() {}),
+          style: const TextStyle(fontSize:13, color:Color(0xFF222222)),
+          decoration: InputDecoration(hintText:'Search room by name or room ID',
+            hintStyle: const TextStyle(fontSize:12,color:Color(0xFF999999)),
+            prefixIcon: const Icon(Icons.search,size:19,color:Color(0xFF888888)),
+            filled:true,fillColor:const Color(0xFFF3F4F6),contentPadding:EdgeInsets.zero,
+            border:OutlineInputBorder(borderRadius:BorderRadius.circular(20),borderSide:BorderSide.none)),
+        ))),
+        Padding(padding: const EdgeInsets.fromLTRB(8,10,8,13), child: Row(children: [
+          _action(Icons.bolt_rounded,'Match Now',0),
+          _action(Icons.favorite_border_rounded,'Following',1),
+          _action(Icons.history_rounded,'History',2),
+          _action(Icons.home_outlined,'My Room',3),
+        ])),
+        Expanded(child: _loading
+          ? const Center(child:CircularProgressIndicator(color:Color(0xFFFF2E7E)))
+          : rooms.isEmpty
+            ? Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+                const Icon(Icons.meeting_room_outlined,size:48,color:Color(0xFFBBBBBB)),
+                const SizedBox(height:9),
+                Text(_shortcut == 2 ? 'No recently visited rooms' : 'No rooms found',style:const TextStyle(color:Color(0xFF888888))),
+                if (_shortcut == 3 && _myRoom == null) TextButton(onPressed:_createRoom,child:const Text('Create My Room')),
+              ]))
+            : GridView.builder(
+                padding:const EdgeInsets.fromLTRB(12,2,12,14),
+                gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:12,childAspectRatio:.78),
+                itemCount:rooms.length,
+                itemBuilder:(ctx,i)=>_PartyRoomCard(room:rooms[i],rank:i+1,giftHeat:rooms[i].online.toString(),onTap:()=>_open(rooms[i])),
+              )),
+      ])),
     );
   }
 }
 
 class _PartyRoomCard extends StatelessWidget {
-  const _PartyRoomCard({required this.room, required this.onTap, required this.rank, required this.giftHeat});
-  final PartyRoomInfo room;
-  final VoidCallback onTap;
-  final int rank;
-  final String giftHeat;
-
+  const _PartyRoomCard({required this.room,required this.onTap,required this.rank,required this.giftHeat});
+  final PartyRoomInfo room; final VoidCallback onTap; final int rank; final String giftHeat;
   @override
   Widget build(BuildContext context) {
-    final hot = rank == 1;
-    return Card(
-      color: const Color(0xFF1C1B33), elevation: 0, margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14), onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(11),
-          child: Row(children: [
-            SizedBox(width: 68, height: 68, child: Stack(clipBehavior: Clip.none, children: [
-              ClipRRect(borderRadius: BorderRadius.circular(12), child:
-                room.coverUrl != null && room.coverUrl!.isNotEmpty
-                  ? CachedNetworkImage(imageUrl: room.coverUrl!, width: 68, height: 68, fit: BoxFit.cover, memCacheWidth: 136, memCacheHeight: 136, errorWidget: (_, __, ___) => _coverFallback())
-                  : _coverFallback()),
-              if (hot) Positioned(left: 3, top: 3, child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                decoration: BoxDecoration(color: const Color(0xFFFFC857), borderRadius: BorderRadius.circular(7),
-                  boxShadow: const [BoxShadow(color: Color(0x99FFC857), blurRadius: 12, spreadRadius: 1)]),
-                child: const Text('#1 HOT 👑', style: TextStyle(color: Color(0xFF38240A), fontSize: 7, fontWeight: FontWeight.w900)))),
-              Positioned(left: 4, bottom: 4, child: _LiveEqualizerBadge()),
-            ])),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(room.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-              const SizedBox(height: 4),
-              Text('ID: ' + (room.id.isEmpty ? '—' : room.id), maxLines: 1, style: const TextStyle(color: Color(0xFFFFD36B), fontSize: 9, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('Host: ' + room.host + '  •  Lv.' + room.level.toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 9)),
-            ])),
-            const SizedBox(width: 7),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-              Text('#' + rank.toString(), style: TextStyle(color: hot ? const Color(0xFFFFD36B) : Colors.white54, fontSize: 10, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.people_alt_rounded, color: Color(0xFFFF719B), size: 12), const SizedBox(width: 3),
-                Text(room.online.toString(), style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800)),
-              ]),
-              const SizedBox(height: 6),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.local_fire_department_rounded, color: Color(0xFFFF9B45), size: 12), const SizedBox(width: 3),
-                Text(giftHeat, style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800)),
-              ]),
-            ]),
-          ]),
-        ),
-      ),
-    );
+    final cover = room.coverUrl;
+    return Material(color:Colors.white,elevation:1.4,borderRadius:BorderRadius.circular(10),
+      child: InkWell(onTap:onTap,borderRadius:BorderRadius.circular(10),
+        child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:Stack(fit:StackFit.expand,children:[
+            if (cover != null && cover.isNotEmpty)
+              CachedNetworkImage(imageUrl:cover,fit:BoxFit.cover,errorWidget:(_,__,___)=>_fallback())
+            else _fallback(),
+            Positioned(right:7,top:7,child:Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),
+              decoration:BoxDecoration(color:const Color(0xDDFFFFFF),borderRadius:BorderRadius.circular(8)),
+              child:Text('Lv.'+room.level.toString(),style:const TextStyle(color:Color(0xFF555555),fontSize:10,fontWeight:FontWeight.bold)))),
+            if(room.isLive) Positioned(left:7,top:7,child:Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:3),
+              decoration:BoxDecoration(color:const Color(0xFFFF2E7E),borderRadius:BorderRadius.circular(5)),
+              child:const Text('LIVE',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.bold)))),
+            Positioned(left:0,right:0,bottom:0,child:Container(padding:const EdgeInsets.fromLTRB(7,16,7,6),
+              decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xCC000000)])),
+              child:Row(children:[const Icon(Icons.mic,color:Colors.white,size:13),const SizedBox(width:3),
+                Text(room.online.toString()+'/8',style:const TextStyle(color:Colors.white,fontSize:10)),
+                const Spacer(),const Icon(Icons.person,color:Colors.white,size:13),const SizedBox(width:2),
+                Text(giftHeat,style:const TextStyle(color:Colors.white,fontSize:10))]))),
+          ])),
+          Padding(padding:const EdgeInsets.fromLTRB(8,7,8,8),child:Text(room.name,maxLines:2,overflow:TextOverflow.ellipsis,
+            style:const TextStyle(color:Color(0xFF292929),fontSize:12,fontWeight:FontWeight.w700,height:1.15))),
+        ]))));
   }
-
-  Widget _coverFallback() => Container(width: 68, height: 68,
-    decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF30245C), Color(0xFF9D3C78)])),
-    child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 28));
+  Widget _fallback()=>Container(color:const Color(0xFFF0EAF0),child:const Center(child:Icon(Icons.graphic_eq_rounded,color:Color(0xFFFF2E7E),size:34)));
 }
 
 class _LiveEqualizerBadge extends StatefulWidget {
