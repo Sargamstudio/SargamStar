@@ -3878,7 +3878,7 @@ class _SeatWidget extends StatelessWidget {
             : _avatarFallback(seat!.name))
         : Icon(locked ? Icons.lock : Icons.workspace_premium,
             color: Colors.white54, size: size * .25);
-    final avatarVisual = occupied && (frameId != null && frameId != '01')
+    final avatarVisual = occupied && frameId != null
         ? ProfileFrameAvatar(frameId: frameId!, size: size, avatar: photo)
         : occupied && isNobleTier(nobleTier)
             ? NobleAnimatedAvatarFrame(tier: nobleTier!, size: size, avatar: photo)
