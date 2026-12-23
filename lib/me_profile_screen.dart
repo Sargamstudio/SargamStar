@@ -204,7 +204,11 @@ class MeProfileScreen extends StatelessWidget {
     return url.isEmpty
       ? const CircleAvatar(radius: 36, backgroundColor: Color(0xFF51435F),
           child: Icon(Icons.person, color: Colors.white, size: 38))
-      : CircleAvatar(radius: 36, backgroundImage: CachedNetworkImageProvider(url, maxWidth: 150, maxHeight: 150));
+      : SizedBox(width: 72, height: 72, child: ClipOval(child: CachedNetworkImage(
+          imageUrl: url, fit: BoxFit.cover, alignment: Alignment.topCenter,
+          memCacheWidth: 180, memCacheHeight: 180,
+          errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF51435F),
+            child: Icon(Icons.person, color: Colors.white, size: 38)))));
   }
 
   Widget _avatar() {
