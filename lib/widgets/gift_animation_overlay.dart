@@ -22,12 +22,11 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   bool _finished = false;
   VideoPlayerController? _videoController;
 
-  // Gifts above 50 coins get a visible premium VFX sequence. Higher tiers
-  // receive a longer celebration while the 1–50 coin gifts stay lightweight.
+  // Gifts above 700 coins use the full-screen 3D luxury treatment. Gifts up to
+  // 700 coins retain the compact/standard celebration.
   Duration get _duration {
     final price = widget.event.coinPrice;
-    if (price >= 5000) return const Duration(milliseconds: 6200);
-    if (price >= 500) return const Duration(milliseconds: 4800);
+    if (price > 700) return const Duration(milliseconds: 6200);
     if (price > 50) return const Duration(milliseconds: 3000);
     return const Duration(milliseconds: 1900);
   }
@@ -88,8 +87,8 @@ class _GiftAnimationOverlayState extends State<GiftAnimationOverlay>
   @override
   Widget build(BuildContext context) {
     final e = widget.event;
-    final luxury = e.coinPrice >= 500;
-    final medium = e.coinPrice > 50 && e.coinPrice < 500;
+    final luxury = e.coinPrice > 700;
+    final medium = e.coinPrice > 50 && e.coinPrice <= 700;
     final size = MediaQuery.sizeOf(context);
     final seed = e.giftCode.hashCode.abs() % 997;
     return IgnorePointer(
