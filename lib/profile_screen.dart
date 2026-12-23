@@ -20,6 +20,8 @@ import 'family_system_screen.dart';
 import 'me_games_section.dart';
 import 'starmaker_badge_row.dart';
 import 'my_level_screen.dart';
+import 'profile_frame_center_screen.dart';
+import 'widgets/profile_frame_avatar.dart';
 import 'app_navigation.dart';
 import 'daily_task_screen.dart';
 import 'services/upi_payment_service.dart';
@@ -63,6 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? activeNobleEffect;
   String equippedNobleTier = 'none';
   String equippedNobleFrame = 'none';
+  String equippedProfileFrameId = '01';
   int coverPresetIndex = 0;
   int level = 1, exp = 0, coins = 0, diamonds = 0, vipLevel = 0;
   int followers = 0, following = 0, userStars = 0;
@@ -135,6 +138,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           gender = row['gender']?.toString() ?? gender;
           age = (row['age'] as num?)?.toInt();
           avatarUrl = row['avatar_url']?.toString();
+          equippedProfileFrameId = row['equipped_profile_frame_id']?.toString() ?? equippedProfileFrameId;
           coverUrl = row['cover_url']?.toString();
           coverPresetIndex = (row['cover_preset_index'] as num?)?.toInt() ?? 0;
           final savedTags = row['interest_tags'];
@@ -285,6 +289,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       activeNobleEffect = nobleEffectLabels.containsKey(validNobleCode) ? validNobleCode : null;
       equippedNobleTier = isNobleTier(profile?['equipped_noble_tier']?.toString()) ? profile!['equipped_noble_tier'].toString() : 'none';
       equippedNobleFrame = royalNobleColors.containsKey(profile?['equipped_noble_profile_frame']?.toString()) ? profile!['equipped_noble_profile_frame'].toString() : 'none';
+      equippedProfileFrameId = profile?['equipped_profile_frame_id']?.toString() ?? '01';
       followers = stats?['followers'] ?? 0;
       following = stats?['following'] ?? 0;
       userStars = stats?['user_stars'] ?? stats?['gift_value'] ?? 0;
@@ -552,6 +557,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _openProfileFrameCenter() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ProfileFrameCenterScreen(avatarUrl: avatarUrl, nickname: name),
+    ));
+    if (mounted) await _load();
+  }
+
   Future<void> _levelSheet() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => MyLevelScreen(
@@ -559,6 +571,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         level: level,
         exp: exp,
         avatarUrl: avatarUrl,
+        frameId: equippedProfileFrameId,
         onPartyRooms: () => appSelectedTab.value = 1,
         onLiveRooms: () => appSelectedTab.value = 1,
       ),
@@ -678,23 +691,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ])),
       Positioned(left: 20, right: 16, top: 88, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        InkWell(
-          onTap: () => _showPhotoViewer(cover: false),
-          borderRadius: BorderRadius.circular(50),
-          child: royalNobleColors.containsKey(equippedNobleFrame)
-              ? NobleAnimatedAvatarFrame(tier: equippedNobleFrame, size: 104, avatar: _avatar(36))
-              : hasActiveAvatarFrame
-                  ? Stack(alignment: Alignment.center, children: [
-                      Container(width: 88, height: 88, decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: SweepGradient(colors: [Color(0xFFFFE7A0), Color(0xFFB77B20), Color(0xFFFFF0B5), Color(0xFFB77B20), Color(0xFFFFE7A0)]),
-                      )),
-                      Container(width: 76, height: 76, padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF5A3D17)),
-                        child: ClipOval(child: _avatar(35))),
-                    ])
-                  : _avatar(36),
-        ),
+        SizedBox(width: 132, height: 132, child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          InkWell(
+            onTap: () => _changeProfileImage(cover: false),
+            borderRadius: BorderRadius.circular(60),
+            child: ProfileFrameAvatar(
+              frameId: equippedProfileFrameId,
+              size: 104,
+              avatar: _avatar(36),
+            ),
+          ),
+          Positioned(right: 1, bottom: 3, child: Material(
+            color: const Color(0xFF211A31),
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _openProfileFrameCenter,
+              child: const Padding(
+                padding: EdgeInsets.all(9),
+                child: Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFD36A), size: 19),
+              ),
+            ),
+          )),
+        ])),
         const SizedBox(height: 13),
         Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: NobleEnhancedNameWidget(name: name, tier: equippedNobleTier, style: TextStyle(color: hasActiveVip ? const Color(0xFFFF3B5C) : Colors.white, fontSize: 19, fontWeight: FontWeight.w900))),
