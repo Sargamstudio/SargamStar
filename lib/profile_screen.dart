@@ -19,6 +19,7 @@ import 'services/recording_cloud_service.dart';
 import 'family_system_screen.dart';
 import 'me_games_section.dart';
 import 'starmaker_badge_row.dart';
+import 'my_level_screen.dart';
 import 'daily_task_screen.dart';
 import 'services/upi_payment_service.dart';
 import 'diamond_withdraw_screen.dart';
@@ -536,9 +537,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _levelSheet() => _sheet('User Level & EXP',
-      'Level ' + level.toString() + ' • ' + exp.toString() + ' / 2000 EXP to reach the next level.',
-      child: _progress(exp / 2000));
+  Future<void> _levelSheet() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MyLevelScreen(
+        name: name,
+        level: level,
+        exp: exp,
+        avatarUrl: avatarUrl,
+        onPartyRooms: () => _notice('Open the Party tab to join a room.'),
+        onLiveRooms: () => _notice('Open a live or Party Room to send gifts.'),
+      ),
+    ));
+    if (mounted) await _load();
+  }
   Future<void> _vipSheet() async { await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RechargeCoinsScreen(initialCoins: coins, onBalanceChanged: (value) => setState(() => coins = value)))); await _load(); }
   Future<void> _wealthSheet() => _sheet('Wealth Level', 'Your wealth level is calculated from verified gift transactions. Current wallet: ' + diamonds.toString() + ' diamonds.');
   Future<void> _familySheet() async { await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen())); }
