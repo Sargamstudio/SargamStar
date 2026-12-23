@@ -2457,12 +2457,20 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     return Positioned(
       top: MediaQuery.of(context).padding.top + 54,
       left: 12, right: 12,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _openGiftFeedRoom(gift),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
+      child: TweenAnimationBuilder<Offset>(
+        tween: Tween<Offset>(begin: const Offset(-1.05, 0), end: Offset.zero),
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+        builder: (context, offset, child) => Transform.translate(
+          offset: Offset(offset.dx * MediaQuery.of(context).size.width, 0),
+          child: child,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _openGiftFeedRoom(gift),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: const Color(0xF01D172B),
@@ -2488,6 +2496,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
               ])),
               const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 22),
             ]),
+            ),
           ),
         ),
       ),
