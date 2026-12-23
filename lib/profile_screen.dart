@@ -20,6 +20,7 @@ import 'family_system_screen.dart';
 import 'me_games_section.dart';
 import 'starmaker_badge_row.dart';
 import 'my_level_screen.dart';
+import 'app_navigation.dart';
 import 'daily_task_screen.dart';
 import 'services/upi_payment_service.dart';
 import 'diamond_withdraw_screen.dart';
@@ -544,8 +545,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         level: level,
         exp: exp,
         avatarUrl: avatarUrl,
-        onPartyRooms: () => _notice('Open the Party tab to join a room.'),
-        onLiveRooms: () => _notice('Open a live or Party Room to send gifts.'),
+        onPartyRooms: () => appSelectedTab.value = 1,
+        onLiveRooms: () => appSelectedTab.value = 1,
       ),
     ));
     if (mounted) await _load();
