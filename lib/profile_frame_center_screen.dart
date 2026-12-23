@@ -117,7 +117,8 @@ class _ProfileFrameCenterScreenState extends State<ProfileFrameCenterScreen> {
   Widget _photo(){
     final url=widget.avatarUrl?.trim()??'';
     return url.isEmpty?const CircleAvatar(backgroundColor:Color(0xFF51435F),child:Icon(Icons.person,color:Colors.white,size:40)):
-      CircleAvatar(backgroundImage:CachedNetworkImageProvider(url),backgroundColor:const Color(0xFF51435F));
+      ClipOval(child:CachedNetworkImage(imageUrl:url,fit:BoxFit.cover,alignment:Alignment.topCenter,
+        errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF51435F),child:Icon(Icons.person,color:Colors.white))));
   }
   @override Widget build(BuildContext context){
     final current=_current,owned=_hasAccess(_selected),isStore=_current['type']=='Store',selectedEquipped=_selected==_equipped;
