@@ -352,6 +352,10 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
   String? _hostAvatarUrl;
   StreamSubscription<List<Map<String, dynamic>>>? _roomSettingsSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _roomEventsSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _globalGiftFeedSubscription;
+  final Set<String> _seenGlobalGiftIds = <String>{};
+  Map<String, dynamic>? _globalGiftBanner;
+  Timer? _globalGiftBannerTimer;
   StreamSubscription<List<Map<String, dynamic>>>? _treasureSubscription;
   Map<String, dynamic> _treasureState = {'current_exp': 0, 'target_exp': 5000, 'ready_at': null};
   String? _guardianAngelAvatarUrl;
@@ -682,6 +686,35 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
       _roomJoinSucceeded = true;
       await UserSession.instance.setRoomId(widget.room.id);
       _roomJoinedAt = DateTime.now().toUtc();
+      // Every open room listens to the same recent global gift feed. Its first
+      // snapshot is only a baseline, so old notifications are never replayed.
+      var firstGlobalGiftSnapshot = true;
+      _globalGiftFeedSubscription?.cancel();
+      _globalGiftFeedSubscription = _partyService.watchGlobalGiftFeed().listen((rows) {
+        if (!mounted) return;
+        if (firstGlobalGiftSnapshot) {
+          firstGlobalGiftSnapshot = false;
+          _seenGlobalGiftIds.addAll(rows.map((row) => row['id']?.toString() ?? '').where((id) => id.isNotEmpty));
+          return;
+        }
+        final fresh = rows.where((row) {
+          final id = row['id']?.toString() ?? '';
+          return id.isNotEmpty && !_seenGlobalGiftIds.contains(id);
+        }).toList();
+        if (fresh.isEmpty) return;
+        for (final row in fresh) {
+          final id = row['id']?.toString() ?? '';
+          if (id.isNotEmpty) _seenGlobalGiftIds.add(id);
+        }
+        final newest = fresh.first;
+        setState(() => _globalGiftBanner = newest);
+        _globalGiftBannerTimer?.cancel();
+        _globalGiftBannerTimer = Timer(const Duration(seconds: 8), () {
+          if (mounted) setState(() => _globalGiftBanner = null);
+        });
+      }, onError: (Object error) {
+        debugPrint('Global party gift feed error: $error');
+      });
       // Take a server-backed event-ID baseline after joining. Comparing event
       // timestamps to the phone clock can silently discard real gifts when
       // the device clock differs from the database clock.
@@ -971,6 +1004,8 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     _guardianBidController.dispose();
     _roomSettingsSubscription?.cancel();
     _roomEventsSubscription?.cancel();
+    _globalGiftFeedSubscription?.cancel();
+    _globalGiftBannerTimer?.cancel();
     _treasureSubscription?.cancel();
     _micRequestsSubscription?.cancel();
     _reactionTimer?.cancel();
@@ -2369,6 +2404,90 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     );
   }
 
+  Future<void> _openGiftFeedRoom(Map<String, dynamic> gift) async {
+    final roomId = gift['room_id']?.toString() ?? '';
+    if (roomId.isEmpty) return;
+    setState(() => _globalGiftBanner = null);
+    _globalGiftBannerTimer?.cancel();
+    if (roomId == widget.room.dbId) return;
+    try {
+      final row = await _partyService.loadOpenRoomForGift(roomId);
+      if (row == null || !mounted) {
+        if (mounted) _info('This Party Room is no longer available.');
+        return;
+      }
+      final hostId = row['host_id']?.toString() ?? '';
+      String hostName = 'Singer';
+      if (hostId.isNotEmpty) {
+        try {
+          final profile = await _partyService.loadPublicProfile(hostId);
+          hostName = (profile['display_name'] ?? profile['username'] ?? 'Singer').toString();
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      final room = PartyRoomInfo(
+        id: row['room_code']?.toString() ?? '',
+        dbId: row['id']?.toString() ?? roomId,
+        name: row['room_name']?.toString() ?? 'Sargam Party',
+        host: hostName,
+        hostUserId: hostId,
+        online: 0,
+        level: (row['room_level'] as num?)?.toInt() ?? 1,
+        tags: row['room_language']?.toString() ?? 'Open mic',
+        coverUrl: (row['room_photo_url'] ?? row['room_background_url'])?.toString(),
+        roomMode: row['room_mode']?.toString() ?? 'solo',
+      );
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => LivePartyRoomScreen(room: room),
+      ));
+    } catch (e) {
+      if (mounted) _info('Could not open the gift room: $e');
+    }
+  }
+
+  Widget _buildGlobalGiftBanner() {
+    final gift = _globalGiftBanner;
+    if (gift == null) return const SizedBox.shrink();
+    final sender = gift['sender_name']?.toString() ?? 'Singer';
+    final receiver = gift['receiver_names']?.toString() ?? 'room members';
+    final icon = gift['gift_icon']?.toString() ?? '🎁';
+    final quantity = (gift['quantity'] as num?)?.toInt() ?? 1;
+    final roomName = gift['room_name']?.toString() ?? 'Party Room';
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 54,
+      left: 12, right: 12,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _openGiftFeedRoom(gift),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xF01D172B),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFFFC66D), width: 1.2),
+              boxShadow: const [BoxShadow(color: Color(0x66FF4D83), blurRadius: 16, spreadRadius: 1)],
+            ),
+            child: Row(children: [
+              const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD47A), size: 20),
+              const SizedBox(width: 9),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('$sender sent $icon ×$quantity to $receiver',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                Text('$roomName · Tap to enter room',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFFFD47A), fontSize: 10, fontWeight: FontWeight.w700)),
+              ])),
+              const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 22),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showGifts({String? recipientUserId}) async {
     final ownerId = widget.room.hostUserId;
     if (ownerId.isEmpty) { _info('Room owner could not be identified.'); return; }
@@ -2408,6 +2527,7 @@ class _LivePartyRoomScreenState extends State<LivePartyRoomScreen> {
     child: Scaffold(backgroundColor: _partyBg, body: Stack(children: [
       Positioned.fill(child: _buildRoomBackground()),
       PartyRoomEntryOverlay(roomId: widget.room.dbId),
+      if (_globalGiftBanner != null) _buildGlobalGiftBanner(),
       SafeArea(child: Column(children: [
         _buildHeader(),
         Expanded(child: _roomMinimized
