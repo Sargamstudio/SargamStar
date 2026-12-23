@@ -115,7 +115,7 @@ class ProfileService {
       'level': (row?['level'] as num?)?.toInt() ?? 1,
       'exp': (row?['exp'] as num?)?.toInt() ?? 0,
       'total_exp': (row?['total_exp'] as num?)?.toInt() ?? 0,
-      'checkin': checkinState is Map && checkinState['checked_in_today'] == true ? 1 : 0,
+      'checkin': (completed.contains('checkin') || (checkinState is Map && checkinState['checked_in_today'] == true)) ? 1 : 0,
       'record_count': completed.where((k) => k.startsWith('song_publish_')).length,
       'share_count': completed.where((k) => k.startsWith('share_')).length,
     };
