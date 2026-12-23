@@ -220,3 +220,41 @@ begin
  exp=mod(public.singer_progress.total_exp+p_amount,2000)::integer,updated_at=now();
 end; $$;
 revoke all on function public.award_singer_exp_for_user(uuid,bigint) from public,anon,authenticated;
+
+-- Materialize milestone gift packs in the existing user gift baggage.
+create or replace function public.claim_singer_level_reward(p_level integer)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_uid uuid:=auth.uid(); v_progress public.singer_progress%rowtype; v_key text; v_payload jsonb;
+begin
+ if v_uid is null then raise exception 'Sign in required'; end if;
+ select * into v_progress from public.singer_progress where user_id=v_uid for update;
+ if not found or coalesce(v_progress.level,1)<p_level then raise exception 'Reach this level before claiming'; end if;
+ v_key:=case p_level when 1 then 'level_medal_emerald' when 5 then 'free_star_rose_pack_200_silver'
+ when 10 then 'cyan_diamond_duet_priority' when 16 then 'dynamic_frame_pendant_7d'
+ when 17 then 'party_room_sparkle_entry' when 20 then 'super_gift_purple_hexagon_500_silver'
+ when 30 then 'exp_boost_40_ruby_octagon' when 45 then 'create_party_room_crown_gold'
+ when 50 then 'fiery_copper_prismatic_permanent_frame_royal_entry' else null end;
+ if v_key is null then raise exception 'Unknown milestone'; end if;
+ v_payload:=case p_level when 5 then jsonb_build_object('silver_coins',200,'gift_pack','free_star_rose')
+ when 20 then jsonb_build_object('silver_coins',500,'gift_pack','super_gift')
+ when 16 then jsonb_build_object('frame_days',7,'pendant',true)
+ when 30 then jsonb_build_object('exp_boost_percent',40,'badge','ruby_octagon')
+ when 45 then jsonb_build_object('create_party_room',true)
+ when 50 then jsonb_build_object('permanent_frame',true,'royal_entry',true)
+ else jsonb_build_object('reward',v_key) end;
+ insert into public.singer_level_reward_claims(user_id,milestone_level,reward_key) values(v_uid,p_level,v_key);
+ insert into public.singer_level_reward_inventory(user_id,milestone_level,reward_key,reward_payload) values(v_uid,p_level,v_key,v_payload);
+ if p_level=5 then
+  insert into public.user_gift_baggage(user_id,gift_code,item_count) values(v_uid,'red_rose',10)
+  on conflict(user_id,gift_code) do update set item_count=public.user_gift_baggage.item_count+10,updated_at=now();
+ elsif p_level=20 then
+  insert into public.user_gift_baggage(user_id,gift_code,item_count) values(v_uid,'rose_bouquet',1)
+  on conflict(user_id,gift_code) do update set item_count=public.user_gift_baggage.item_count+1,updated_at=now();
+ end if;
+ if p_level in (5,20) then
+  insert into public.wallets(user_id,coin_balance,silver_coin_balance) values(v_uid,0,(v_payload->>'silver_coins')::bigint)
+  on conflict(user_id) do update set silver_coin_balance=coalesce(public.wallets.silver_coin_balance,0)+(v_payload->>'silver_coins')::bigint,updated_at=now();
+ end if;
+ return jsonb_build_object('level',p_level,'reward_key',v_key,'payload',v_payload,'claimed',true);
+end; $$;
