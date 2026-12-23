@@ -32,3 +32,4 @@ begin
     alter publication supabase_realtime add table public.party_gift_feed;
   end if;
 end $$;
+grant insert, select on public.party_gift_feed to service_role;
