@@ -67,8 +67,40 @@ class _NobleAnimatedAvatarFrameState extends State<NobleAnimatedAvatarFrame>
 
   @override
   Widget build(BuildContext context) {
-    final colors = royalNobleColors[widget.tier];
+    const gifFrames = <String, String>{
+      'noble_frame_turquoise': 'assets/profile_frames/a2ee66c4-7baf-4359-8aaa-a8bb448dd7ab.gif',
+      'noble_frame_pink': 'assets/profile_frames/b9407ec5-5c89-4502-8285-1b957d5bdbba.gif',
+      'noble_frame_blue': 'assets/profile_frames/dc905bdf-5d98-40de-9118-7f9400afc133.gif',
+    };
+    final gifAsset = gifFrames[widget.tier];
     final d = widget.size;
+    if (gifAsset != null) {
+      return RepaintBoundary(
+        child: SizedBox(
+          width: d * 1.48,
+          height: d * 1.42,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox.square(
+                dimension: d * .62,
+                child: ClipOval(child: widget.avatar),
+              ),
+              Image.asset(
+                gifAsset,
+                width: d * 1.48,
+                height: d * 1.42,
+                fit: BoxFit.contain,
+                color: Colors.white,
+                colorBlendMode: BlendMode.screen,
+                filterQuality: FilterQuality.high,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final colors = royalNobleColors[widget.tier];
     if (colors == null) {
       return SizedBox.square(
         dimension: d,
