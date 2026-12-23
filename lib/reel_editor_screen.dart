@@ -68,9 +68,22 @@ class _ReelEditorScreenState extends State<ReelEditorScreen> {
     _initVideo();
   }
 
+  String _videoMimeType() {
+    final name = widget.video.name.toLowerCase();
+    if (name.endsWith('.webm')) return 'video/webm';
+    if (name.endsWith('.mov')) return 'video/quicktime';
+    if (name.endsWith('.m4v')) return 'video/x-m4v';
+    if (name.endsWith('.ogv')) return 'video/ogg';
+    return 'video/mp4';
+  }
+
   Future<void> _initVideo() async {
+    // On web, picker blob URLs can expire between selection and preview.
+    // Use the byte snapshot captured by ReelsScreen instead.
     final controller = kIsWeb
-        ? VideoPlayerController.networkUrl(Uri.parse(widget.video.path))
+        ? VideoPlayerController.networkUrl(
+            Uri.dataFromBytes(widget.videoBytes, mimeType: _videoMimeType()),
+          )
         : VideoPlayerController.file(File(widget.video.path));
     _video = controller;
     try {
