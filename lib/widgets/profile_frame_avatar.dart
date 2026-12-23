@@ -24,8 +24,8 @@ class ProfileFrameAvatar extends StatelessWidget {
     final asset = legacyAssets[frameId];
     final d = size;
     return SizedBox(
-      width: d * 1.22,
-      height: d * 1.22,
+      width: d,
+      height: d,
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
@@ -39,13 +39,13 @@ class ProfileFrameAvatar extends StatelessWidget {
                 0, 0, 1, 0, 0,
                 .333, .333, .333, 0, 0,
               ]),
-              child: Image.asset(asset, width: d * 1.22, height: d * 1.22,
+              child: Image.asset(asset, width: d, height: d,
                 fit: BoxFit.contain, filterQuality: FilterQuality.high,
                 gaplessPlayback: true),
             )
           else
             CustomPaint(
-              size: Size(d * 1.22, d * 1.22),
+              size: Size(d, d),
               painter: _ProfileFramePainter(frameId),
             ),
           // Always paint the photo after the frame: the centre can never be filled by artwork.
