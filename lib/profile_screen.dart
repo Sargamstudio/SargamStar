@@ -879,25 +879,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  Widget _familyCard() => InkWell(onTap: _familySheet, child: Container(
-    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: const Color(0xFFFFF0F3), borderRadius: BorderRadius.circular(14)),
-    child: Row(children: [
-      Stack(clipBehavior: Clip.none, children: [
-        Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFFFFC9D7), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.groups_rounded, color: Color(0xFFDF5278), size: 29)),
-        Positioned(right: -4, top: -5, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2), decoration: BoxDecoration(color: coral, borderRadius: BorderRadius.circular(8)), child: const Text('3', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)))),
-      ]),
-      const SizedBox(width: 11),
-      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text("🔥 FireBee's 🐝", style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
-        SizedBox(height: 6),
-        Row(children: [
-          _tinyTag('Family Badge', Color(0xFFFFD6E0), Color(0xFFD94B73)),
+  Widget _familyCard() {
+    final hasFamily = activeFamilyTag != null && activeFamilyTag!.trim().isNotEmpty;
+    return InkWell(
+      onTap: _familySheet,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF0F3),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(children: [
+          Container(
+            width: 46, height: 46,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFC9D7),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              hasFamily ? Icons.groups_rounded : Icons.add_home_work_rounded,
+              color: const Color(0xFFDF5278), size: 29,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                hasFamily ? activeFamilyTag! : 'Create or Join Family',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hasFamily ? 'Family Badge' : 'Create a Family for 1,000 Gold Coins · Any Level',
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFD94B73), fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ],
+          )),
+          const Icon(Icons.chevron_right, color: Color(0xFFAAA6AD), size: 25),
         ]),
-      ])),
-      const Icon(Icons.chevron_right, color: Color(0xFFAAA6AD), size: 25),
-    ]),
-  ));
+      ),
+    );
+  }
 
   Widget _featureItem(String label, IconData icon, Color color, VoidCallback action) => InkWell(
     onTap: action,
