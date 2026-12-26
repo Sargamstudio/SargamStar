@@ -916,7 +916,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  Widget _activeShortcutPage(List<Widget> items) => GridView.count(
+  Widget _shortcutGridPage(List<Widget> items) => GridView.count(
     crossAxisCount: 4,
     crossAxisSpacing: 5,
     mainAxisSpacing: 2,
@@ -932,7 +932,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       SizedBox(height: 188, child: PageView(
         onPageChanged: (page) => setState(() => _activeShortcutPage = page),
         children: [
-          _activeShortcutPage([
+          _shortcutGridPage([
             _featureItem('Songs', Icons.library_music_rounded, const Color(0xFFFF5A79), () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n'))),
             _featureItem('Drafts', Icons.description_rounded, const Color(0xFFFF9B36), () => _sheet('Drafts', 'Your unfinished recordings will appear here.')),
             _featureItem('Daily Tasks', Icons.event_available_rounded, const Color(0xFFE5A51B), _dailyTask),
@@ -942,7 +942,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _featureItem('Backpack', Icons.card_giftcard_rounded, const Color(0xFF8059C7), () => _sheet('Backpack', 'Your gifts and collected items will appear here.')),
             _featureItem('Frame Center', Icons.account_circle_rounded, const Color(0xFF30AFC1), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfileFrameCenterScreen(avatarUrl: avatarUrl, nickname: name)))),
           ]),
-          _activeShortcutPage([
+          _shortcutGridPage([
             _featureItem('My Level', Icons.diamond_rounded, const Color(0xFF4B8DCE), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyLevelScreen(name: name, level: level, exp: exp, avatarUrl: avatarUrl, frameId: equippedProfileFrameId)))),
             _featureItem('Album', Icons.photo_library_rounded, const Color(0xFF45A8D8), () => setState(() => tab = 2)),
             _featureItem('Family', Icons.shield_rounded, const Color(0xFFD85B9B), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen()))),
