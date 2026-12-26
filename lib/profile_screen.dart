@@ -14,6 +14,7 @@ import 'onboarding_auth_screen.dart';
 import 'upload_song_screen.dart';
 import 'drafts_screen.dart';
 import 'message_screen.dart';
+import 'gift_backpack_screen.dart';
 import 'global_gift_box.dart';
 
 import 'services/profile_service.dart';
@@ -941,7 +942,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _featureItem('Recharge', Icons.monetization_on_rounded, const Color(0xFFD9A323), () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(initialCoins: coins, onBalanceChanged: (value) => setState(() => coins = value))))),
             _featureItem('Noble', Icons.workspace_premium_rounded, const Color(0xFFB78A32), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleCenterScreen()))),
             _featureItem('VIP', Icons.workspace_premium, const Color(0xFFD84A55), () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(initialCoins: coins, onBalanceChanged: (value) => setState(() => coins = value), initialVipMode: true)))),
-            _featureItem('Backpack', Icons.card_giftcard_rounded, const Color(0xFF8059C7), () => _sheet('Backpack', 'Your gifts and collected items will appear here.')),
+            _featureItem('Backpack', Icons.card_giftcard_rounded, const Color(0xFF8059C7), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GiftBackpackScreen()))),
             _featureItem('Frame Center', Icons.account_circle_rounded, const Color(0xFF30AFC1), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfileFrameCenterScreen(avatarUrl: avatarUrl, nickname: name)))),
           ]),
           _shortcutGridPage([
