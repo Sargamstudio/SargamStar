@@ -75,7 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool get hasActiveVip => vipLevel >= 1 &&
       (vipExpiresAt == null || vipExpiresAt!.isAfter(DateTime.now()));
   int tab = 0;
-  int _shortcutPage = 0;
+  int _activeShortcutPage = 0;
   bool busy = true;
   StreamSubscription<List<Map<String, dynamic>>>? _profileSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _progressSubscription;
@@ -916,7 +916,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  Widget _shortcutPage(List<Widget> items) => GridView.count(
+  Widget _activeShortcutPage(List<Widget> items) => GridView.count(
     crossAxisCount: 4,
     crossAxisSpacing: 5,
     mainAxisSpacing: 2,
@@ -930,9 +930,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
     child: Column(children: [
       SizedBox(height: 188, child: PageView(
-        onPageChanged: (page) => setState(() => _shortcutPage = page),
+        onPageChanged: (page) => setState(() => _activeShortcutPage = page),
         children: [
-          _shortcutPage([
+          _activeShortcutPage([
             _featureItem('Songs', Icons.library_music_rounded, const Color(0xFFFF5A79), () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n'))),
             _featureItem('Drafts', Icons.description_rounded, const Color(0xFFFF9B36), () => _sheet('Drafts', 'Your unfinished recordings will appear here.')),
             _featureItem('Daily Tasks', Icons.event_available_rounded, const Color(0xFFE5A51B), _dailyTask),
@@ -942,7 +942,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _featureItem('Backpack', Icons.card_giftcard_rounded, const Color(0xFF8059C7), () => _sheet('Backpack', 'Your gifts and collected items will appear here.')),
             _featureItem('Frame Center', Icons.account_circle_rounded, const Color(0xFF30AFC1), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfileFrameCenterScreen(avatarUrl: avatarUrl, nickname: name)))),
           ]),
-          _shortcutPage([
+          _activeShortcutPage([
             _featureItem('My Level', Icons.diamond_rounded, const Color(0xFF4B8DCE), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyLevelScreen(name: name, level: level, exp: exp, avatarUrl: avatarUrl, frameId: equippedProfileFrameId)))),
             _featureItem('Album', Icons.photo_library_rounded, const Color(0xFF45A8D8), () => setState(() => tab = 2)),
             _featureItem('Family', Icons.shield_rounded, const Color(0xFFD85B9B), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen()))),
@@ -958,10 +958,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(2, (i) => AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         margin: const EdgeInsets.symmetric(horizontal: 4),
-        width: _shortcutPage == i ? 15 : 6,
+        width: _activeShortcutPage == i ? 15 : 6,
         height: 6,
         decoration: BoxDecoration(
-          color: _shortcutPage == i ? coral : const Color(0xFFD7D4DA),
+          color: _activeShortcutPage == i ? coral : const Color(0xFFD7D4DA),
           borderRadius: BorderRadius.circular(8),
         ),
       ))),
@@ -1821,11 +1821,11 @@ class _RechargeCoinsScreenState extends State<RechargeCoinsScreen> {
     (level: 4, price: 1999, label: 'VIP 4'),
   ];
   late int _balance;
-  late bool _vipMode = widget.initialVipMode;
+  bool _vipMode = false;
   int _selected = 1;
   bool _processing = false;
   @override
-  void initState() { super.initState(); _balance = widget.initialCoins; }
+  void initState() { super.initState(); _balance = widget.initialCoins; _vipMode = widget.initialVipMode; }
 
   Future<void> _purchase({required String type, required int price}) async {
     if (_processing) return;
