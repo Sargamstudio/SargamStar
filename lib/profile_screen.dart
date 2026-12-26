@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'onboarding_auth_screen.dart';
 import 'upload_song_screen.dart';
+import 'drafts_screen.dart';
+import 'message_screen.dart';
 import 'global_gift_box.dart';
 
 import 'services/profile_service.dart';
@@ -933,8 +935,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onPageChanged: (page) => setState(() => _activeShortcutPage = page),
         children: [
           _shortcutGridPage([
-            _featureItem('Songs', Icons.library_music_rounded, const Color(0xFFFF5A79), () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n'))),
-            _featureItem('Drafts', Icons.description_rounded, const Color(0xFFFF9B36), () => _sheet('Drafts', 'Your unfinished recordings will appear here.')),
+            _featureItem('Songs', Icons.library_music_rounded, const Color(0xFFFF5A79), () => setState(() => tab = 0)),
+            _featureItem('Drafts', Icons.description_rounded, const Color(0xFFFF9B36), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DraftsScreen()))),
             _featureItem('Daily Tasks', Icons.event_available_rounded, const Color(0xFFE5A51B), _dailyTask),
             _featureItem('Recharge', Icons.monetization_on_rounded, const Color(0xFFD9A323), () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(initialCoins: coins, onBalanceChanged: (value) => setState(() => coins = value))))),
             _featureItem('Noble', Icons.workspace_premium_rounded, const Color(0xFFB78A32), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleCenterScreen()))),
@@ -946,9 +948,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _featureItem('My Level', Icons.diamond_rounded, const Color(0xFF4B8DCE), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyLevelScreen(name: name, level: level, exp: exp, avatarUrl: avatarUrl, frameId: equippedProfileFrameId)))),
             _featureItem('Album', Icons.photo_library_rounded, const Color(0xFF45A8D8), () => setState(() => tab = 2)),
             _featureItem('Family', Icons.shield_rounded, const Color(0xFFD85B9B), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen()))),
-            _featureItem('Messages', Icons.chat_bubble_rounded, const Color(0xFF2AAE8A), () => _sheet('Messages', 'Open Messages from the bottom navigation to view your conversations.')),
+            _featureItem('Messages', Icons.chat_bubble_rounded, const Color(0xFF2AAE8A), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MessageScreen()))),
             _featureItem('Store', Icons.shopping_bag_rounded, const Color(0xFFFF6C65), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleStoreScreen()))),
-            _featureItem('Income', Icons.diamond_outlined, const Color(0xFF21B8C8), () => _sheet('Income', 'Your verified gift income and withdrawal balance are available in My Diamonds.')),
+            _featureItem('Income', Icons.diamond_outlined, const Color(0xFF21B8C8), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyDiamondsScreen(initialDiamonds: diamonds, initialCoins: coins, onDiamondsChanged: (value) => setState(() => diamonds = value), onCoinsChanged: (value) => setState(() => coins = value))))),
             _featureItem('Game Center', Icons.sports_esports_rounded, const Color(0xFF8059C7), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesCenterScreen()))),
             _featureItem('Settings', Icons.settings_rounded, const Color(0xFF788394), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(userCoins: coins, userDiamonds: diamonds, isDeveloper: isDeveloper, onCoinsChanged: (value) => setState(() => coins = value), onDiamondsChanged: (value) => setState(() => diamonds = value))))),
           ]),
