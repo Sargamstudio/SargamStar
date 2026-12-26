@@ -75,6 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool get hasActiveVip => vipLevel >= 1 &&
       (vipExpiresAt == null || vipExpiresAt!.isAfter(DateTime.now()));
   int tab = 0;
+  int _shortcutPage = 0;
   bool busy = true;
   StreamSubscription<List<Map<String, dynamic>>>? _profileSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _progressSubscription;
@@ -895,41 +896,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ]),
   ));
 
-  Widget _gridItem(String label, IconData icon, VoidCallback action, {bool compact = false}) => InkWell(
-    onTap: action, borderRadius: BorderRadius.circular(12),
-    child: SizedBox(height: 78, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(icon, color: coral, size: compact ? 18 : 26),
-      SizedBox(height: compact ? 4 : 7),
-      Text(label, maxLines: 1, style: TextStyle(color: const Color(0xFF77747C), fontSize: compact ? 9 : 10, letterSpacing: .3, fontWeight: FontWeight.w700)),
-    ])),
+  Widget _featureItem(String label, IconData icon, Color color, VoidCallback action) => InkWell(
+    onTap: action,
+    borderRadius: BorderRadius.circular(13),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(width: 43, height: 43,
+          decoration: BoxDecoration(
+            color: color.withOpacity(.11),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: color, size: 26),
+        ),
+        const SizedBox(height: 5),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Color(0xFF77747C), fontSize: 10, fontWeight: FontWeight.w700)),
+      ]),
+    ),
+  );
+
+  Widget _shortcutPage(List<Widget> items) => GridView.count(
+    crossAxisCount: 4,
+    crossAxisSpacing: 5,
+    mainAxisSpacing: 2,
+    childAspectRatio: 1.05,
+    physics: const NeverScrollableScrollPhysics(),
+    padding: EdgeInsets.zero,
+    children: items,
   );
 
   Widget _shortcutGrid() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 13),
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
     child: Column(children: [
-      SizedBox(
-        height: 82,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          children: [
-            SizedBox(width: 84, child: _gridItem('DRAFTS', Icons.mic_none_outlined, () => _sheet('Drafts', 'Local unfinished recordings saved on this device will appear here.'))),
-            SizedBox(width: 84, child: _gridItem('MY SONGS', Icons.audio_file_outlined, () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n')))),
-            SizedBox(width: 84, child: _gridItem('RINGTONES', Icons.notifications_active_outlined, () => _sheet('Ringtones', 'Ringtone trimming and setting as a phone ringtone require audio editing and device permissions; this feature is not enabled yet.'))),
-            SizedBox(width: 84, child: _gridItem('DAILY TASK', Icons.event_available_outlined, _dailyTask, compact: true)),
-            SizedBox(width: 84, child: _gridItem('GAME', Icons.sports_esports_outlined, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesCenterScreen())))),
-            SizedBox(width: 84, child: _gridItem('BADGE', Icons.military_tech_outlined, () => _sheet('Achievement Badges', 'Badges will be awarded from verified SargamStar achievements. No unearned badges are shown.'))),
-            SizedBox(width: 84, child: _gridItem('RECHARGE', Icons.monetization_on_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(
-              initialCoins: coins,
-              onBalanceChanged: (value) => setState(() => coins = value),
-            ))))),
-            SizedBox(width: 84, child: _gridItem('NOBLE', Icons.workspace_premium_rounded, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleStoreScreen())))),
-            SizedBox(width: 84, child: _gridItem('FRAME', Icons.auto_awesome_rounded, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleCenterScreen())))),
-          ],
+      SizedBox(height: 188, child: PageView(
+        onPageChanged: (page) => setState(() => _shortcutPage = page),
+        children: [
+          _shortcutPage([
+            _featureItem('Songs', Icons.library_music_rounded, const Color(0xFFFF5A79), () => _sheet('My Songs', songs.isEmpty ? 'No cloud recordings found.' : songs.map((s) => (s['title'] ?? 'Recording').toString()).join('\\n'))),
+            _featureItem('Drafts', Icons.description_rounded, const Color(0xFFFF9B36), () => _sheet('Drafts', 'Your unfinished recordings will appear here.')),
+            _featureItem('Daily Tasks', Icons.event_available_rounded, const Color(0xFFE5A51B), _dailyTask),
+            _featureItem('Recharge', Icons.monetization_on_rounded, const Color(0xFFD9A323), () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(initialCoins: coins, onBalanceChanged: (value) => setState(() => coins = value))))),
+            _featureItem('Noble', Icons.workspace_premium_rounded, const Color(0xFFB78A32), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleCenterScreen()))),
+            _featureItem('VIP', Icons.workspace_premium, const Color(0xFFD84A55), () => Navigator.push(context, MaterialPageRoute(builder: (_) => RechargeCoinsScreen(initialCoins: coins, onBalanceChanged: (value) => setState(() => coins = value), initialVipMode: true)))),
+            _featureItem('Backpack', Icons.card_giftcard_rounded, const Color(0xFF8059C7), () => _sheet('Backpack', 'Your gifts and collected items will appear here.')),
+            _featureItem('Frame Center', Icons.account_circle_rounded, const Color(0xFF30AFC1), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfileFrameCenterScreen(avatarUrl: avatarUrl, nickname: name)))),
+          ]),
+          _shortcutPage([
+            _featureItem('My Level', Icons.diamond_rounded, const Color(0xFF4B8DCE), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyLevelScreen(name: name, level: level, exp: exp, avatarUrl: avatarUrl, frameId: equippedProfileFrameId)))),
+            _featureItem('Album', Icons.photo_library_rounded, const Color(0xFF45A8D8), () => setState(() => tab = 2)),
+            _featureItem('Family', Icons.shield_rounded, const Color(0xFFD85B9B), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FamilySystemScreen()))),
+            _featureItem('Messages', Icons.chat_bubble_rounded, const Color(0xFF2AAE8A), () => _sheet('Messages', 'Open Messages from the bottom navigation to view your conversations.')),
+            _featureItem('Store', Icons.shopping_bag_rounded, const Color(0xFFFF6C65), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NobleStoreScreen()))),
+            _featureItem('Income', Icons.diamond_outlined, const Color(0xFF21B8C8), () => _sheet('Income', 'Your verified gift income and withdrawal balance are available in My Diamonds.')),
+            _featureItem('Game Center', Icons.sports_esports_rounded, const Color(0xFF8059C7), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesCenterScreen()))),
+            _featureItem('Settings', Icons.settings_rounded, const Color(0xFF788394), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(userCoins: coins, userDiamonds: diamonds, isDeveloper: isDeveloper, onCoinsChanged: (value) => setState(() => coins = value), onDiamondsChanged: (value) => setState(() => diamonds = value))))),
+          ]),
+        ],
+      )),
+      const SizedBox(height: 7),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(2, (i) => AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        width: _shortcutPage == i ? 15 : 6,
+        height: 6,
+        decoration: BoxDecoration(
+          color: _shortcutPage == i ? coral : const Color(0xFFD7D4DA),
+          borderRadius: BorderRadius.circular(8),
         ),
-      ),
-      const SizedBox(height: 4),
-      const Text('Swipe  →', style: TextStyle(color: coral, fontSize: 9, fontWeight: FontWeight.w700)),
+      ))),
     ]),
   );
 
@@ -1763,7 +1798,8 @@ class _CoinPack {
 }
 
 class RechargeCoinsScreen extends StatefulWidget {
-  const RechargeCoinsScreen({super.key, required this.initialCoins, required this.onBalanceChanged});
+  const RechargeCoinsScreen({super.key, required this.initialCoins, required this.onBalanceChanged, this.initialVipMode = false});
+  final bool initialVipMode;
   final int initialCoins;
   final ValueChanged<int> onBalanceChanged;
   @override
@@ -1785,7 +1821,7 @@ class _RechargeCoinsScreenState extends State<RechargeCoinsScreen> {
     (level: 4, price: 1999, label: 'VIP 4'),
   ];
   late int _balance;
-  bool _vipMode = false;
+  late bool _vipMode = widget.initialVipMode;
   int _selected = 1;
   bool _processing = false;
   @override
