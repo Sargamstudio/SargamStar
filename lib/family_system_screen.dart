@@ -212,8 +212,8 @@ class _CreateSargamFamilyScreenState extends State<CreateSargamFamilyScreen>{
     TextField(controller:_name,maxLength:16,decoration:const InputDecoration(labelText:'Family Name',border:OutlineInputBorder())),
     const SizedBox(height:12),TextField(controller:_tag,maxLength:16,decoration:const InputDecoration(labelText:'Family Tag',border:OutlineInputBorder())),
     const SizedBox(height:12),TextField(controller:_bio,maxLength:500,maxLines:4,decoration:const InputDecoration(labelText:'Family Manifesto / Bio',border:OutlineInputBorder())),
-    const SizedBox(height:12),const Text('Eligibility: Level 10+ and 500 Gold Coins, OR VIP 2+. The server checks your level and wallet and charges the fee atomically.',style:TextStyle(color:Color(0xFF8A5A13))),
-    const SizedBox(height:18),FilledButton(onPressed:_saving?null:_create,style:FilledButton.styleFrom(backgroundColor:_familyPink,minimumSize:const Size.fromHeight(50)),child:_saving?const CircularProgressIndicator(color:Colors.white):const Text('Create Family · 500 Coins / VIP 2+')),
+    const SizedBox(height:12),const Text('Family creation is open to every account level. The server securely checks your wallet and deducts 1,000 Gold Coins when you create the Family.',style:TextStyle(color:Color(0xFF8A5A13))),
+    const SizedBox(height:18),FilledButton(onPressed:_saving?null:_create,style:FilledButton.styleFrom(backgroundColor:_familyPink,minimumSize:const Size.fromHeight(50)),child:_saving?const CircularProgressIndicator(color:Colors.white):const Text('Create Family · 1,000 Coins')),
   ]));
 }
 
