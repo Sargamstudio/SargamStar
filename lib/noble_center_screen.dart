@@ -12,13 +12,10 @@ class _NobleCenterScreenState extends State<NobleCenterScreen>{
  Future<void> _buy(String tier)async{if(busy)return;final code=codes[tier];if(code==null)return;setState(()=>busy=true);try{await db.rpc('purchase_or_equip_noble_entry_effect',params:{'p_effect_code':code});await db.from('profiles').update({'equipped_noble_tier':tier}).eq('id',db.auth.currentUser!.id);await _load();_message('Royal ${royalNobleNames[tier]} activated');}catch(e){_message('Purchase failed: $e');}finally{if(mounted)setState(()=>busy=false);}}
  void _message(String m){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(m)));}
  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:const Color(0xFF100D1C),appBar:AppBar(backgroundColor:const Color(0xFF171321),foregroundColor:Colors.white,title:const Text('Royal Noble Center')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[
-  Row(children:[const Icon(Icons.workspace_premium,color:Color(0xFFFFD76A)),const SizedBox(width:8),const Expanded(child:Text('ROYAL NOBLE TIERS',style:TextStyle(color:Color(0xFFFFE2A0),fontWeight:FontWeight.w900))),Text('$coins 🪙',style:const TextStyle(color:Color(0xFFFFD76A),fontWeight:FontWeight.w900))]),
-  const SizedBox(height:18),
   const Text('NOBLE PROFILE FRAMES',style:TextStyle(color:Color(0xFFFFE2A0),fontWeight:FontWeight.w900,fontSize:13)),
   const SizedBox(height:5),
   const Text('2 exclusive frames • Select one for your profile photo',style:TextStyle(color:Colors.white60,fontSize:11)),
   const SizedBox(height:10),
-  if(owned.isEmpty) const Text('Active Noble membership required to equip these frames.',style:TextStyle(color:Colors.white54,fontSize:11)),
   Wrap(spacing:10,runSpacing:12,children:[
    for(final item in const [
     ['noble_frame_turquoise','Turquoise'],['noble_frame_pink','Pink']
